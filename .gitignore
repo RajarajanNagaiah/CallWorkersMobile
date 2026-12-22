@@ -42,3 +42,8 @@ yarn-error.*
 
 # local environment (your PC IP)
 .env
+
+# Visual Studio / VS Code (local, locked while the IDE is open)
+.vs/
+.vscode/
+*.user

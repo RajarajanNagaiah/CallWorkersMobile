@@ -6,6 +6,13 @@ import type { ExpoConfig } from "expo/config";
  */
 const isProduction = process.env.APP_VARIANT === "production";
 
+/**
+ * Google Maps key for Android (Maps SDK for Android), from .env: GOOGLE_MAPS_ANDROID_API_KEY=…
+ * Without it the "Choose on map" option stays off (a Google map without a key does not load on Android).
+ * Restrict the key in Google Cloud to package com.callworkers.app + your signing SHA-1. iOS uses Apple Maps (no key).
+ */
+const androidMapsKey = (process.env.GOOGLE_MAPS_ANDROID_API_KEY ?? "").trim();
+
 const config: ExpoConfig = {
   name: "CallWorkers",
   slug: "callworkers",
@@ -32,6 +39,16 @@ const config: ExpoConfig = {
   plugins: [
     "expo-secure-store",
     [
+      "expo-location",
+      {
+        // Customers: foreground only ("while using the app"), no background tracking.
+        locationWhenInUsePermission: "CallWorkers uses your location to find workers near the place where you need the service."
+      }
+    ],
+    ["react-native-maps", androidMapsKey ? { androidGoogleMapsApiKey: androidMapsKey } : {}],
+    // Windows only: use CMake 3.31+ so the C++ build handles paths longer than 260 characters.
+    "./plugins/withWindowsCmake",
+    [
       "expo-build-properties",
       {
         android: {
@@ -42,7 +59,8 @@ const config: ExpoConfig = {
     ]
   ],
   extra: {
-    appVariant: isProduction ? "production" : "development"
+    appVariant: isProduction ? "production" : "development",
+    androidMapsEnabled: androidMapsKey.length > 0
   }
 };
 
