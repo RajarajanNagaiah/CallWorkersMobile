@@ -4,7 +4,12 @@
 1. **Node.js 20+** (`node -v`), **Android Studio** (SDK Platform 35+, Build-Tools, Platform-Tools) and **JDK 17**
    (Android Studio's bundled JBR is fine). Set `ANDROID_HOME=%LOCALAPPDATA%\Android\Sdk` and add
    `%ANDROID_HOME%\platform-tools` to PATH.
-2. Phone: Settings → About phone → tap *Build number* 7 times → Developer options → **USB debugging** on.
+2. **Windows long paths** (React Native's C++ build has paths over 260 characters):
+   - Administrator PowerShell, once:
+     `New-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem" -Name "LongPathsEnabled" -Value 1 -PropertyType DWORD -Force`
+   - Android Studio → SDK Manager → SDK Tools → tick **Show Package Details** → under **CMake** tick **3.31.x** → Apply.
+     The project's `plugins/withWindowsCmake.js` makes Gradle use it automatically (prebuild prints "Using CMake at …").
+3. Phone: Settings → About phone → tap *Build number* 7 times → Developer options → **USB debugging** on.
    Connect by USB → accept the prompt → `adb devices` shows the phone.
 
 ## 2. Backend on the Wi-Fi network (phone cannot reach "localhost")
@@ -21,6 +26,7 @@
 cd C:\Users\RAJARAJAN\source\repos\CallWorkersMobile
 copy .env.example .env          (then put your IP in EXPO_PUBLIC_API_URL)
 npm install
+npx expo prebuild --platform android --clean
 npx expo run:android            first time: builds + installs the development build (several minutes)
 ```
 Next times only `npx expo start` (the installed app reconnects to Metro). Rebuild with `npx expo run:android` only
