@@ -59,5 +59,5 @@ connection** → **Save** (no rebuild).
 ## 5. Checked before delivery (sandbox, no phone)
 - `npx tsc --noEmit` – 0 errors; `npx expo lint` – 0 problems.
 - `npx expo export --platform android` – JavaScript bundle builds (Hermes bytecode).
-- `npx expo prebuild --platform android` – applicationId `com.callworkers.app`, `usesCleartextTraffic=true` in
+- `npx expo prebuild --platform android` – applicationId `com.maasilv.app`, `usesCleartextTraffic=true` in
   development and `false` with `APP_VARIANT=production`; storage permissions blocked.

@@ -1,6 +1,6 @@
 // Shapes returned by the CALLWORKERS API (camelCase JSON). Only fields the app uses are typed.
 
-export type Role = "CUSTOMER" | "WORKER";
+export type Role = "CUSTOMER" | "WORKER" | "ADMIN";
 
 /** GET /api/workers/subscription/access and workerAccess in the worker login response. */
 export interface WorkerAccess {
@@ -200,4 +200,328 @@ export interface BookingStatusEvent {
   status: string;
   lifecycleStatus: string;
   reason: string | null;
+}
+
+// ------------------------------------------------------------------ Module 3: worker online + invitations
+
+/** GET/PUT /api/workers/availability(/status). effectiveStatus: AVAILABLE_* · BUSY · OFFLINE. */
+export interface WorkerAvailability {
+  status: string;
+  effectiveStatus: string;
+  isExpired: boolean;
+  isAvailable: boolean;
+  arrivalWithinMinutes: number | null;
+  availableFrom: string | null;
+  availableUntil: string | null;
+  updatedAt: string | null;
+}
+
+/** PUT /api/workers/location (worker's own position; only the latest is stored). */
+export interface WorkerLocationRequest {
+  latitude: number;
+  longitude: number;
+  accuracyMeters?: number;
+  /** ISO 8601 – when the phone took the fix. */
+  recordedAt?: string;
+}
+
+/** An open invitation. No customer name, number or exact location before acceptance. */
+export interface WorkerInvitation {
+  invitationId: number;
+  bookingId: number;
+  categoryId: number;
+  categoryName: string;
+  notes: string | null;
+  /** Straight-line distance at invite time (not road distance). */
+  distanceKm: number;
+  tier: number;
+  sentAt: string;
+  expiresAt: string;
+  secondsLeft: number;
+}
+
+export interface AcceptInvitationResponse {
+  invitationId: number;
+  bookingId: number;
+  requestId: number;
+  status: string;
+  categoryId: number;
+  categoryName: string;
+  notes: string | null;
+  distanceKm: number;
+  customerName: string | null;
+  customerMobile: string | null;
+  nextStep: string;
+  acceptedAt: string;
+  replay: boolean;
+}
+
+/** GET /api/workers/jobs/active (204 = none). Job steps are Module 4. */
+export interface WorkerJob {
+  requestId: number;
+  bookingId: number;
+  jobStatus: string;
+  lifecycleStatus: string;
+  categoryId: number;
+  categoryName: string;
+  notes: string | null;
+  customerName: string | null;
+  customerMobile: string | null;
+  customerLocation: { latitude: number; longitude: number; sharedAt: string } | null;
+  acceptedAt: string;
+  onTheWayAt: string | null;
+  arrivedAt: string | null;
+  startedAt: string | null;
+  completedAt: string | null;
+  /** ON_THE_WAY · ARRIVED · START · COMPLETE · CANCEL_JOB */
+  allowedActions: string[];
+  replay?: boolean;
+}
+
+// SignalR worker events
+export interface InvitationReceivedEvent {
+  eventId: string;
+  occurredAt: string;
+  invitation: WorkerInvitation;
+}
+
+export interface InvitationClosedEvent {
+  eventId: string;
+  occurredAt: string;
+  invitationId: number;
+  bookingId: number;
+  /** ASSIGNED_TO_ANOTHER_WORKER · EXPIRED · BOOKING_CANCELLED · SEARCH_ENDED … */
+  reason: string;
+}
+
+export interface AssignmentConfirmedEvent {
+  eventId: string;
+  occurredAt: string;
+  invitationId: number;
+  bookingId: number;
+  requestId: number;
+}
+
+// ------------------------------------------------------------------ Module 4: location consent, tracking, job steps
+
+/** POST /api/customers/bookings/{id}/location-consent. BOOKING = the point used for the search. */
+export interface LocationConsentRequest {
+  consent: boolean;
+  source?: "BOOKING" | "GPS" | "MAP";
+  latitude?: number;
+  longitude?: number;
+  accuracyMeters?: number;
+  capturedAt?: string;
+}
+
+/** GET /api/customers/bookings/{id}/worker-location (404 = not available). */
+export interface BookingWorkerLocation {
+  bookingId: number;
+  workerId: number;
+  lifecycleStatus: string;
+  latitude: number;
+  longitude: number;
+  accuracyMeters: number | null;
+  updatedAt: string;
+  ageSeconds: number;
+  /** Straight line to the service point, km. */
+  distanceKm: number;
+  estimatedRoadKm: number;
+  /** Free estimate (distance / city speed); null once arrived. */
+  etaMinutes: number | null;
+  etaSource: string;
+}
+
+/** SignalR → customer: the assigned worker moved. */
+export interface WorkerLocationEvent {
+  eventId: string;
+  occurredAt: string;
+  bookingId: number;
+  requestId: number;
+  workerId: number;
+  latitude: number;
+  longitude: number;
+  accuracyMeters: number | null;
+  recordedAt: string;
+}
+
+/** SignalR → worker: a job changed (customer shared the location, cancelled …). */
+export interface JobStatusEvent {
+  eventId: string;
+  occurredAt: string;
+  requestId: number;
+  bookingId: number;
+  jobStatus: string;
+  lifecycleStatus: string;
+  reason: string | null;
+}
+
+/** Worker job steps (allowedActions of WorkerJob). */
+export type WorkerJobAction = "ON_THE_WAY" | "ARRIVED" | "START" | "COMPLETE";
+
+/** 409 / 400 answer of a refused lifecycle step. */
+export interface LifecycleError {
+  code: string;
+  message: string;
+  lifecycleStatus: string | null;
+  allowedActions: string[];
+}
+
+// ───────────── Category pricing + OTP-first worker registration (2026-12-23)
+
+/** POST /api/workers/auth/verify-otp for a number without a worker account: show the registration form. */
+export interface WorkerNewUserResponse {
+  isNewUser: true;
+  mobileNumber: string;
+  registrationToken: string;
+  expiresInSeconds: number;
+  message: string;
+}
+
+export const isNewWorker = (r: AuthResponse | WorkerNewUserResponse): r is WorkerNewUserResponse =>
+  (r as WorkerNewUserResponse).isNewUser === true;
+
+/** POST /api/workers/auth/complete-registration */
+export interface CompleteWorkerRegistrationRequest {
+  registrationToken: string;
+  fullName: string;
+  experienceYears?: number | null;
+  about?: string | null;
+  categoryIds: number[];
+}
+
+/** GET /api/subscription/pricing (anonymous). */
+export interface CategoryPricing {
+  baseMonthlyFee: number;
+  extraCategoryFee: number;
+  includedCategories: number;
+  maxCategories: number;
+  fees: { categories: number; monthlyFee: number }[];
+}
+
+export const monthlyFeeFor = (p: CategoryPricing, categories: number) =>
+  p.baseMonthlyFee + p.extraCategoryFee * Math.max(0, categories - p.includedCategories);
+
+/** GET /api/workers/services */
+export interface WorkerServiceItem {
+  workerServiceId: number;
+  categoryId: number;
+  categoryName: string;
+  parentCategoryId: number | null;
+  parentCategoryName: string | null;
+  isActive: boolean;
+}
+
+/** GET /api/workers/services/quote?categoryId= */
+export interface CategoryQuote {
+  categoryId: number;
+  categoryName: string;
+  action: "FREE" | "FREE_SWAP" | "PAYMENT" | "NOT_ALLOWED" | string;
+  amount: number;
+  remainingDays: number | null;
+  periodDays: number | null;
+  paidUntil: string | null;
+  currentCategories: number;
+  maxCategories: number;
+  nextMonthFeeAfter: number;
+  code: string | null;
+  message: string;
+}
+
+/** GET /api/workers/subscription (fields used by My services). */
+export interface WorkerSubscription {
+  subscriptionStatus: string;
+  currentMonthlyFee: number;
+  nextMonthFee: number;
+  expiryDate: string | null;
+  /** Renewal window open (last days before expiry) or not active. */
+  canPayNow: boolean;
+  activeCategories: number;
+  paidCategories: number;
+  includedCategories: number;
+  maxCategories: number;
+  extraCategoryFee: number;
+}
+
+// ───────────── Module 6 – payments (Razorpay / Simulated gateway)
+
+/** POST /api/workers/subscription/payments/order (and …/category-order). */
+export interface PaymentOrder {
+  paymentOrderId: number;
+  gateway: "RAZORPAY" | "SIMULATED" | string;
+  keyId: string;
+  razorpayOrderId: string;
+  amount: number;
+  amountPaise: number;
+  currency: string;
+  name: string;
+  description: string;
+  isRenewal: boolean;
+  periodStart: string;
+  periodEnd: string;
+  expiresAt: string;
+  reused: boolean;
+  prefill: { name: string | null; contact: string | null };
+}
+
+/** POST /api/workers/subscription/payments/verify → PAID (200) or PENDING (202: webhook / reconcile confirms later). */
+export interface PaymentStatus {
+  status: "PAID" | "PENDING" | string;
+  replay: boolean;
+  message: string;
+}
+
+// ───────────── Admin (mobile admin module)
+
+export interface Paged<T> {
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
+  items: T[];
+}
+
+/** GET /api/admin/workers */
+export interface AdminWorkerListItem {
+  workerId: number;
+  fullName: string | null;
+  mobileNumber: string;
+  isActive: boolean;
+  verificationStatus: "PENDING" | "VERIFIED" | "REJECTED" | string;
+  isApproved: boolean;
+  isSuspended: boolean;
+  subscriptionStatus: string | null;
+  subscriptionExpiryDate: string | null;
+  activeServiceCount: number;
+  registeredAt: string;
+}
+
+/** GET /api/admin/workers/{id} */
+export interface AdminWorkerDetail {
+  workerId: number;
+  fullName: string | null;
+  mobileNumber: string;
+  isActive: boolean;
+  experienceYears: number | null;
+  about: string | null;
+  verificationStatus: string;
+  isApproved: boolean;
+  registeredAt: string;
+  suspension: { suspendedAt: string; reason: string; suspendedByName: string | null } | null;
+  subscriptionStatus: string | null;
+  currentMonthlyFee: number | null;
+  subscriptionExpiryDate: string | null;
+  availabilityStatus: string | null;
+  averageRating: number | null;
+  totalRatings: number;
+  services: { categoryId: number; categoryName: string }[];
+  verificationHistory: {
+    historyId: number;
+    action: string;
+    previousStatus: string;
+    newStatus: string;
+    remarks: string | null;
+    actionByName: string | null;
+    createdAt: string;
+  }[];
 }

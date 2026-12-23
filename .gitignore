@@ -47,3 +47,7 @@ yarn-error.*
 .vs/
 .vscode/
 *.user
+
+# Firebase config for push (download from the Firebase console; not committed)
+google-services.json
+GoogleService-Info.plist

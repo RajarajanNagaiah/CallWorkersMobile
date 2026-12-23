@@ -11,6 +11,8 @@ import { Screen } from "../../components/Screen";
 import type { CustomerStackParamList } from "../../navigation/types";
 import { useRealtimeConnection, useServerEvent } from "../../realtime/useRealtime";
 import { colors, radius, spacing } from "../../theme";
+import { LocationConsentCard } from "./LocationConsentCard";
+import { TrackingCard } from "./TrackingCard";
 
 type Props = NativeStackScreenProps<CustomerStackParamList, "BookingProgress">;
 
@@ -111,6 +113,9 @@ export function BookingProgressScreen({ route, navigation }: Props) {
       {b.status === "COMPLETED" ? (
         <Card>
           <Title>Service completed</Title>
+          <Subtitle>
+            {b.worker?.fullName ? `${b.worker.fullName} has completed the work. ` : ""}Thank you for using MaasilV.
+          </Subtitle>
         </Card>
       ) : null}
 
@@ -172,33 +177,54 @@ function Searching({ booking, updatedAt }: { booking: Booking; updatedAt: number
 
 function Assigned({ booking }: { booking: Booking }) {
   const w = booking.worker;
+  // The exact point shared by GPS / map (kept for this screen; null = the search point was shared).
+  const [sharedPoint, setSharedPoint] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [changing, setChanging] = useState(false);
+  const awaitingConsent = booking.lifecycleStatus === "AWAITING_CUSTOMER_LOCATION_CONSENT";
+  const canCorrect = !awaitingConsent && booking.allowedActions.includes("SHARE_LOCATION");
+
   return (
-    <Card>
-      <Title>Worker assigned</Title>
-      {w ? (
-        <>
-          <Text style={styles.workerName}>{w.fullName}</Text>
-          <Text style={styles.meta}>
-            {w.averageRating != null && w.totalRatings > 0 ? `★ ${w.averageRating.toFixed(1)} (${w.totalRatings})` : "New worker"}
-          </Text>
-          {w.mobileNumber ? (
-            <Button
-              title={`Call ${w.mobileNumber}`}
-              variant="secondary"
-              onPress={() => void Linking.openURL(`tel:${w.mobileNumber}`)}
-              style={styles.gap}
-            />
-          ) : null}
-        </>
+    <>
+      <Card>
+        <Title>Worker assigned</Title>
+        {w ? (
+          <>
+            <Text style={styles.workerName}>{w.fullName}</Text>
+            <Text style={styles.meta}>
+              {w.averageRating != null && w.totalRatings > 0 ? `★ ${w.averageRating.toFixed(1)} (${w.totalRatings})` : "New worker"}
+            </Text>
+          </>
+        ) : null}
+        {awaitingConsent && w?.mobileNumber ? (
+          <Button
+            title={`Call ${w.mobileNumber}`}
+            variant="secondary"
+            onPress={() => void Linking.openURL(`tel:${w.mobileNumber}`)}
+            style={styles.gap}
+          />
+        ) : null}
+      </Card>
+
+      {awaitingConsent ? (
+        <LocationConsentCard booking={booking} onShared={setSharedPoint} />
+      ) : (
+        <TrackingCard booking={booking} sharedPoint={sharedPoint} />
+      )}
+
+      {canCorrect && !changing ? (
+        <Button title="Change the work location" variant="link" onPress={() => setChanging(true)} style={styles.gap} />
       ) : null}
-      <Banner text={`Status: ${humanize(booking.lifecycleStatus)}`} />
-      {booking.allowedActions.includes("SHARE_LOCATION") ? (
-        <Banner
-          tone="warning"
-          text="The worker does not see your exact location yet. Sharing it (with your consent) comes in the next module."
+      {canCorrect && changing ? (
+        <LocationConsentCard
+          booking={booking}
+          correction
+          onShared={(p) => {
+            setSharedPoint(p);
+            setChanging(false);
+          }}
         />
       ) : null}
-    </Card>
+    </>
   );
 }
 

@@ -7,7 +7,7 @@ import { Pressable, StyleSheet, Text } from "react-native";
 
 import { sendOtp, verifyOtp } from "../../api/auth";
 import type { ApiError } from "../../api/client";
-import type { AuthResponse } from "../../api/types";
+import { isNewWorker, type AuthResponse, type WorkerNewUserResponse } from "../../api/types";
 import { Banner, Button, Subtitle, TextField, Title } from "../../components/ui";
 import { Screen } from "../../components/Screen";
 import { isProductionBuild } from "../../config/env";
@@ -20,7 +20,7 @@ type Props = NativeStackScreenProps<AuthStackParamList, "Otp">;
 
 const RESEND_SECONDS = 30;
 
-export function OtpScreen({ route }: Props) {
+export function OtpScreen({ navigation, route }: Props) {
   const { role, mobileNumber } = route.params;
   const [devOtp, setDevOtp] = useState(route.params.developmentOtp ?? null);
   const [secondsLeft, setSecondsLeft] = useState(RESEND_SECONDS);
@@ -36,10 +36,17 @@ export function OtpScreen({ route }: Props) {
     return () => clearTimeout(t);
   }, [secondsLeft]);
 
-  const verify = useMutation<AuthResponse, ApiError, string>({
+  const verify = useMutation<AuthResponse | WorkerNewUserResponse, ApiError, string>({
     mutationFn: (otp) => verifyOtp(role, mobileNumber, otp),
-    // The navigator switches to the customer / worker app as soon as the session is stored.
-    onSuccess: (auth) => signIn(auth, role)
+    onSuccess: (res) => {
+      // New worker number: show the registration form (OTP-first registration).
+      if (isNewWorker(res)) {
+        navigation.replace("WorkerRegister", { mobileNumber: res.mobileNumber, registrationToken: res.registrationToken });
+        return;
+      }
+      // The navigator switches to the customer / worker app as soon as the session is stored.
+      signIn(res, role);
+    }
   });
 
   const resend = useMutation<Awaited<ReturnType<typeof sendOtp>>, ApiError>({

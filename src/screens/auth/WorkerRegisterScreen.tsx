@@ -1,50 +1,79 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
+import { StyleSheet, Text, View } from "react-native";
 
-import { registerWorker } from "../../api/auth";
+import { completeWorkerRegistration, getPricing } from "../../api/auth";
+import { getCategories } from "../../api/bookings";
 import type { ApiError } from "../../api/client";
-import type { WorkerRegisterRequest } from "../../api/types";
-import { Banner, Button, Subtitle, TextField, Title } from "../../components/ui";
+import { monthlyFeeFor, type AuthResponse, type Category, type CategoryPricing } from "../../api/types";
+import { CategoryChecklist, leafCategories } from "../../components/CategoryChecklist";
+import { Banner, Button, Card, Loading, Subtitle, TextField, Title } from "../../components/ui";
 import { Screen } from "../../components/Screen";
 import type { AuthStackParamList } from "../../navigation/types";
-import { workerRegisterSchema, type WorkerRegisterForm } from "../../utils/validation";
+import { useAuthStore } from "../../store/authStore";
+import { colors, spacing } from "../../theme";
+import { workerDetailsSchema, type WorkerDetailsForm } from "../../utils/validation";
 
 type Props = NativeStackScreenProps<AuthStackParamList, "WorkerRegister">;
 
+/**
+ * OTP-first registration: the number is already verified. The worker fills the details, ticks the services they
+ * offer and sees the monthly fee change live. The server computes the real amount again.
+ */
 export function WorkerRegisterScreen({ navigation, route }: Props) {
-  const { control, handleSubmit, formState } = useForm<WorkerRegisterForm>({
-    resolver: zodResolver(workerRegisterSchema),
-    defaultValues: { fullName: "", mobileNumber: route.params?.mobileNumber ?? "", experienceYears: "", about: "" }
+  const { mobileNumber, registrationToken } = route.params;
+  const signIn = useAuthStore((s) => s.signIn);
+  const [selected, setSelected] = useState<Set<number>>(new Set());
+
+  const categories = useQuery<Category[], ApiError>({ queryKey: ["categories"], queryFn: getCategories });
+  const pricing = useQuery<CategoryPricing, ApiError>({ queryKey: ["pricing"], queryFn: getPricing });
+  const leaves = useMemo(() => leafCategories(categories.data ?? []), [categories.data]);
+
+  const { control, handleSubmit, formState } = useForm<WorkerDetailsForm>({
+    resolver: zodResolver(workerDetailsSchema),
+    defaultValues: { fullName: "", experienceYears: "", about: "" }
   });
 
-  const register = useMutation<Awaited<ReturnType<typeof registerWorker>>, ApiError, WorkerRegisterRequest>({
-    mutationFn: registerWorker,
-    onSuccess: (res, req) =>
-      navigation.replace("Otp", { role: "WORKER", mobileNumber: req.mobileNumber, developmentOtp: res.developmentOtp ?? null })
+  const register = useMutation<AuthResponse, ApiError, WorkerDetailsForm>({
+    mutationFn: (v) =>
+      completeWorkerRegistration({
+        registrationToken,
+        fullName: v.fullName.trim(),
+        experienceYears: v.experienceYears ? Number(v.experienceYears) : null,
+        about: v.about?.trim() ? v.about.trim() : null,
+        categoryIds: [...selected]
+      }),
+    // The navigator switches to the worker app (payment card first) as soon as the session is stored.
+    onSuccess: (auth) => signIn(auth, "WORKER")
   });
 
-  const submit = handleSubmit((v) =>
-    register.mutate({
-      fullName: v.fullName.trim(),
-      mobileNumber: v.mobileNumber.trim(),
-      experienceYears: v.experienceYears ? Number(v.experienceYears) : null,
-      about: v.about?.trim() ? v.about.trim() : null
-    })
-  );
+  if (categories.isPending || pricing.isPending) return <Loading text="Loading services…" />;
+  const p = pricing.data;
+  const max = p?.maxCategories ?? 5;
+  const count = selected.size;
+  const full = count >= max;
+  const disabledIds = full ? new Set(leaves.map((c) => c.categoryId)) : undefined;
 
-  const alreadyRegistered = register.error?.status === 409;
-  const fieldError = (name: keyof WorkerRegisterForm) =>
+  const toggle = (c: Category) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(c.categoryId)) next.delete(c.categoryId);
+      else if (next.size < max) next.add(c.categoryId);
+      return next;
+    });
+
+  const expired = register.error?.code === "REGISTRATION_EXPIRED";
+  const taken = register.error?.code === "ALREADY_REGISTERED";
+  const fieldError = (name: keyof WorkerDetailsForm) =>
     formState.errors[name]?.message ?? register.error?.fieldErrors[name]?.[0];
 
   return (
     <Screen>
-      <Title>Register as a worker</Title>
-      <Subtitle>
-        After the OTP you pay the monthly subscription and an admin verifies your profile. Then you can go online and
-        receive jobs.
-      </Subtitle>
+      <Title>Complete your registration</Title>
+      <Subtitle>+91 {mobileNumber} is verified. Tell customers about your work and choose the services you offer.</Subtitle>
 
       <Controller
         control={control}
@@ -52,14 +81,6 @@ export function WorkerRegisterScreen({ navigation, route }: Props) {
         render={({ field }) => (
           <TextField label="Full name" autoCapitalize="words" autoComplete="name" value={field.value}
             onChangeText={field.onChange} onBlur={field.onBlur} error={fieldError("fullName")} />
-        )}
-      />
-      <Controller
-        control={control}
-        name="mobileNumber"
-        render={({ field }) => (
-          <TextField label="Mobile number" keyboardType="number-pad" maxLength={10} value={field.value}
-            onChangeText={(t) => field.onChange(t.replace(/\D/g, ""))} onBlur={field.onBlur} error={fieldError("mobileNumber")} />
         )}
       />
       <Controller
@@ -80,13 +101,51 @@ export function WorkerRegisterScreen({ navigation, route }: Props) {
         )}
       />
 
-      {register.error ? <Banner text={register.error.message} tone="error" /> : null}
-      <Button title="Register and send OTP" loading={register.isPending} onPress={submit} />
-      {alreadyRegistered ? (
-        <Button title="Already registered? Log in" variant="secondary" style={{ marginTop: 12 }}
-          onPress={() => navigation.replace("Mobile", { role: "WORKER" })} />
+      <Text style={styles.section}>Services you offer (up to {max})</Text>
+      {p ? (
+        <Text style={styles.small}>
+          ₹{p.baseMonthlyFee}/month includes {p.includedCategories} service{p.includedCategories > 1 ? "s" : ""}; each extra
+          service +₹{p.extraCategoryFee}/month.
+        </Text>
       ) : null}
-      <Button title="Back to login" variant="link" style={{ marginTop: 8 }} onPress={() => navigation.goBack()} />
+      {categories.error ? <Banner tone="error" text={categories.error.message} /> : null}
+      {pricing.error ? <Banner tone="warning" text={pricing.error.message} /> : null}
+      <CategoryChecklist categories={leaves} selected={selected} onToggle={toggle} disabledIds={disabledIds} />
+      {full ? <Banner tone="info" text={`Maximum ${max} services reached. Untick one to choose another.`} /> : null}
+
+      <Card style={styles.feeCard}>
+        <View style={styles.feeRow}>
+          <Text style={styles.feeLabel}>{count} service{count === 1 ? "" : "s"} selected</Text>
+          <Text style={styles.fee}>{p && count > 0 ? `₹${monthlyFeeFor(p, count)}` : "—"}</Text>
+        </View>
+        <Text style={styles.small}>
+          {count === 0 ? "Choose at least one service." : "Monthly subscription. You pay it on the next screen; you can add or remove services later."}
+        </Text>
+      </Card>
+
+      {register.error && !expired && !taken ? <Banner tone="error" text={register.error.message} /> : null}
+      {expired ? <Banner tone="warning" text={register.error!.message} /> : null}
+      {taken ? <Banner tone="warning" text={register.error!.message} /> : null}
+
+      {expired || taken ? (
+        <Button title="Back to login" onPress={() => navigation.popTo("Mobile", { role: "WORKER" })} />
+      ) : (
+        <Button
+          title="Register"
+          disabled={count === 0}
+          loading={register.isPending}
+          onPress={handleSubmit((v) => register.mutate(v))}
+        />
+      )}
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  section: { marginTop: spacing.lg, fontSize: 17, fontWeight: "700", color: colors.text },
+  small: { color: colors.muted, fontSize: 13, marginTop: spacing.xs },
+  feeCard: { marginTop: spacing.lg },
+  feeRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  feeLabel: { fontSize: 16, color: colors.text },
+  fee: { fontSize: 22, fontWeight: "700", color: colors.primaryDark }
+});

@@ -4,9 +4,16 @@ import { useState } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ApiError } from "./api/client";
+import { AnimatedSplash } from "./components/AnimatedSplash";
 import { RootNavigator } from "./navigation/RootNavigator";
+import { useAuthStore } from "./store/authStore";
+import { useSettingsStore } from "./store/settingsStore";
 
 export default function App() {
+  // The brand intro stays until the saved session and settings are loaded.
+  const authReady = useAuthStore((s) => s.hydrated);
+  const settingsReady = useSettingsStore((s) => s.hydrated);
+  const ready = authReady && settingsReady;
   const [queryClient] = useState(
     () =>
       new QueryClient({
@@ -27,6 +34,7 @@ export default function App() {
       <QueryClientProvider client={queryClient}>
         <StatusBar style="dark" />
         <RootNavigator />
+        <AnimatedSplash ready={ready} />
       </QueryClientProvider>
     </SafeAreaProvider>
   );

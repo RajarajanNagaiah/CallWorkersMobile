@@ -24,7 +24,7 @@ export async function getCurrentGpsLocation(): Promise<DraftLocation> {
     throw new LocationError(
       permission.canAskAgain
         ? "Location permission was not given. Allow it, or choose the place on the map."
-        : "Location permission is blocked. Turn it on in Settings → Apps → CallWorkers → Permissions, or choose the place on the map.",
+        : "Location permission is blocked. Turn it on in Settings → Apps → MaasilV → Permissions, or choose the place on the map.",
       "denied"
     );
   }

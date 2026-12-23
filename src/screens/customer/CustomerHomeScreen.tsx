@@ -9,7 +9,9 @@ import { getActiveBooking } from "../../api/bookings";
 import type { ApiError } from "../../api/client";
 import { getCustomerProfile, updateCustomerName } from "../../api/profile";
 import type { Booking, CustomerProfile } from "../../api/types";
+import { PushStatusBanner } from "../../components/PushStatusBanner";
 import { Banner, Button, Card, Loading, Subtitle, TextField, Title } from "../../components/ui";
+import { unregisterForPush } from "../../notifications/push";
 import { Screen } from "../../components/Screen";
 import type { CustomerStackParamList } from "../../navigation/types";
 import { useAuthStore } from "../../store/authStore";
@@ -71,7 +73,12 @@ export function CustomerHomeScreen({ navigation }: Props) {
       )}
       {active.error ? <Banner tone="warning" text={active.error.message} /> : null}
 
-      <Button title="Log out" variant="secondary" onPress={() => signOut()} />
+      <PushStatusBanner />
+      <Button
+        title="Log out"
+        variant="secondary"
+        onPress={() => void unregisterForPush().finally(() => signOut())}
+      />
     </Screen>
   );
 }

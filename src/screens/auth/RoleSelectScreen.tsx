@@ -20,7 +20,7 @@ export function RoleSelectScreen({ navigation }: Props) {
 
   return (
     <Screen>
-      <Title>Welcome to CallWorkers</Title>
+      <Title>Welcome to MaasilV</Title>
       <Subtitle>Find. Connect. Get work done. How do you want to use the app?</Subtitle>
       {signOutReason ? <Banner text={signOutReason} tone="warning" /> : null}
 
@@ -36,6 +36,7 @@ export function RoleSelectScreen({ navigation }: Props) {
       />
 
       <View style={styles.spacer} />
+      <Button title="Admin login" variant="link" onPress={() => navigation.navigate("Mobile", { role: "ADMIN" })} />
       {!isProductionBuild ? (
         <Button title="Server settings (development)" variant="link" onPress={() => navigation.navigate("ServerSettings")} />
       ) : null}

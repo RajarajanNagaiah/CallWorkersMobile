@@ -21,7 +21,14 @@ export class ApiError extends Error {
   }
 }
 
-export const api = create({ timeout: 15_000, headers: { Accept: "application/json" } });
+export const api = create({
+  timeout: 15_000,
+  headers: {
+    Accept: "application/json",
+    // Visual Studio Dev Tunnels: skip the browser warning page so the API answers with JSON (ignored by other hosts).
+    "X-Tunnel-Skip-AntiPhishing-Page": "true"
+  }
+});
 
 api.interceptors.request.use((config) => {
   config.baseURL = config.baseURL ?? getApiBaseUrl();   // a call may pass its own (Server settings test)

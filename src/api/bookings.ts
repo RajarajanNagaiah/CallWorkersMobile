@@ -1,5 +1,5 @@
 import { ApiError, api } from "./client";
-import type { Booking, Category, CreateBookingRequest } from "./types";
+import type { Booking, BookingWorkerLocation, Category, CreateBookingRequest, LocationConsentRequest } from "./types";
 
 /** Active service categories (anonymous API). */
 export const getCategories = async () => (await api.get<Category[]>("/api/categories")).data;
@@ -35,3 +35,20 @@ export function runningBookingId(error: unknown): number | null {
 
 export const isFinalStatus = (status: string) =>
   status === "NO_WORKER_AVAILABLE" || status === "CANCELLED" || status === "COMPLETED";
+
+/**
+ * Customer consent (Phase 11). consent true: the assigned worker may see the exact point (BOOKING = the search point,
+ * or a fresh GPS fix / map pin within 2 km of it; may be corrected a few times). consent false: the booking is cancelled.
+ */
+export const shareLocation = async (bookingId: number, request: LocationConsentRequest) =>
+  (await api.post<Booking>(`/api/customers/bookings/${bookingId}/location-consent`, request)).data;
+
+/** The assigned worker's latest position, distance and ETA estimate; null when not available (404). */
+export async function getWorkerLocation(bookingId: number): Promise<BookingWorkerLocation | null> {
+  try {
+    return (await api.get<BookingWorkerLocation>(`/api/customers/bookings/${bookingId}/worker-location`)).data;
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
+  }
+}

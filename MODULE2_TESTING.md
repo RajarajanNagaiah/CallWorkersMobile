@@ -27,7 +27,7 @@ GPS மட்டும் வேலை செய்யும் (key இல்�
 
 Key கிடைத்த பிறகு:
 1. Google Cloud → Maps SDK for Android enable → API key உருவாக்கு.
-2. Key restriction: Android apps → package `com.callworkers.app` + SHA-1
+2. Key restriction: Android apps → package `com.maasilv.app` + SHA-1
    (debug SHA-1: `cd android; .\gradlew signingReport`).
 3. `.env`-ல் `GOOGLE_MAPS_ANDROID_API_KEY=...` (chat-ல் அனுப்ப வேண்டாம்) → மேலே உள்ள 3 கட்டளைகளையும் மீண்டும் ஓட்டு.
 

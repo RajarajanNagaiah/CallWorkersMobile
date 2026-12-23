@@ -15,7 +15,7 @@ type Props = NativeStackScreenProps<AuthStackParamList, "Mobile">;
 export function MobileScreen({ navigation, route }: Props) {
   const { role } = route.params;
   const isWorker = role === "WORKER";
-  const { control, handleSubmit, getValues, formState } = useForm<MobileForm>({
+  const { control, handleSubmit, formState } = useForm<MobileForm>({
     resolver: zodResolver(mobileFormSchema),
     defaultValues: { mobileNumber: "" }
   });
@@ -26,12 +26,14 @@ export function MobileScreen({ navigation, route }: Props) {
       navigation.navigate("Otp", { role, mobileNumber: mobile, developmentOtp: res.developmentOtp ?? null })
   });
 
-  const notRegistered = isWorker && send.error?.status === 404;
-
   return (
     <Screen>
-      <Title>{isWorker ? "Worker login" : "Customer login"}</Title>
-      <Subtitle>We will send a 6-digit OTP to your mobile number.</Subtitle>
+      <Title>{isWorker ? "Worker login" : role === "ADMIN" ? "Admin login" : "Customer login"}</Title>
+      <Subtitle>
+        We will send a 6-digit OTP to your mobile number.
+        {isWorker ? " New worker? Enter your number – after the OTP you fill in your details and choose your services." : ""}
+        {role === "ADMIN" ? " Admin accounts only. Ask an existing admin to add your number." : ""}
+      </Subtitle>
 
       <Controller
         control={control}
@@ -54,19 +56,9 @@ export function MobileScreen({ navigation, route }: Props) {
         )}
       />
 
-      {send.error && !notRegistered ? <Banner text={send.error.message} tone="error" /> : null}
-      {notRegistered ? <Banner text="No worker account with this number. Register first." tone="warning" /> : null}
+      {send.error ? <Banner text={send.error.message} tone="error" /> : null}
 
       <Button title="Send OTP" loading={send.isPending} onPress={handleSubmit((v) => send.mutate(v.mobileNumber))} />
-
-      {isWorker ? (
-        <Button
-          title={notRegistered ? "Register as a worker" : "New worker? Register"}
-          variant={notRegistered ? "secondary" : "link"}
-          style={{ marginTop: 12 }}
-          onPress={() => navigation.navigate("WorkerRegister", { mobileNumber: getValues("mobileNumber") })}
-        />
-      ) : null}
     </Screen>
   );
 }
