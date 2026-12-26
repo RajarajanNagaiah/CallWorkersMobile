@@ -1,13 +1,13 @@
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useEffect, useState } from "react";
-import { Platform, StyleSheet, Text, View } from "react-native";
+import { Platform, Text, View } from "react-native";
 import MapView, { PROVIDER_GOOGLE, type Region } from "react-native-maps";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Button, Loading } from "../../components/ui";
 import type { CustomerStackParamList } from "../../navigation/types";
 import { useBookingDraft } from "../../store/bookingDraftStore";
-import { colors, radius, spacing } from "../../theme";
+import { makeStyles, radius, spacing } from "../../theme";
 import { getLastKnownPosition, round } from "../../utils/location";
 
 type Props = NativeStackScreenProps<CustomerStackParamList, "MapPicker">;
@@ -21,6 +21,7 @@ const STREET_DELTA = 0.005;
  * Only shown when the build has a Google Maps key (Android) – see app.config.ts.
  */
 export function MapPickerScreen({ navigation }: Props) {
+  const styles = useStyles();
   const current = useBookingDraft((s) => s.location);
   const setLocation = useBookingDraft((s) => s.setLocation);
   const [initial, setInitial] = useState<Region | null>(null);
@@ -98,7 +99,7 @@ export function MapPickerScreen({ navigation }: Props) {
 
 const PIN_SIZE = 40;
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   flex: { flex: 1 },
   pinWrap: {
     position: "absolute",
@@ -123,4 +124,4 @@ const styles = StyleSheet.create({
   },
   help: { fontSize: 14, color: colors.text, marginBottom: spacing.xs },
   coords: { fontSize: 13, color: colors.muted, marginBottom: spacing.md }
-});
+}));

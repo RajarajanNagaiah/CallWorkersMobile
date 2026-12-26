@@ -1,7 +1,8 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 
 import type { Category } from "../api/types";
-import { colors, radius, spacing } from "../theme";
+import { fonts, makeStyles, useTheme } from "../theme";
+import { Icon } from "./brand";
 
 /** Only categories without sub-categories can be chosen (a worker offers "Fan repair", not all of "Electrical"). */
 export function leafCategories(all: Category[]) {
@@ -29,6 +30,8 @@ export function CategoryChecklist({
   disabledIds?: Set<number>;
   busyId?: number | null;
 }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const groupOf = (c: Category) => c.parentCategoryName ?? "Other services";
   return (
     <View>
@@ -47,7 +50,9 @@ export function CategoryChecklist({
               onPress={() => onToggle(c)}
               style={({ pressed }) => [styles.row, checked && styles.rowChecked, disabled && styles.rowDisabled, pressed && styles.pressed]}
             >
-              <View style={[styles.box, checked && styles.boxChecked]}>{checked ? <Text style={styles.tick}>✓</Text> : null}</View>
+              <View style={[styles.box, checked && styles.boxChecked]}>
+                {checked ? <Icon name="check" size={15} color={colors.onAccent} strokeWidth={3.4} /> : null}
+              </View>
               <Text style={styles.name}>{busyId === c.categoryId ? `${c.categoryName}…` : c.categoryName}</Text>
             </Pressable>
           </View>
@@ -57,33 +62,41 @@ export function CategoryChecklist({
   );
 }
 
-const styles = StyleSheet.create({
-  group: { marginTop: spacing.md, marginBottom: spacing.xs, fontWeight: "700", color: colors.muted, fontSize: 13 },
+const useStyles = makeStyles((c) => ({
+  group: {
+    marginTop: 14,
+    marginBottom: 8,
+    fontFamily: fonts.extrabold,
+    fontSize: 12,
+    letterSpacing: 0.8,
+    textTransform: "uppercase",
+    color: c.muted
+  },
   row: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 12,
-    paddingHorizontal: spacing.md,
+    gap: 12,
+    minHeight: 56,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
     borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.sm,
-    backgroundColor: colors.surface,
-    marginBottom: spacing.xs
+    borderColor: c.border,
+    borderRadius: 16,
+    backgroundColor: c.surface,
+    marginBottom: 8
   },
-  rowChecked: { borderColor: colors.primary, backgroundColor: colors.infoBg },
+  rowChecked: { borderWidth: 1.5, borderColor: c.text },
   rowDisabled: { opacity: 0.45 },
   pressed: { opacity: 0.8 },
   box: {
-    width: 22,
-    height: 22,
-    borderRadius: 4,
+    width: 24,
+    height: 24,
+    borderRadius: 8,
     borderWidth: 2,
-    borderColor: colors.border,
-    marginRight: spacing.md,
+    borderColor: c.border,
     alignItems: "center",
     justifyContent: "center"
   },
-  boxChecked: { borderColor: colors.primary, backgroundColor: colors.primary },
-  tick: { color: "#fff", fontWeight: "700", fontSize: 14 },
-  name: { fontSize: 16, color: colors.text, flex: 1 }
-});
+  boxChecked: { borderColor: c.accent, backgroundColor: c.accent },
+  name: { flex: 1, fontFamily: fonts.bold, fontSize: 15, color: c.text }
+}));

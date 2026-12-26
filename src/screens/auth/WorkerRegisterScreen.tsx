@@ -3,7 +3,7 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { StyleSheet, Text, View } from "react-native";
+import { Text, View } from "react-native";
 
 import { completeWorkerRegistration, getPricing } from "../../api/auth";
 import { getCategories } from "../../api/bookings";
@@ -14,7 +14,7 @@ import { Banner, Button, Card, Loading, Subtitle, TextField, Title } from "../..
 import { Screen } from "../../components/Screen";
 import type { AuthStackParamList } from "../../navigation/types";
 import { useAuthStore } from "../../store/authStore";
-import { colors, spacing } from "../../theme";
+import { makeStyles, spacing } from "../../theme";
 import { workerDetailsSchema, type WorkerDetailsForm } from "../../utils/validation";
 
 type Props = NativeStackScreenProps<AuthStackParamList, "WorkerRegister">;
@@ -24,6 +24,7 @@ type Props = NativeStackScreenProps<AuthStackParamList, "WorkerRegister">;
  * offer and sees the monthly fee change live. The server computes the real amount again.
  */
 export function WorkerRegisterScreen({ navigation, route }: Props) {
+  const styles = useStyles();
   const { mobileNumber, registrationToken } = route.params;
   const signIn = useAuthStore((s) => s.signIn);
   const [selected, setSelected] = useState<Set<number>>(new Set());
@@ -141,11 +142,11 @@ export function WorkerRegisterScreen({ navigation, route }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   section: { marginTop: spacing.lg, fontSize: 17, fontWeight: "700", color: colors.text },
   small: { color: colors.muted, fontSize: 13, marginTop: spacing.xs },
   feeCard: { marginTop: spacing.lg },
   feeRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   feeLabel: { fontSize: 16, color: colors.text },
   fee: { fontSize: 22, fontWeight: "700", color: colors.primaryDark }
-});
+}));

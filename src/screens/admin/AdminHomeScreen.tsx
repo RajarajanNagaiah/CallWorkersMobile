@@ -1,19 +1,21 @@
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 
 import { approveWorker, listWorkers } from "../../api/admin";
 import type { ApiError } from "../../api/client";
 import type { AdminWorkerListItem, Paged } from "../../api/types";
+import { Icon } from "../../components/brand";
+import { HomeLayout, LogoutButton } from "../../components/HomeLayout";
 import { PushStatusBanner } from "../../components/PushStatusBanner";
-import { Screen } from "../../components/Screen";
-import { Banner, Button, Card, Loading, Subtitle, TextField, Title } from "../../components/ui";
+import { Banner, Button, Loading } from "../../components/ui";
+import { isProductionBuild } from "../../config/env";
 import type { AdminStackParamList } from "../../navigation/types";
 import { unregisterForPush } from "../../notifications/push";
 import { useAuthStore } from "../../store/authStore";
-import { colors, radius, spacing } from "../../theme";
-import { confirm, WorkerRow } from "./adminUi";
+import { fonts, makeStyles, useTheme } from "../../theme";
+import { ApproveButton, confirm, WorkerRow } from "./adminUi";
 
 type Props = NativeStackScreenProps<AdminStackParamList, "AdminHome">;
 
@@ -31,6 +33,8 @@ type FilterKey = (typeof FILTERS)[number]["key"];
  * Every decision is saved on the server (WorkerVerificationHistory) with this admin's id.
  */
 export function AdminHomeScreen({ navigation }: Props) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const queryClient = useQueryClient();
   const session = useAuthStore((s) => s.session);
   const signOut = useAuthStore((s) => s.signOut);
@@ -73,93 +77,141 @@ export function AdminHomeScreen({ navigation }: Props) {
 
   const approveButton = (w: AdminWorkerListItem) =>
     !w.isApproved && !w.isSuspended ? (
-      <Button title="Approve" loading={approve.isPending && approve.variables?.workerId === w.workerId} onPress={() => approve.mutate(w)} />
+      <ApproveButton loading={approve.isPending && approve.variables?.workerId === w.workerId} onPress={() => approve.mutate(w)} />
     ) : null;
 
   const open = (w: AdminWorkerListItem) => navigation.navigate("AdminWorker", { workerId: w.workerId });
 
   return (
-    <Screen refreshing={list.isRefetching} onRefresh={() => void queryClient.invalidateQueries({ queryKey: ["admin"] })}>
-      <Title>Admin</Title>
-      <Subtitle>Signed in as +91 {session?.mobileNumber}</Subtitle>
+    <HomeLayout
+      title="MaasilV Admin"
+      subtitle={session?.mobileNumber ? `+91 ${session.mobileNumber}` : null}
+      avatarIcon={<Icon name="shield" size={22} color={colors.onInverse} />}
+      refreshing={list.isRefetching}
+      onRefresh={() => void queryClient.invalidateQueries({ queryKey: ["admin"] })}
+      footer={
+        <>
+          {!isProductionBuild ? (
+            <Button title="Server settings (development)" variant="link" onPress={() => navigation.navigate("ServerSettings")} />
+          ) : null}
+          <LogoutButton onPress={logout} />
+        </>
+      }
+    >
       {notice ? <Banner tone={notice.tone} text={notice.text} /> : null}
 
-      <Card>
-        <Text style={styles.cardTitle}>Approve by mobile number</Text>
-        <TextField
-          label="Worker's mobile number"
-          keyboardType="number-pad"
-          maxLength={10}
-          value={mobile}
-          onChangeText={(t) => setMobile(t.replace(/\D/g, ""))}
-          onSubmitEditing={() => digits.length >= 4 && setSearched(digits)}
-          hint="Full 10 digits, or the last few digits"
-        />
-        <Button title="Find worker" disabled={digits.length < 4} loading={quick.isFetching} onPress={() => setSearched(digits)} />
+      <View style={styles.quick}>
+        <Text style={styles.quickTitle} nativeID="quickLabel">Quick approve by mobile number</Text>
+        <View style={styles.quickRow}>
+          <View style={styles.inputBox}>
+            <Text style={styles.prefix}>+91</Text>
+            <TextInput
+              accessibilityLabel="Worker's mobile number"
+              accessibilityLabelledBy="quickLabel"
+              style={styles.input}
+              keyboardType="number-pad"
+              maxLength={10}
+              placeholder="Full number or last digits"
+              placeholderTextColor={colors.muted}
+              value={mobile}
+              onChangeText={(t) => setMobile(t.replace(/\D/g, ""))}
+              onSubmitEditing={() => digits.length >= 4 && setSearched(digits)}
+            />
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled: digits.length < 4, busy: quick.isFetching }}
+            disabled={digits.length < 4 || quick.isFetching}
+            onPress={() => setSearched(digits)}
+            style={({ pressed }) => [styles.find, digits.length < 4 && styles.dim, pressed && styles.pressed]}
+          >
+            <Text style={styles.findText}>{quick.isFetching ? "…" : "Find"}</Text>
+          </Pressable>
+        </View>
         {quick.error ? <Banner tone="error" text={quick.error.message} /> : null}
         {searched && quick.data ? (
           quick.data.items.length === 0 ? (
             <Banner tone="warning" text={`No worker found for "${searched}".`} />
           ) : (
-            <View style={styles.results}>
+            <View>
               {quick.data.items.map((w) => (
                 <WorkerRow key={w.workerId} w={w} onPress={() => open(w)} right={approveButton(w)} />
               ))}
             </View>
           )
         ) : null}
-      </Card>
-
-      <Text style={styles.section}>Workers</Text>
-      <View style={styles.tabs}>
-        {FILTERS.map((x) => (
-          <Pressable
-            key={x.key}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: filter === x.key }}
-            onPress={() => setFilter(x.key)}
-            style={[styles.tab, filter === x.key && styles.tabOn]}
-          >
-            <Text style={[styles.tabText, filter === x.key && styles.tabTextOn]}>
-              {x.label}
-              {filter === x.key && list.data ? ` (${list.data.totalCount})` : ""}
-            </Text>
-          </Pressable>
-        ))}
       </View>
-      {list.isPending ? <Loading text="Loading workers…" /> : null}
-      {list.error ? <Banner tone="error" text={list.error.message} /> : null}
-      {list.data?.items.length === 0 ? <Banner tone="info" text={filter === "PENDING" ? "No worker is waiting for approval. 🎉" : "No workers here."} /> : null}
-      {list.data?.items.map((w) => (
-        <WorkerRow key={w.workerId} w={w} onPress={() => open(w)} right={filter === "PENDING" ? approveButton(w) : null} />
-      ))}
-      {list.data && list.data.totalCount > list.data.items.length ? (
-        <Subtitle>Showing the newest {list.data.items.length} of {list.data.totalCount}. Use the mobile search for others.</Subtitle>
-      ) : null}
+
+      <View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs} accessibilityRole="tablist">
+          {FILTERS.map((x) => (
+            <Pressable
+              key={x.key}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: filter === x.key }}
+              onPress={() => setFilter(x.key)}
+              style={[styles.tab, filter === x.key && styles.tabOn]}
+            >
+              <Text style={[styles.tabText, filter === x.key && styles.tabTextOn]}>
+                {x.label}
+                {filter === x.key && list.data ? ` (${list.data.totalCount})` : ""}
+              </Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+      </View>
+
+      <View>
+        {list.isPending ? <Loading text="Loading workers…" /> : null}
+        {list.error ? <Banner tone="error" text={list.error.message} /> : null}
+        {list.data?.items.length === 0 ? <Banner tone="info" text={filter === "PENDING" ? "No worker is waiting for approval. 🎉" : "No workers here."} /> : null}
+        {list.data?.items.map((w) => (
+          <WorkerRow key={w.workerId} w={w} onPress={() => open(w)} right={filter === "PENDING" ? approveButton(w) : null} />
+        ))}
+        {list.data && list.data.totalCount > list.data.items.length ? (
+          <Text style={styles.more}>Showing the newest {list.data.items.length} of {list.data.totalCount}. Use the mobile search for others.</Text>
+        ) : null}
+      </View>
 
       <PushStatusBanner />
-      <Button title="Server settings (development)" variant="link" onPress={() => navigation.navigate("ServerSettings")} />
-      <Button title="Log out" variant="link" onPress={logout} />
-    </Screen>
+    </HomeLayout>
   );
 }
 
-const styles = StyleSheet.create({
-  cardTitle: { fontSize: 17, fontWeight: "700", color: colors.text, marginBottom: spacing.sm },
-  results: { marginTop: spacing.sm },
-  section: { fontSize: 18, fontWeight: "700", color: colors.text, marginTop: spacing.lg, marginBottom: spacing.sm },
-  tabs: { flexDirection: "row", flexWrap: "wrap", marginBottom: spacing.sm },
-  tab: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    marginRight: 6,
-    marginBottom: 6,
-    backgroundColor: colors.surface
+const useStyles = makeStyles((c) => ({
+  pressed: { opacity: 0.85 },
+  dim: { opacity: 0.5 },
+  quick: { gap: 10, padding: 14, borderRadius: 22, backgroundColor: c.surfaceAlt, borderWidth: 1, borderColor: c.border },
+  quickTitle: { fontFamily: fonts.extrabold, fontSize: 13, color: c.text },
+  quickRow: { flexDirection: "row", gap: 8 },
+  inputBox: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    height: 50,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    backgroundColor: c.surface,
+    borderWidth: 1.5,
+    borderColor: c.border
   },
-  tabOn: { backgroundColor: colors.primaryDark, borderColor: colors.primaryDark },
-  tabText: { fontSize: 14, color: colors.text, fontWeight: "600" },
-  tabTextOn: { color: "#FFFFFF" }
-});
+  prefix: { fontFamily: fonts.bold, fontSize: 15, color: c.muted },
+  input: { flex: 1, fontFamily: fonts.semibold, fontSize: 16, color: c.text, paddingVertical: 0 },
+  find: { height: 50, paddingHorizontal: 18, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: c.inverse },
+  findText: { fontFamily: fonts.extrabold, fontSize: 15, color: c.onInverse },
+  tabs: { gap: 8, paddingRight: 8 },
+  tab: {
+    height: 38,
+    justifyContent: "center",
+    paddingHorizontal: 14,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: c.border,
+    backgroundColor: c.surface
+  },
+  tabOn: { backgroundColor: c.inverse, borderColor: c.inverse },
+  tabText: { fontFamily: fonts.extrabold, fontSize: 13, color: c.muted },
+  tabTextOn: { color: c.onInverse },
+  more: { fontFamily: fonts.regular, fontSize: 12, color: c.muted, textAlign: "center" }
+}));

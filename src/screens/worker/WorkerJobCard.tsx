@@ -1,14 +1,15 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Alert, Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Linking, Platform, Pressable, Text, View } from "react-native";
 import MapView, { Marker, PROVIDER_GOOGLE } from "react-native-maps";
 
 import type { ApiError } from "../../api/client";
 import type { WorkerJob, WorkerJobAction } from "../../api/types";
 import { cancelJob, jobStep } from "../../api/worker";
-import { Banner, Button, Card, Title } from "../../components/ui";
+import { Icon, IconTile, ProgressSteps, serviceIcon } from "../../components/brand";
+import { Banner, Button } from "../../components/ui";
 import { mapsEnabled } from "../../config/env";
-import { colors, radius, spacing } from "../../theme";
+import { fonts, makeStyles, useTheme } from "../../theme";
 import { useTrackingStatus } from "../../worker/onlineTracking";
 
 const STEP_BUTTONS: Record<WorkerJobAction, { title: string; confirm?: string }> = {
@@ -18,6 +19,18 @@ const STEP_BUTTONS: Record<WorkerJobAction, { title: string; confirm?: string }>
   COMPLETE: { title: "Complete job", confirm: "Mark this job as completed? Do this only when the work is finished." }
 };
 
+/** Lifecycle statuses in order; a step is done once the job reached its status. */
+const LIFECYCLE = ["AWAITING_CUSTOMER_LOCATION_CONSENT", "LOCATION_SHARED", "WORKER_ON_THE_WAY", "WORKER_ARRIVED", "IN_PROGRESS", "COMPLETED"];
+const STEP_LABELS = ["Job accepted", "Customer shared the location", "On the way", "Arrived", "Work started", "Completed"];
+
+function jobSteps(lifecycleStatus: string) {
+  const reached = Math.max(0, LIFECYCLE.indexOf(lifecycleStatus));
+  return STEP_LABELS.map((label, i) => ({
+    label,
+    state: i <= reached ? ("done" as const) : i === reached + 1 ? ("now" as const) : ("next" as const)
+  }));
+}
+
 const CANCEL_REASONS = ["Vehicle problem", "Personal emergency", "Customer not reachable", "Location too far"];
 
 /**
@@ -25,6 +38,8 @@ const CANCEL_REASONS = ["Vehicle problem", "Personal emergency", "Customer not r
  * and the job steps the server allows now (allowedActions): On the way → Arrived → Start → Complete.
  */
 export function WorkerJobCard({ job }: { job: WorkerJob }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const queryClient = useQueryClient();
   const myPosition = useTrackingStatus((s) => s.lastPosition);
   const [cancelOpen, setCancelOpen] = useState(false);
@@ -74,54 +89,67 @@ export function WorkerJobCard({ job }: { job: WorkerJob }) {
   const distanceKm = loc && myPosition ? straightKm(myPosition, loc) : null;
 
   return (
-    <Card style={styles.card}>
-      <Title>Current job</Title>
-      <Text style={styles.category}>{job.categoryName}</Text>
-      {job.customerName ? <Text style={styles.line}>Customer: {job.customerName}</Text> : null}
-      {job.notes ? <Text style={styles.notes}>“{job.notes}”</Text> : null}
-      <Banner text={`Status: ${humanize(job.lifecycleStatus)}`} />
+    <View style={styles.wrap}>
+      <View style={styles.customer}>
+        <IconTile name={serviceIcon(job.categoryName)} size={48} iconSize={24} />
+        <View style={styles.flex}>
+          <Text style={styles.title} accessibilityRole="header">
+            {job.categoryName}{job.customerName ? ` · ${job.customerName}` : ""}
+          </Text>
+          {job.notes ? <Text style={styles.noteLine} numberOfLines={1}>“{job.notes}”</Text> : <Text style={styles.noteLine}>Current job</Text>}
+        </View>
+        {job.customerMobile ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Call ${job.customerName ?? "the customer"}, ${job.customerMobile}`}
+            onPress={() => void Linking.openURL(`tel:${job.customerMobile}`)}
+            style={({ pressed }) => [styles.call, pressed && styles.pressed]}
+          >
+            <Icon name="phone" size={19} color={colors.text} strokeWidth={2.2} />
+          </Pressable>
+        ) : null}
+      </View>
 
       {loc ? (
-        <>
+        <View style={styles.mapCard}>
+          {mapsEnabled ? <JobMap target={loc} me={myPosition} /> : null}
           {distanceKm !== null ? (
-            <Text style={styles.line}>
+            <Text style={styles.distance}>
               About {(distanceKm * 1.4).toFixed(1)} km by road · ~{Math.max(1, Math.ceil(((distanceKm * 1.4) / 20) * 60))} min
             </Text>
           ) : null}
-          {mapsEnabled ? <JobMap target={loc} me={myPosition} /> : null}
-          <Button title="Navigate (Google Maps)" onPress={navigate} style={styles.gap} />
-        </>
+          <Pressable accessibilityRole="button" onPress={navigate} style={({ pressed }) => [styles.navigate, pressed && styles.pressed]}>
+            <Icon name="navigate" size={19} color={colors.onInverse} strokeWidth={2.2} />
+            <Text style={styles.navigateText}>Navigate with Google Maps</Text>
+          </Pressable>
+        </View>
       ) : (
         <Banner tone="warning" text="Waiting for the customer to share the work location. You can call them meanwhile." />
       )}
 
-      {job.customerMobile ? (
-        <Button
-          title={`Call ${job.customerMobile}`}
-          variant="secondary"
-          onPress={() => void Linking.openURL(`tel:${job.customerMobile}`)}
-          style={styles.gap}
-        />
-      ) : null}
+      <ProgressSteps steps={jobSteps(job.lifecycleStatus)} />
 
       {step.error ? <Banner tone="error" text={step.error.message} /> : null}
       {steps.map((a) => (
-        <Button
+        <Pressable
           key={a}
-          title={STEP_BUTTONS[a].title}
-          loading={step.isPending && step.variables === a}
+          accessibilityRole="button"
+          accessibilityState={{ busy: step.isPending && step.variables === a }}
           disabled={step.isPending || cancel.isPending}
           onPress={() => run(a)}
-          style={styles.gap}
-        />
+          style={({ pressed }) => [styles.stepBtn, (step.isPending || cancel.isPending) && styles.dim, pressed && styles.pressed]}
+        >
+          <Icon name={a === "ARRIVED" ? "pin" : a === "COMPLETE" ? "check" : a === "START" ? "wrench" : "navigate"} size={22} color={colors.onAccent} strokeWidth={2.4} />
+          <Text style={styles.stepText}>{step.isPending && step.variables === a ? "Saving…" : STEP_BUTTONS[a].title}</Text>
+        </Pressable>
       ))}
 
       {canCancel && !cancelOpen ? (
-        <Button title="I can't do this job" variant="link" onPress={() => setCancelOpen(true)} />
+        <Button title="I can’t do this job" variant="link" onPress={() => setCancelOpen(true)} style={styles.cantDo} />
       ) : null}
       {canCancel && cancelOpen ? (
         <View style={styles.cancelBox}>
-          <Text style={styles.line}>
+          <Text style={styles.cancelTitle}>
             {"Why can't you do this job? The customer gets another worker automatically."}
           </Text>
           {CANCEL_REASONS.map((r) => (
@@ -139,7 +167,7 @@ export function WorkerJobCard({ job }: { job: WorkerJob }) {
           <Button title="Keep the job" variant="link" onPress={() => setCancelOpen(false)} />
         </View>
       ) : null}
-    </Card>
+    </View>
   );
 }
 
@@ -150,6 +178,8 @@ function JobMap({
   target: { latitude: number; longitude: number };
   me: { latitude: number; longitude: number } | null;
 }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const points = me ? [target, me] : [target];
   const lat = points.reduce((a, p) => a + p.latitude, 0) / points.length;
   const lng = points.reduce((a, p) => a + p.longitude, 0) / points.length;
@@ -166,7 +196,7 @@ function JobMap({
         rotateEnabled={false}
         showsUserLocation
       >
-        <Marker coordinate={target} title="Customer" pinColor={colors.danger} />
+        <Marker coordinate={target} title="Customer" pinColor={colors.accent} />
       </MapView>
     </View>
   );
@@ -181,31 +211,70 @@ function straightKm(a: { latitude: number; longitude: number }, b: { latitude: n
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 
-const humanize = (s: string) => s.replace(/_/g, " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
 
-const styles = StyleSheet.create({
-  card: { borderColor: colors.success, borderWidth: 2 },
-  category: { fontSize: 18, fontWeight: "700", color: colors.text, marginBottom: spacing.xs },
-  line: { fontSize: 15, color: colors.text, marginBottom: spacing.sm },
-  notes: {
-    fontSize: 15,
-    color: colors.text,
-    padding: spacing.sm,
-    backgroundColor: colors.background,
-    borderRadius: radius.sm,
-    marginBottom: spacing.sm
-  },
-  mapWrap: { height: 220, borderRadius: radius.md, overflow: "hidden", marginBottom: spacing.sm },
-  map: { flex: 1 },
-  gap: { marginBottom: spacing.sm },
-  cancelBox: { borderTopWidth: 1, borderColor: colors.border, paddingTop: spacing.sm, marginTop: spacing.sm },
-  reason: {
+const useStyles = makeStyles((c) => ({
+  flex: { flex: 1, minWidth: 0 },
+  pressed: { opacity: 0.88 },
+  dim: { opacity: 0.6 },
+  wrap: { gap: 14 },
+  customer: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 14,
+    borderRadius: 22,
+    backgroundColor: c.surface,
     borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.sm,
-    padding: spacing.sm,
-    marginBottom: spacing.xs
+    borderColor: c.border
   },
-  reasonPressed: { backgroundColor: colors.infoBg },
-  reasonText: { fontSize: 15, color: colors.danger }
-});
+  title: { fontFamily: fonts.extrabold, fontSize: 17, color: c.text },
+  noteLine: { fontFamily: fonts.regular, fontSize: 13, color: c.muted, marginTop: 2 },
+  call: {
+    width: 46,
+    height: 46,
+    borderRadius: 999,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: c.surfaceAlt,
+    borderWidth: 1,
+    borderColor: c.border
+  },
+  mapCard: { gap: 10, padding: 10, borderRadius: 24, backgroundColor: c.surfaceAlt, borderWidth: 1, borderColor: c.border },
+  mapWrap: { height: 200, borderRadius: 18, overflow: "hidden" },
+  map: { flex: 1 },
+  distance: { fontFamily: fonts.semibold, fontSize: 14, color: c.text, textAlign: "center" },
+  navigate: {
+    height: 50,
+    borderRadius: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    backgroundColor: c.inverse
+  },
+  navigateText: { fontFamily: fonts.extrabold, fontSize: 15, color: c.onInverse },
+  stepBtn: {
+    height: 60,
+    borderRadius: 18,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    backgroundColor: c.accent
+  },
+  stepText: { fontFamily: fonts.extrabold, fontSize: 18, color: c.onAccent },
+  cantDo: { alignSelf: "center" },
+  cancelBox: { gap: 8, padding: 16, borderRadius: 22, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border },
+  cancelTitle: { fontFamily: fonts.semibold, fontSize: 14, lineHeight: 20, color: c.text, marginBottom: 4 },
+  reason: {
+    minHeight: 48,
+    justifyContent: "center",
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: c.border,
+    backgroundColor: c.surface
+  },
+  reasonPressed: { backgroundColor: c.errorBg },
+  reasonText: { fontFamily: fonts.bold, fontSize: 15, color: c.danger }
+}));

@@ -2,17 +2,18 @@ import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useRef } from "react";
-import { Alert, StyleSheet, Text } from "react-native";
+import { Alert, Text } from "react-native";
 
 import { shareLocation } from "../../api/bookings";
 import type { ApiError } from "../../api/client";
 import type { Booking, LocationConsentRequest } from "../../api/types";
-import { Banner, Button, Card, Subtitle, Title } from "../../components/ui";
+import { Banner, Button } from "../../components/ui";
 import { mapsEnabled } from "../../config/env";
 import type { CustomerStackParamList } from "../../navigation/types";
 import { useBookingDraft } from "../../store/bookingDraftStore";
-import { colors, spacing } from "../../theme";
+import { fonts, makeStyles } from "../../theme";
 import { getCurrentGpsLocation, LocationError, MAX_GPS_ACCURACY_M } from "../../utils/location";
+import { Panel, PanelTitle } from "./customerUi";
 
 interface Props {
   booking: Booking;
@@ -27,6 +28,7 @@ interface Props {
  * Nothing is shared without the customer pressing a button here.
  */
 export function LocationConsentCard({ booking, correction = false, onShared }: Props) {
+  const styles = useStyles();
   const queryClient = useQueryClient();
   const navigation = useNavigation<NativeStackNavigationProp<CustomerStackParamList>>();
   const mapOpenedAt = useRef<number | null>(null);
@@ -101,13 +103,13 @@ export function LocationConsentCard({ booking, correction = false, onShared }: P
     );
 
   return (
-    <Card style={correction ? undefined : styles.highlight}>
-      <Title>{correction ? "Change the work location" : `Share your location with ${workerName}?`}</Title>
-      <Subtitle>
+    <Panel highlight={!correction}>
+      <PanelTitle icon="pin" title={correction ? "Change the work location" : "Share your exact location?"} />
+      <Text style={styles.text}>
         {correction
           ? "If the worker should come to a slightly different place (within 2 km), update it here."
-          : `${workerName} accepted your request. Only ${workerName} will see the exact place, and only until the job ends.`}
-      </Subtitle>
+          : `${workerName} sees only how far away you are. Only ${workerName} will see the exact place, and only until the job ends.`}
+      </Text>
 
       {consent.error ? <Banner tone="error" text={consent.error.message} /> : null}
 
@@ -139,16 +141,17 @@ export function LocationConsentCard({ booking, correction = false, onShared }: P
       ) : null}
       {!correction ? (
         <>
-          <Button title="Don't share (cancel booking)" variant="link" disabled={consent.isPending} onPress={refuse} />
-          <Text style={styles.hint}>Your location is never tracked continuously – only this one point is shared.</Text>
+          <Text style={styles.hint}>Only this one point is shared. No continuous tracking.</Text>
+          <Button title="Don't share (cancel booking)" variant="link" disabled={consent.isPending} onPress={refuse} style={styles.refuse} />
         </>
       ) : null}
-    </Card>
+    </Panel>
   );
 }
 
-const styles = StyleSheet.create({
-  highlight: { borderColor: colors.warning, borderWidth: 2 },
-  gap: { marginBottom: spacing.sm },
-  hint: { fontSize: 12, color: colors.muted, marginTop: spacing.xs }
-});
+const useStyles = makeStyles((c) => ({
+  text: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 21, color: c.muted },
+  gap: { marginBottom: 2 },
+  hint: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 17, color: c.muted, textAlign: "center" },
+  refuse: { minHeight: 40 }
+}));
