@@ -1,7 +1,8 @@
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import type { ReactNode } from "react";
+import { ActivityIndicator, Alert, Pressable, Text, View } from "react-native";
 
 import type { AdminWorkerListItem } from "../../api/types";
-import { colors, radius, spacing } from "../../theme";
+import { fonts, makeStyles, type Palette, useTheme } from "../../theme";
 
 /** Promise wrapper around a two-button Alert. */
 export const confirm = (title: string, message: string, ok: string, destructive = false) =>
@@ -13,16 +14,18 @@ export const confirm = (title: string, message: string, ok: string, destructive 
   );
 
 type Tone = "warning" | "success" | "error" | "muted" | "info";
-const TONES: Record<Tone, { bg: string; fg: string }> = {
-  warning: { bg: "#FFF4E5", fg: "#B25E00" },
-  success: { bg: "#E8F5E9", fg: "#2E7D32" },
-  error: { bg: "#FDECEA", fg: "#C62828" },
-  info: { bg: "#E8F1F8", fg: "#102A43" },
-  muted: { bg: "#EEF1F4", fg: "#52606D" }
-};
+const tones = (c: Palette): Record<Tone, { bg: string; fg: string }> => ({
+  warning: { bg: c.warningBg, fg: c.warning },
+  success: { bg: c.successBg, fg: c.success },
+  error: { bg: c.errorBg, fg: c.danger },
+  info: { bg: c.infoBg, fg: c.text },
+  muted: { bg: c.surfaceAlt, fg: c.muted }
+});
 
 export function Chip({ text, tone }: { text: string; tone: Tone }) {
-  const t = TONES[tone];
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const t = tones(colors)[tone];
   return <Text style={[styles.chip, { backgroundColor: t.bg, color: t.fg }]}>{text}</Text>;
 }
 
@@ -44,18 +47,36 @@ export function subscriptionChip(status: string | null) {
   }
 }
 
-export function WorkerRow({ w, onPress, right }: { w: AdminWorkerListItem; onPress: () => void; right?: React.ReactNode }) {
+export function WorkerRow({ w, onPress, right }: { w: AdminWorkerListItem; onPress: () => void; right?: ReactNode }) {
+  const styles = useStyles();
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-      <View style={styles.rowMain}>
+    <View style={styles.row}>
+      <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.rowMain, pressed && styles.pressed]}>
         <Text style={styles.name} numberOfLines={1}>{w.fullName || "(no name)"}</Text>
         <Text style={styles.mobile}>+91 {w.mobileNumber} · {w.activeServiceCount} service{w.activeServiceCount === 1 ? "" : "s"}</Text>
         <View style={styles.chips}>
           {approvalChip(w)}
           {subscriptionChip(w.subscriptionStatus)}
         </View>
-      </View>
+      </Pressable>
       {right}
+    </View>
+  );
+}
+
+/** Compact orange "Approve" button for list rows. */
+export function ApproveButton({ loading, onPress }: { loading: boolean; onPress: () => void }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ busy: loading }}
+      disabled={loading}
+      onPress={onPress}
+      style={({ pressed }) => [styles.approve, pressed && styles.pressed]}
+    >
+      {loading ? <ActivityIndicator color={colors.onAccent} /> : <Text style={styles.approveText}>Approve</Text>}
     </Pressable>
   );
 }
@@ -66,21 +87,34 @@ export const fmtDate = (iso: string | null | undefined) => {
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
 };
 
-const styles = StyleSheet.create({
-  chip: { fontSize: 12, fontWeight: "700", paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10, overflow: "hidden", marginRight: 6 },
+const useStyles = makeStyles((c) => ({
+  chip: {
+    fontFamily: fonts.extrabold,
+    fontSize: 11,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+    overflow: "hidden",
+    marginRight: 6
+  },
   row: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: colors.surface,
+    gap: 12,
+    backgroundColor: c.surface,
     borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    marginBottom: spacing.sm
+    borderColor: c.border,
+    borderRadius: 20,
+    paddingVertical: 12,
+    paddingLeft: 14,
+    paddingRight: 12,
+    marginBottom: 10
   },
   pressed: { opacity: 0.8 },
-  rowMain: { flex: 1, marginRight: spacing.sm },
-  name: { fontSize: 16, fontWeight: "700", color: colors.text },
-  mobile: { fontSize: 14, color: colors.muted, marginTop: 2 },
-  chips: { flexDirection: "row", marginTop: 6, flexWrap: "wrap" }
-});
+  rowMain: { flex: 1, minWidth: 0 },
+  name: { fontFamily: fonts.extrabold, fontSize: 16, color: c.text },
+  mobile: { fontFamily: fonts.regular, fontSize: 13, color: c.muted, marginTop: 2 },
+  chips: { flexDirection: "row", marginTop: 6, flexWrap: "wrap" },
+  approve: { height: 44, minWidth: 96, paddingHorizontal: 16, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: c.accent },
+  approveText: { fontFamily: fonts.extrabold, fontSize: 14, color: c.onAccent }
+}));

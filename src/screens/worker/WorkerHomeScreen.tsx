@@ -2,7 +2,8 @@ import { useFocusEffect } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, Linking, StyleSheet, Text, Vibration } from "react-native";
+import { Alert, Linking, Pressable, Text, Vibration, View } from "react-native";
+import Svg, { Circle } from "react-native-svg";
 
 import { ApiError } from "../../api/client";
 import { devMockPay, getWorkerAccess, getWorkerProfile } from "../../api/profile";
@@ -19,15 +20,16 @@ import type {
 } from "../../api/types";
 import { acceptInvitation, declineInvitation, getActiveJob, getAvailability, getOpenInvitations } from "../../api/worker";
 import { PushStatusBanner } from "../../components/PushStatusBanner";
-import { Banner, Button, Card, Loading, Subtitle, Title } from "../../components/ui";
+import { Icon, ProgressSteps } from "../../components/brand";
+import { HomeLayout, LogoutButton } from "../../components/HomeLayout";
+import { Banner, Button, Loading } from "../../components/ui";
 import { unregisterForPush } from "../../notifications/push";
 import { isProductionBuild } from "../../config/env";
 import { paySubscription, type PayOutcome } from "../../payments/checkout";
-import { Screen } from "../../components/Screen";
 import type { WorkerStackParamList } from "../../navigation/types";
 import { useRealtimeConnection, useServerEvent } from "../../realtime/useRealtime";
 import { useAuthStore } from "../../store/authStore";
-import { colors, spacing } from "../../theme";
+import { fonts, makeStyles, useTheme } from "../../theme";
 import {
   ensureOnlineTracking,
   goOffline,
@@ -52,6 +54,7 @@ const AVAILABILITY_KEY = ["worker", "availability"] as const;
  * Invitations arrive by SignalR (instant) and by polling every 4 s while online (safety net).
  */
 export function WorkerHomeScreen({ navigation }: Props) {
+  const styles = useStyles();
   const queryClient = useQueryClient();
   const signOut = useAuthStore((s) => s.signOut);
   const setWorkerAccess = useAuthStore((s) => s.setWorkerAccess);
@@ -202,22 +205,31 @@ export function WorkerHomeScreen({ navigation }: Props) {
   const a = access.data;
   const refreshing = access.isRefetching || profile.isRefetching;
   const openInvitations = invitations.data ?? [];
+  const name = profile.data?.fullName;
+  const mobile = profile.data?.mobileNumber ?? useAuthStore.getState().session?.mobileNumber;
 
   return (
-    <Screen
+    <HomeLayout
+      title={name ? `Hello, ${name}` : "Hello"}
+      subtitle={mobile ? `+91 ${mobile}` : null}
+      initial={name ?? "W"}
       refreshing={refreshing}
       onRefresh={() => {
         void access.refetch();
         void profile.refetch();
         refreshWork();
       }}
+      footer={
+        <>
+          <LogoutButton onPress={() => void logout()} />
+          {ready ? <Text style={styles.live}>{live === "connected" ? "● Live updates on" : "○ Live updates connecting…"}</Text> : null}
+        </>
+      }
     >
-      <Title>Hello{profile.data?.fullName ? `, ${profile.data.fullName}` : ""}</Title>
-      <Subtitle>+91 {profile.data?.mobileNumber ?? useAuthStore.getState().session?.mobileNumber}</Subtitle>
-
       {access.error ? <Banner tone="error" text={access.error.message} /> : null}
 
-      {a && !ready ? <AccountCard
+      {a && !ready ? (
+        <AccountCard
           access={a}
           pay={() => pay.mutate()}
           paying={pay.isPending}
@@ -225,58 +237,73 @@ export function WorkerHomeScreen({ navigation }: Props) {
           mockPaying={mockPay.isPending}
           payError={pay.error?.message ?? mockPay.error?.message}
           payNote={payNote}
-        /> : null}
+        />
+      ) : null}
 
       {ready ? (
-        <Card>
-          <Title>{busy ? "On a job" : online ? "You are online" : "You are offline"}</Title>
-          <Subtitle>
+        <View style={styles.hero}>
+          <View style={styles.heroTop}>
+            <View style={styles.flex}>
+              <View style={styles.stateRow}>
+                <View style={[styles.stateDot, { backgroundColor: busy ? "#FFB27D" : online ? "#5CD39A" : "#A3B4C6" }]} />
+                <Text style={[styles.stateText, { color: busy ? "#FFB27D" : online ? "#5CD39A" : "#A3B4C6" }]}>
+                  {busy ? "On a job" : online ? "Online" : "Offline"}
+                </Text>
+              </View>
+              <Text style={styles.heroTitle} accessibilityRole="header">
+                {busy ? "You are on a job" : online ? "You are online" : "You are offline"}
+              </Text>
+            </View>
+            {!busy ? (
+              <OnlineSwitch
+                on={online}
+                busy={toggle.isPending || availability.isPending}
+                onPress={() => toggle.mutate(online ? "offline" : "online")}
+              />
+            ) : null}
+          </View>
+          <Text style={styles.heroText}>
             {busy
               ? "New job offers are paused until this job ends."
               : online
-                ? "Nearby customers can find you. Keep the app open to see job offers."
+                ? "Job offers come to you while you stay online. Your location is shared only while you are online."
                 : "Go online to receive job offers near you."}
-          </Subtitle>
+          </Text>
           {online ? (
-            <Text style={styles.small}>
+            <Text style={styles.heroSmall}>
               {tracking.lastUploadAt
                 ? `Location shared ${new Date(tracking.lastUploadAt).toLocaleTimeString()}`
                 : "Sharing your location…"}
               {tracking.lastError ? ` · ${tracking.lastError}` : ""}
             </Text>
           ) : null}
-          {a?.expiryDate ? <Text style={styles.small}>Subscription active until {a.expiryDate}.</Text> : null}
+        </View>
+      ) : null}
+
+      {ready ? (
+        <>
           {tracking.stoppedReason ? <Banner tone="error" text={tracking.stoppedReason} /> : null}
           {online && tracking.lastError && !tracking.lastUploadAt ? (
-            <>
+            <View>
               <Button title="Retry location sharing" variant="secondary" onPress={() => void ensureOnlineTracking()} />
               <Button title="Open app settings" variant="link" onPress={() => void Linking.openSettings()} />
-            </>
+            </View>
           ) : null}
           {availability.error ? <Banner tone="warning" text={availability.error.message} /> : null}
           {toggle.error ? <Banner tone="error" text={offlineErrorText(toggle.error)} /> : null}
           {toggle.error?.message.includes("Settings") ? (
             <Button title="Open app settings" variant="link" onPress={() => void Linking.openSettings()} />
           ) : null}
-          {!busy ? (
-            <Button
-              title={online ? "Go offline" : "Go online"}
-              variant={online ? "secondary" : "primary"}
-              loading={toggle.isPending || availability.isPending}
-              onPress={() => toggle.mutate(online ? "offline" : "online")}
-            />
-          ) : null}
-        </Card>
+        </>
       ) : null}
 
       {job.data ? <WorkerJobCard job={job.data} /> : null}
 
       {ready && online && !job.data ? (
         <>
-          <Text style={styles.section}>
-            Job offers {openInvitations.length ? `(${openInvitations.length})` : ""}
-          </Text>
-          {openInvitations.length === 0 ? <Text style={styles.small}>Waiting for job offers near you…</Text> : null}
+          {openInvitations.length === 0 ? <WaitingCard /> : (
+            <Text style={styles.section} accessibilityRole="header">Job offers ({openInvitations.length})</Text>
+          )}
           {openInvitations.map((inv) => (
             <InvitationCard
               key={inv.invitationId}
@@ -293,16 +320,66 @@ export function WorkerHomeScreen({ navigation }: Props) {
         </>
       ) : null}
 
+      <ServicesLink expiryDate={a?.expiryDate ?? null} paymentRequired={!!a?.paymentRequired} onPress={() => navigation.navigate("MyServices")} />
       <PushStatusBanner />
-      <Button
-        title="My services & monthly fee"
-        variant="secondary"
-        onPress={() => navigation.navigate("MyServices")}
-        style={styles.logout}
-      />
-      <Button title="Log out" variant="link" onPress={() => void logout()} />
-      {ready ? <Text style={styles.live}>{live === "connected" ? "● Live updates on" : "○ Live updates connecting…"}</Text> : null}
-    </Screen>
+    </HomeLayout>
+  );
+}
+
+/** Big orange / grey switch on the navy status card. */
+function OnlineSwitch({ on, busy, onPress }: { on: boolean; busy: boolean; onPress: () => void }) {
+  const styles = useStyles();
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityLabel="Online"
+      accessibilityState={{ checked: on, busy }}
+      disabled={busy}
+      onPress={onPress}
+      hitSlop={8}
+      style={[styles.switch, on ? styles.switchOn : styles.switchOff, busy && styles.dim]}
+    >
+      <View style={[styles.knob, on ? styles.knobOn : styles.knobOff]} />
+    </Pressable>
+  );
+}
+
+/** Online and no offers yet: small rings + what happens next. */
+function WaitingCard() {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  return (
+    <View style={styles.card}>
+      <Svg width={64} height={64} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Circle cx={32} cy={32} r={30} fill="none" stroke={colors.ring} strokeWidth={1.5} strokeDasharray="2 5" />
+        <Circle cx={32} cy={32} r={19} fill={colors.ringFill} stroke={colors.ring} strokeWidth={1.5} />
+        <Circle cx={32} cy={32} r={6} fill={colors.accent} />
+      </Svg>
+      <View style={styles.flex}>
+        <Text style={styles.cardTitle}>Waiting for job offers…</Text>
+        <Text style={styles.cardText}>Customers up to 10 km away can reach you. A new offer rings with an alert sound.</Text>
+      </View>
+    </View>
+  );
+}
+
+/** Card link to "My services & monthly fee". */
+function ServicesLink({ expiryDate, paymentRequired, onPress }: { expiryDate: string | null; paymentRequired: boolean; onPress: () => void }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.linkCard, pressed && styles.pressed]}>
+      <View style={styles.flex}>
+        <Text style={styles.cardTitle}>My services &amp; monthly fee</Text>
+        <View style={styles.linkLine}>
+          <Icon name={paymentRequired ? "clock" : "check"} size={16} color={paymentRequired ? colors.warning : colors.success} strokeWidth={2.4} />
+          <Text style={styles.cardText}>
+            {paymentRequired ? "Subscription payment pending" : expiryDate ? `Subscription active until ${expiryDate}` : "Choose the services you do"}
+          </Text>
+        </View>
+      </View>
+      <Icon name="chevronRight" size={20} color={colors.muted} strokeWidth={2.2} />
+    </Pressable>
   );
 }
 
@@ -323,42 +400,52 @@ function AccountCard({
   payError?: string;
   payNote: PayOutcome | null;
 }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const rejected = a.verificationStatus === "REJECTED";
+  const steps = [
+    { label: "Profile created", state: "done" as const, tag: "Done" },
+    a.paymentRequired
+      ? { label: "Pay subscription", state: "now" as const, tag: `₹${a.amount}` }
+      : { label: "Subscription paid", state: "done" as const, tag: a.expiryDate ? `until ${a.expiryDate}` : "Done" },
+    a.isApproved
+      ? { label: "Admin approval", state: "done" as const, tag: "Approved" }
+      : { label: "Admin approval", state: (rejected || !a.paymentRequired ? "now" : "next") as "now" | "next", tag: rejected ? "Rejected" : "In review" },
+    { label: "Go online for jobs", state: "next" as const, tag: "Next" }
+  ];
   return (
-    <Card>
-      <Title>{stepTitle(a.nextStep)}</Title>
-      <Subtitle>{a.message}</Subtitle>
-      <Banner
-        tone={a.paymentRequired ? "warning" : "success"}
-        text={
-          a.paymentRequired
-            ? `Subscription ${a.subscriptionStatus.toLowerCase()}: pay ₹${a.amount} to continue.`
-            : `Subscription active until ${a.expiryDate ?? "—"}.`
-        }
-      />
-      <Banner
-        tone={a.isApproved ? "success" : a.verificationStatus === "REJECTED" ? "error" : "info"}
-        text={
-          a.isApproved
-            ? "Profile verified by admin."
-            : a.verificationStatus === "REJECTED"
-              ? `Profile rejected${a.rejectionReason ? `: ${a.rejectionReason}` : ""}.`
-              : "Waiting for admin verification."
-        }
-      />
+    <View style={styles.account}>
+      <View style={styles.accountArt}>
+        <Svg width={180} height={150} style={styles.absolute} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Circle cx={90} cy={75} r={72} fill="none" stroke={colors.ring} strokeWidth={1.5} strokeDasharray="3 7" />
+          <Circle cx={90} cy={75} r={48} fill={colors.ringFill} stroke={colors.ring} strokeWidth={1.5} strokeDasharray="3 7" />
+        </Svg>
+        <View style={styles.accountIcon}>
+          <Icon name={a.paymentRequired ? "lock" : "hourglass"} size={34} color={colors.onAccent} />
+        </View>
+      </View>
+      <Text style={styles.accountTitle} accessibilityRole="header">{stepTitle(a.nextStep)}</Text>
+      <Text style={styles.accountText}>{a.message}</Text>
+      {rejected ? (
+        <Banner tone="error" text={`Profile rejected${a.rejectionReason ? `: ${a.rejectionReason}` : ""}.`} />
+      ) : null}
+      <View style={styles.stepsCard}>
+        <ProgressSteps steps={steps} />
+      </View>
       {a.paymentRequired ? (
-        <>
+        <View style={styles.payBox}>
           <Button title={`Pay ₹${a.amount}`} loading={paying} onPress={pay} />
-          <Subtitle>UPI, card, net banking or wallet – secured by Razorpay. Your services decide the amount.</Subtitle>
+          <Text style={styles.payHint}>UPI, card, net banking or wallet – secured by Razorpay. Your services decide the amount.</Text>
           {!isProductionBuild ? (
             <Button title={`Mock pay ₹${a.amount} – development`} variant="secondary" loading={mockPaying} onPress={mockPay} />
           ) : null}
-        </>
+        </View>
       ) : null}
       {payNote ? (
         <Banner tone={payNote.kind === "PAID" ? "success" : payNote.kind === "PENDING" ? "info" : "warning"} text={payNote.message} />
       ) : null}
       {payError ? <Banner tone="error" text={payError} /> : null}
-    </Card>
+    </View>
   );
 }
 
@@ -389,12 +476,73 @@ function stepTitle(step: string) {
 }
 
 
-const styles = StyleSheet.create({
-  small: { fontSize: 13, color: colors.muted, marginBottom: spacing.sm },
-  section: { fontSize: 15, fontWeight: "700", color: colors.text, marginBottom: spacing.sm, marginTop: spacing.sm },
-  jobCard: { borderColor: colors.success, borderWidth: 2 },
-  jobCategory: { fontSize: 18, fontWeight: "700", color: colors.text, marginBottom: spacing.xs },
-  jobLine: { fontSize: 15, color: colors.text, marginBottom: spacing.xs },
-  logout: { marginTop: spacing.md },
-  live: { fontSize: 12, color: colors.muted, textAlign: "center", marginTop: spacing.sm }
-});
+const useStyles = makeStyles((c, dark) => ({
+  flex: { flex: 1, minWidth: 0 },
+  absolute: { position: "absolute" },
+  pressed: { opacity: 0.88 },
+  dim: { opacity: 0.6 },
+  hero: {
+    gap: 12,
+    padding: 20,
+    borderRadius: 28,
+    backgroundColor: dark ? c.surfaceAlt : "#102A43",
+    borderWidth: 1,
+    borderColor: dark ? c.border : "#102A43"
+  },
+  heroTop: { flexDirection: "row", alignItems: "center", gap: 12 },
+  stateRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 4 },
+  stateDot: { width: 8, height: 8, borderRadius: 999 },
+  stateText: { fontFamily: fonts.extrabold, fontSize: 12, letterSpacing: 0.6, textTransform: "uppercase" },
+  heroTitle: { fontFamily: fonts.extrabold, fontSize: 26, letterSpacing: -0.6, color: "#FFFFFF" },
+  heroText: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 21, color: "rgba(255,255,255,0.82)" },
+  heroSmall: { fontFamily: fonts.medium, fontSize: 12, color: "rgba(255,255,255,0.7)" },
+  switch: { width: 64, height: 36, borderRadius: 999, padding: 4, justifyContent: "center" },
+  switchOn: { backgroundColor: c.accent },
+  switchOff: { backgroundColor: "rgba(255,255,255,0.22)" },
+  knob: {
+    width: 28,
+    height: 28,
+    borderRadius: 999,
+    backgroundColor: "#FFFFFF",
+    shadowColor: "#000",
+    shadowOpacity: 0.3,
+    shadowRadius: 3,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 2
+  },
+  knobOn: { alignSelf: "flex-end" },
+  knobOff: { alignSelf: "flex-start" },
+  card: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    padding: 16,
+    borderRadius: 22,
+    backgroundColor: c.surface,
+    borderWidth: 1,
+    borderColor: c.border
+  },
+  cardTitle: { fontFamily: fonts.extrabold, fontSize: 16, color: c.text },
+  cardText: { flex: 1, fontFamily: fonts.regular, fontSize: 13, lineHeight: 19, color: c.muted, marginTop: 3 },
+  section: { fontFamily: fonts.extrabold, fontSize: 17, color: c.text },
+  linkCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 16,
+    borderRadius: 22,
+    backgroundColor: c.surface,
+    borderWidth: 1,
+    borderColor: c.border
+  },
+  linkLine: { flexDirection: "row", alignItems: "center", gap: 8 },
+  account: { gap: 12 },
+  accountArt: { height: 150, alignItems: "center", justifyContent: "center" },
+  accountIcon: { width: 84, height: 84, borderRadius: 999, backgroundColor: c.accent, alignItems: "center", justifyContent: "center" },
+  accountTitle: { fontFamily: fonts.extrabold, fontSize: 26, letterSpacing: -0.6, color: c.text, textAlign: "center" },
+  accountText: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 22, color: c.muted, textAlign: "center" },
+  stepsCard: { padding: 16, borderRadius: 22, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border },
+  payBox: { gap: 4 },
+  payHint: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 19, color: c.muted, marginVertical: 6 },
+  live: { fontFamily: fonts.regular, fontSize: 12, color: c.muted, textAlign: "center", marginTop: 4 }
+}));

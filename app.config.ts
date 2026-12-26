@@ -53,6 +53,8 @@ const config: ExpoConfig = {
   },
   plugins: [
     "expo-secure-store",
+    "expo-font",
+    "expo-system-ui",
     [
       // Native splash = first frame of the animated MaasilV intro (src/components/AnimatedSplash.tsx).
       "expo-splash-screen",

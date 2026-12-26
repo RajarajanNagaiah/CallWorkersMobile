@@ -1,15 +1,17 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
-import { Linking, Platform, StyleSheet, Text, View } from "react-native";
+import { Linking, Platform, Text, View } from "react-native";
 import MapView, { Marker, PROVIDER_GOOGLE } from "react-native-maps";
 
 import { getWorkerLocation } from "../../api/bookings";
 import type { ApiError } from "../../api/client";
 import type { Booking, BookingWorkerLocation, WorkerLocationEvent } from "../../api/types";
-import { Banner, Button, Card, Title } from "../../components/ui";
+import { Icon, ProgressSteps } from "../../components/brand";
+import { Banner, Button } from "../../components/ui";
 import { mapsEnabled } from "../../config/env";
 import { useServerEvent } from "../../realtime/useRealtime";
-import { colors, radius, spacing } from "../../theme";
+import { fonts, makeStyles, useTheme } from "../../theme";
+import { Panel } from "./customerUi";
 
 interface Props {
   booking: Booking;
@@ -32,6 +34,7 @@ const STEPS: { status: string; label: string }[] = [
  * Polling every 15 s covers a dropped live connection.
  */
 export function TrackingCard({ booking, sharedPoint }: Props) {
+  const styles = useStyles();
   const queryClient = useQueryClient();
   const key = ["booking", booking.bookingId, "worker-location"] as const;
   const status = booking.lifecycleStatus;
@@ -52,8 +55,10 @@ export function TrackingCard({ booking, sharedPoint }: Props) {
   const worker = booking.worker;
 
   return (
-    <Card>
-      <Title>{headline(status, worker?.fullName ?? "Your worker")}</Title>
+    <Panel>
+      <Text style={styles.headline} accessibilityRole="header" accessibilityLiveRegion="polite">
+        {headline(status, worker?.fullName ?? "Your worker")}
+      </Text>
 
       {w && travelling ? (
         <View style={styles.etaRow}>
@@ -76,14 +81,6 @@ export function TrackingCard({ booking, sharedPoint }: Props) {
 
       <Steps current={status} />
 
-      {worker?.mobileNumber ? (
-        <Button
-          title={`Call ${worker.fullName.split(" ")[0]} (${worker.mobileNumber})`}
-          variant="secondary"
-          onPress={() => void Linking.openURL(`tel:${worker.mobileNumber}`)}
-          style={styles.gap}
-        />
-      ) : null}
       {w && travelling && !mapsEnabled ? (
         <Button
           title="See the worker on Google Maps"
@@ -91,7 +88,7 @@ export function TrackingCard({ booking, sharedPoint }: Props) {
           onPress={() => void Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${w.latitude},${w.longitude}`)}
         />
       ) : null}
-    </Card>
+    </Panel>
   );
 }
 
@@ -102,6 +99,8 @@ function TrackingMap({
   target: { latitude: number; longitude: number };
   worker: BookingWorkerLocation | null;
 }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const mapRef = useRef<MapView>(null);
   const lastFit = useRef<string>("");
 
@@ -127,7 +126,7 @@ function TrackingMap({
         toolbarEnabled={false}
         rotateEnabled={false}
       >
-        <Marker coordinate={target} title="Your location" pinColor={colors.primary} />
+        <Marker coordinate={target} title="Your location" pinColor={colors.accent} />
         {worker ? (
           <Marker
             coordinate={{ latitude: worker.latitude, longitude: worker.longitude }}
@@ -136,7 +135,7 @@ function TrackingMap({
             tracksViewChanges={false}
           >
             <View style={styles.workerPin}>
-              <Text style={styles.workerPinText}>🛵</Text>
+              <Icon name="arrowRight" size={18} color={colors.onInverse} strokeWidth={2.6} />
             </View>
           </Marker>
         ) : null}
@@ -148,17 +147,15 @@ function TrackingMap({
 function Steps({ current }: { current: string }) {
   const index = STEPS.findIndex((s) => s.status === current);
   return (
-    <View style={styles.steps}>
-      {STEPS.map((s, i) => {
-        const done = index >= i;
-        return (
-          <View key={s.status} style={styles.step}>
-            <View style={[styles.dot, done && styles.dotDone, i === index && styles.dotCurrent]} />
-            <Text style={[styles.stepText, done && styles.stepTextDone]}>{s.label}</Text>
-          </View>
-        );
-      })}
-    </View>
+    <ProgressSteps
+      steps={[
+        { label: "Worker assigned", state: "done" as const },
+        ...STEPS.map((s, i) => ({
+          label: s.label,
+          state: i < index || current === "COMPLETED" ? ("done" as const) : i === index ? ("now" as const) : ("next" as const)
+        }))
+      ]}
+    />
   );
 }
 
@@ -185,31 +182,23 @@ function freshness(ageSeconds: number) {
   return "Position is old – the worker's phone may be offline";
 }
 
-const styles = StyleSheet.create({
-  etaRow: { flexDirection: "row", gap: spacing.sm, marginBottom: spacing.xs },
-  etaBox: { flex: 1, backgroundColor: colors.infoBg, borderRadius: radius.sm, padding: spacing.sm, alignItems: "center" },
-  etaValue: { fontSize: 22, fontWeight: "700", color: colors.primaryDark },
-  etaLabel: { fontSize: 12, color: colors.muted },
-  updated: { fontSize: 12, color: colors.muted, marginBottom: spacing.sm },
-  mapWrap: { height: 260, borderRadius: radius.md, overflow: "hidden", marginBottom: spacing.md },
+const useStyles = makeStyles((c) => ({
+  headline: { fontFamily: fonts.extrabold, fontSize: 19, letterSpacing: -0.3, color: c.text },
+  etaRow: { flexDirection: "row", gap: 10 },
+  etaBox: { flex: 1, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 18, backgroundColor: c.surfaceAlt },
+  etaValue: { fontFamily: fonts.extrabold, fontSize: 24, letterSpacing: -0.6, color: c.text },
+  etaLabel: { fontFamily: fonts.regular, fontSize: 12, color: c.muted },
+  updated: { fontFamily: fonts.regular, fontSize: 12, color: c.muted },
+  mapWrap: { height: 240, borderRadius: 24, overflow: "hidden", borderWidth: 1, borderColor: c.border },
   map: { flex: 1 },
   workerPin: {
-    backgroundColor: colors.surface,
-    borderRadius: 18,
-    borderWidth: 2,
-    borderColor: colors.accent,
-    width: 36,
-    height: 36,
+    backgroundColor: c.inverse,
+    borderRadius: 999,
+    borderWidth: 4,
+    borderColor: c.surface,
+    width: 38,
+    height: 38,
     alignItems: "center",
     justifyContent: "center"
-  },
-  workerPinText: { fontSize: 18 },
-  steps: { marginBottom: spacing.md },
-  step: { flexDirection: "row", alignItems: "center", marginBottom: spacing.xs },
-  dot: { width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: colors.border, marginRight: spacing.sm },
-  dotDone: { backgroundColor: colors.success, borderColor: colors.success },
-  dotCurrent: { borderColor: colors.primaryDark },
-  stepText: { fontSize: 14, color: colors.muted },
-  stepTextDone: { color: colors.text, fontWeight: "600" },
-  gap: { marginBottom: spacing.sm }
-});
+  }
+}));

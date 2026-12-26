@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { Alert, StyleSheet, Text, View } from "react-native";
+import { Alert, Text, View } from "react-native";
 
 import { getCategories } from "../../api/bookings";
 import type { ApiError } from "../../api/client";
@@ -14,12 +14,12 @@ import {
   removeService
 } from "../../api/workerServices";
 import { CategoryChecklist, leafCategories } from "../../components/CategoryChecklist";
-import { Banner, Button, Card, Loading, Subtitle, Title } from "../../components/ui";
+import { Banner, Button, Loading } from "../../components/ui";
 import { Screen } from "../../components/Screen";
 import { devMockPay } from "../../api/profile";
 import { isProductionBuild } from "../../config/env";
 import { payForCategory, paySubscription } from "../../payments/checkout";
-import { colors, spacing } from "../../theme";
+import { fonts, makeStyles } from "../../theme";
 
 const SERVICES_KEY = ["worker", "services"] as const;
 const SUBSCRIPTION_KEY = ["worker", "subscription"] as const;
@@ -49,6 +49,7 @@ const confirm = (title: string, message: string, ok: string) =>
  * is paid now. Removing stops at once (no refund) and lowers the next monthly fee.
  */
 export function MyServicesScreen() {
+  const styles = useStyles();
   const queryClient = useQueryClient();
   const [busyId, setBusyId] = useState<number | null>(null);
   const [notice, setNotice] = useState<{ tone: "success" | "error" | "info"; text: string } | null>(null);
@@ -150,17 +151,22 @@ export function MyServicesScreen() {
       refreshing={services.isRefetching || sub.isRefetching}
       onRefresh={() => void refresh()}
     >
-      <Title>My services</Title>
-      <Subtitle>Customers who need these services are sent to you. Tick to add, untick to remove.</Subtitle>
+      <Text style={styles.lead}>Customers who need these services are sent to you. Tick to add, untick to remove.</Text>
 
       {s ? (
-        <Card>
-          <Row label="Services" value={`${count} of max ${max}`} />
-          {active ? <Row label="Paid until" value={`${s.expiryDate} (${s.paidCategories} service${s.paidCategories === 1 ? "" : "s"} paid)`} /> : null}
-          <Row label={active ? "Next monthly fee" : "Amount to pay"} value={`₹${active ? s.nextMonthFee : s.currentMonthlyFee}`} />
+        <View style={styles.panel}>
+          <View style={styles.panelHead}>
+            <Text style={styles.panelTitle} accessibilityRole="header">Monthly subscription</Text>
+            <Text style={[styles.status, active ? styles.statusOn : styles.statusOff]}>{active ? "Active" : "Not paid"}</Text>
+          </View>
+          <View style={styles.stats}>
+            <Stat value={`${count} of ${max}`} label="services" />
+            <Stat value={`₹${active ? s.nextMonthFee : s.currentMonthlyFee}`} label={active ? "next month" : "to pay"} />
+            <Stat value={active && s.expiryDate ? s.expiryDate : "—"} label="paid until" />
+          </View>
           <Text style={styles.small}>
-            ₹{s.extraCategoryFee}/month for each service after the first {s.includedCategories}.
-            {active ? " Adding a service now costs only the remaining days of this month; one free swap per month." : ""}
+            ₹{s.extraCategoryFee}/month for each service after the first {s.includedCategories}, up to {max}.
+            {active ? " Adding a service now costs only the days left this month; one free swap per month. Removing gives no refund." : ""}
           </Text>
           {active && s.canPayNow ? (
             <>
@@ -170,9 +176,10 @@ export function MyServicesScreen() {
               ) : null}
             </>
           ) : null}
-        </Card>
+        </View>
       ) : null}
 
+      <Text style={styles.section} accessibilityRole="header">Services you do</Text>
       {count === 0 ? <Banner tone="warning" text="Add at least one service, otherwise you will not receive any jobs." /> : null}
       {full ? <Banner tone="info" text={`Maximum ${max} services. Remove one to add another.`} /> : null}
       {notice ? <Banner tone={notice.tone} text={notice.text} /> : null}
@@ -191,18 +198,28 @@ export function MyServicesScreen() {
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+function Stat({ value, label }: { value: string; label: string }) {
+  const styles = useStyles();
   return (
-    <View style={styles.row}>
-      <Text style={styles.label}>{label}</Text>
-      <Text style={styles.value}>{value}</Text>
+    <View style={styles.stat}>
+      <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+      <Text style={styles.statLabel}>{label}</Text>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  row: { flexDirection: "row", justifyContent: "space-between", marginBottom: spacing.xs },
-  label: { color: colors.muted, fontSize: 15 },
-  value: { color: colors.text, fontSize: 15, fontWeight: "600", flexShrink: 1, textAlign: "right" },
-  small: { color: colors.muted, fontSize: 13, marginTop: spacing.xs }
-});
+const useStyles = makeStyles((c) => ({
+  lead: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: c.muted, marginBottom: 14 },
+  panel: { gap: 12, padding: 16, borderRadius: 22, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, marginBottom: 16 },
+  panelHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
+  panelTitle: { fontFamily: fonts.extrabold, fontSize: 16, color: c.text },
+  status: { fontFamily: fonts.extrabold, fontSize: 12, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, overflow: "hidden" },
+  statusOn: { backgroundColor: c.successBg, color: c.success },
+  statusOff: { backgroundColor: c.warningBg, color: c.warning },
+  stats: { flexDirection: "row", gap: 8 },
+  stat: { flex: 1, padding: 10, borderRadius: 14, backgroundColor: c.surfaceAlt },
+  statValue: { fontFamily: fonts.extrabold, fontSize: 17, color: c.text },
+  statLabel: { fontFamily: fonts.regular, fontSize: 11, color: c.muted },
+  small: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 18, color: c.muted },
+  section: { fontFamily: fonts.extrabold, fontSize: 16, color: c.text, marginBottom: 4 }
+}));

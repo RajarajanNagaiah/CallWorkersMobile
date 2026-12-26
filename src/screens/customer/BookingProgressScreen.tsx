@@ -1,16 +1,19 @@
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
-import { Alert, Linking, StyleSheet, Text, View } from "react-native";
+import { useEffect, useState, type ReactNode } from "react";
+import { AccessibilityInfo, Alert, Animated, Easing, Linking, Pressable, Text, View } from "react-native";
+import Svg, { Circle } from "react-native-svg";
 
 import { cancelBooking, getBooking, isFinalStatus } from "../../api/bookings";
 import type { ApiError } from "../../api/client";
 import type { Booking, BookingStatusEvent, DispatchProgressEvent, WorkerAssignedEvent } from "../../api/types";
-import { Banner, Button, Card, Loading, Subtitle, Title } from "../../components/ui";
+import { Icon, type IconName } from "../../components/brand";
+import { Banner, Button, Loading } from "../../components/ui";
 import { Screen } from "../../components/Screen";
 import type { CustomerStackParamList } from "../../navigation/types";
 import { useRealtimeConnection, useServerEvent } from "../../realtime/useRealtime";
-import { colors, radius, spacing } from "../../theme";
+import { fonts, makeStyles, useTheme } from "../../theme";
+import { Avatar, Panel, ServiceChip } from "./customerUi";
 import { LocationConsentCard } from "./LocationConsentCard";
 import { TrackingCard } from "./TrackingCard";
 
@@ -22,6 +25,7 @@ type Props = NativeStackScreenProps<CustomerStackParamList, "BookingProgress">;
  * keeps the countdown honest if a message is lost).
  */
 export function BookingProgressScreen({ route, navigation }: Props) {
+  const styles = useStyles();
   const { bookingId } = route.params;
   const queryClient = useQueryClient();
   const key = ["booking", bookingId] as const;
@@ -91,39 +95,40 @@ export function BookingProgressScreen({ route, navigation }: Props) {
         void booking.refetch().finally(() => setPulling(false));
       }}
     >
-      <Text style={styles.ref}>Booking #{b.bookingId} · {b.categoryName}</Text>
+      <View style={styles.refRow}>
+        <ServiceChip name={b.categoryName} />
+        <Text style={styles.ref}>Booking #{b.bookingId}</Text>
+      </View>
 
       {b.status === "SEARCHING" ? <Searching booking={b} updatedAt={booking.dataUpdatedAt} /> : null}
       {b.status === "ASSIGNED" ? <Assigned booking={b} /> : null}
       {b.status === "NO_WORKER_AVAILABLE" ? (
-        <Card>
-          <Title>No worker available</Title>
-          <Subtitle>
-            No available worker within {maxKm(b)} km accepted in time. Please try again in a few minutes.
-          </Subtitle>
+        <StatusPanel icon="clock" tone="warning" title="No worker available"
+          text={`No available worker within ${maxKm(b)} km accepted in time. Please try again in a few minutes.`}>
           <Button title="Try again" onPress={() => navigation.navigate("SelectCategory")} />
-        </Card>
+        </StatusPanel>
       ) : null}
       {b.status === "CANCELLED" ? (
-        <Card>
-          <Title>Booking cancelled</Title>
-          <Subtitle>{lastReason(b) ?? "This booking was cancelled."}</Subtitle>
-        </Card>
+        <StatusPanel icon="close" tone="muted" title="Booking cancelled" text={lastReason(b) ?? "This booking was cancelled."} />
       ) : null}
       {b.status === "COMPLETED" ? (
-        <Card>
-          <Title>Service completed</Title>
-          <Subtitle>
-            {b.worker?.fullName ? `${b.worker.fullName} has completed the work. ` : ""}Thank you for using MaasilV.
-          </Subtitle>
-        </Card>
+        <StatusPanel icon="check" tone="success" title="Service completed"
+          text={`${b.worker?.fullName ? `${b.worker.fullName} has completed the work. ` : ""}Thank you for using MaasilV.`} />
       ) : null}
 
       {booking.error ? <Banner tone="warning" text={`Could not refresh: ${booking.error.message}`} /> : null}
       {cancel.error ? <Banner tone="error" text={cancel.error.message} /> : null}
 
       {canCancel ? (
-        <Button title="Cancel booking" variant="danger" onPress={confirmCancel} loading={cancel.isPending} style={styles.gap} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ busy: cancel.isPending }}
+          disabled={cancel.isPending}
+          onPress={confirmCancel}
+          style={({ pressed }) => [styles.cancelBtn, pressed && styles.pressed]}
+        >
+          <Text style={styles.cancelText}>{cancel.isPending ? "Cancelling…" : "Cancel booking"}</Text>
+        </Pressable>
       ) : null}
       {isFinalStatus(b.status) ? (
         <Button title="Back to home" variant="secondary" onPress={() => navigation.popToTop()} style={styles.gap} />
@@ -135,75 +140,165 @@ export function BookingProgressScreen({ route, navigation }: Props) {
   );
 }
 
+/** Result card for the final states (no worker, cancelled, completed). */
+function StatusPanel({ icon, tone, title, text, children }: {
+  icon: IconName; tone: "success" | "warning" | "muted"; title: string; text: string; children?: ReactNode;
+}) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const bg = tone === "success" ? colors.successBg : tone === "warning" ? colors.warningBg : colors.surfaceAlt;
+  const fg = tone === "success" ? colors.success : tone === "warning" ? colors.warning : colors.muted;
+  return (
+    <Panel>
+      <View style={styles.statusHead}>
+        <View style={[styles.statusIcon, { backgroundColor: bg }]}>
+          <Icon name={icon} size={22} color={fg} strokeWidth={2.4} />
+        </View>
+        <Text style={styles.statusTitle} accessibilityRole="header">{title}</Text>
+      </View>
+      <Text style={styles.statusText}>{text}</Text>
+      {children}
+    </Panel>
+  );
+}
+
 function Searching({ booking, updatedAt }: { booking: Booking; updatedAt: number }) {
+  const styles = useStyles();
   const d = booking.dispatch;
   // Countdown from the server's "seconds left" (not the phone clock, which may be wrong).
   const deadline = d?.secondsLeftInTier != null ? updatedAt + d.secondsLeftInTier * 1000 : null;
   const seconds = useSecondsLeft(deadline);
+  const total = d?.totalTiers || 3;
+  const starting = !d || d.currentTier === 0;
+  const service = booking.categoryName.toLowerCase();
 
   return (
-    <Card>
-      <Title>Finding a worker…</Title>
-      {!d || d.currentTier === 0 ? (
-        <Subtitle>Starting the search near your location.</Subtitle>
-      ) : (
-        <>
-          <Subtitle>
-            Asking available workers {fmtKm(d.searchFromKm)}–{fmtKm(d.searchToKm)} km away (step {d.currentTier} of{" "}
-            {d.totalTiers}).
-          </Subtitle>
-          {seconds !== null ? <Text style={styles.countdown}>{seconds}s</Text> : null}
-        </>
-      )}
-      {d ? (
-        <View style={styles.tiers}>
-          {Array.from({ length: d.totalTiers || 3 }, (_, i) => {
-            const t = d.tiers.find((x) => x.tier === i + 1);
-            const active = d.currentTier === i + 1 && !t?.outcome;
-            return (
-              <View key={i} style={[styles.tier, active && styles.tierActive, !!t?.outcome && styles.tierDone]}>
-                <Text style={[styles.tierText, active && styles.tierTextActive]}>
-                  {t ? `${fmtKm(t.fromKm)}–${fmtKm(t.toKm)} km` : `Step ${i + 1}`}
-                </Text>
-                <Text style={styles.tierSub}>{t ? tierOutcome(t.outcome, t.workersInvited) : "waiting"}</Text>
+    <View style={styles.searching}>
+      <PulseCountdown seconds={starting ? null : seconds} />
+      <View style={styles.searchText}>
+        <Text style={styles.searchTitle} accessibilityRole="header" accessibilityLiveRegion="polite">
+          {starting ? "Starting the search…" : `Asking ${service} workers ${fmtKm(d.searchFromKm)}–${fmtKm(d.searchToKm)} km away`}
+        </Text>
+        <Text style={styles.searchSub}>
+          {starting ? "Looking near your location." : `Step ${d.currentTier} of ${total} · the first worker to accept gets your job`}
+        </Text>
+      </View>
+      <View style={styles.tiers} accessibilityRole="list">
+        {Array.from({ length: total }, (_, i) => {
+          const t = d?.tiers.find((x) => x.tier === i + 1);
+          const active = d?.currentTier === i + 1 && !t?.outcome;
+          const done = !!t?.outcome;
+          return (
+            <View key={i} style={[styles.tier, active && styles.tierActive]} accessible
+              accessibilityLabel={`${t ? `${fmtKm(t.fromKm)} to ${fmtKm(t.toKm)} kilometres` : `Step ${i + 1}`}: ${t ? tierOutcome(t.outcome, t.workersInvited) : "next"}`}>
+              <View style={[styles.tierNum, active && styles.tierNumActive]}>
+                <Text style={[styles.tierNumText, active && styles.tierNumTextActive]}>{i + 1}</Text>
               </View>
-            );
-          })}
-        </View>
-      ) : null}
-    </Card>
+              <Text style={[styles.tierKm, done && styles.tierKmDone]}>{t ? `${fmtKm(t.fromKm)}–${fmtKm(t.toKm)} km` : `Step ${i + 1}`}</Text>
+              <Text style={[styles.tierNote, active && styles.tierNoteActive]} numberOfLines={1}>
+                {t ? tierOutcome(t.outcome, t.workersInvited) : "next, if needed"}
+              </Text>
+            </View>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+/** Rings around the countdown; the outer ring pulses unless the phone asks for less motion. */
+function PulseCountdown({ seconds }: { seconds: number | null }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const [pulse] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    let loop: Animated.CompositeAnimation | null = null;
+    let cancelled = false;
+    void AccessibilityInfo.isReduceMotionEnabled().then((reduce) => {
+      if (reduce || cancelled) return;
+      loop = Animated.loop(Animated.timing(pulse, { toValue: 1, duration: 2400, easing: Easing.out(Easing.quad), useNativeDriver: true }));
+      loop.start();
+    });
+    return () => {
+      cancelled = true;
+      loop?.stop();
+    };
+  }, [pulse]);
+  const scale = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1.25] });
+  const opacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.5, 0] });
+
+  return (
+    <View style={styles.pulseBox} accessible accessibilityRole="timer"
+      accessibilityLabel={seconds !== null ? `${seconds} seconds left in this step` : "Starting the search"}>
+      <Animated.View style={[styles.pulseRing, { opacity, transform: [{ scale }] }]} />
+      <Svg width={280} height={280} style={styles.pulseSvg} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Circle cx={140} cy={140} r={134} fill="none" stroke={colors.ring} strokeWidth={1.5} strokeDasharray="3 7" />
+        <Circle cx={140} cy={140} r={94} fill={colors.ringFill} stroke={colors.accent} strokeWidth={2} />
+        <Circle cx={140} cy={140} r={56} fill={colors.surfaceAlt} stroke={colors.ring} strokeWidth={1.5} />
+        <Circle cx={74} cy={88} r={7} fill={colors.accent} />
+        <Circle cx={222} cy={160} r={7} fill={colors.accent} />
+        <Circle cx={170} cy={54} r={7} fill={colors.accent} />
+        <Circle cx={108} cy={112} r={6} fill={colors.dot} />
+        <Circle cx={262} cy={92} r={5} fill={colors.dot} />
+        <Circle cx={26} cy={152} r={5} fill={colors.dot} />
+      </Svg>
+      <View style={styles.pulseCenter}>
+        <Text style={styles.pulseSeconds}>{seconds !== null ? `${seconds}s` : "…"}</Text>
+        <Text style={styles.pulseLabel}>{seconds !== null ? "this step" : "starting"}</Text>
+      </View>
+    </View>
   );
 }
 
 function Assigned({ booking }: { booking: Booking }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const w = booking.worker;
   // The exact point shared by GPS / map (kept for this screen; null = the search point was shared).
   const [sharedPoint, setSharedPoint] = useState<{ latitude: number; longitude: number } | null>(null);
   const [changing, setChanging] = useState(false);
   const awaitingConsent = booking.lifecycleStatus === "AWAITING_CUSTOMER_LOCATION_CONSENT";
   const canCorrect = !awaitingConsent && booking.allowedActions.includes("SHARE_LOCATION");
+  const firstName = w?.fullName.split(/\s+/)[0] ?? "The worker";
 
   return (
     <>
-      <Card>
-        <Title>Worker assigned</Title>
-        {w ? (
-          <>
-            <Text style={styles.workerName}>{w.fullName}</Text>
-            <Text style={styles.meta}>
-              {w.averageRating != null && w.totalRatings > 0 ? `★ ${w.averageRating.toFixed(1)} (${w.totalRatings})` : "New worker"}
-            </Text>
-          </>
-        ) : null}
-        {awaitingConsent && w?.mobileNumber ? (
-          <Button
-            title={`Call ${w.mobileNumber}`}
-            variant="secondary"
-            onPress={() => void Linking.openURL(`tel:${w.mobileNumber}`)}
-            style={styles.gap}
-          />
-        ) : null}
-      </Card>
+      <View style={styles.assignedBanner} accessibilityRole="alert">
+        <View style={styles.assignedTick}>
+          <Icon name="check" size={20} color={colors.background} strokeWidth={2.6} />
+        </View>
+        <View style={styles.flex}>
+          <Text style={styles.assignedTitle}>Worker assigned</Text>
+          <Text style={styles.assignedSub}>{firstName} accepted your {booking.categoryName} job</Text>
+        </View>
+      </View>
+
+      {w ? (
+        <Panel>
+          <View style={styles.workerRow}>
+            <Avatar name={w.fullName} />
+            <View style={styles.flex}>
+              <Text style={styles.workerName}>{w.fullName}</Text>
+              <Text style={styles.meta}>
+                {w.averageRating != null && w.totalRatings > 0
+                  ? `★ ${w.averageRating.toFixed(1)} · ${w.totalRatings} ratings`
+                  : "New worker"}
+              </Text>
+            </View>
+          </View>
+          {w.mobileNumber ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Call ${w.fullName}, ${w.mobileNumber}`}
+              onPress={() => void Linking.openURL(`tel:${w.mobileNumber}`)}
+              style={({ pressed }) => [styles.callBtn, pressed && styles.pressed]}
+            >
+              <Icon name="phone" size={18} color={colors.text} />
+              <Text style={styles.callText}>Call {firstName}</Text>
+            </Pressable>
+          ) : null}
+        </Panel>
+      ) : null}
 
       {awaitingConsent ? (
         <LocationConsentCard booking={booking} onShared={setSharedPoint} />
@@ -229,10 +324,11 @@ function Assigned({ booking }: { booking: Booking }) {
 }
 
 function Timeline({ booking }: { booking: Booking }) {
+  const styles = useStyles();
   if (!booking.timeline?.length) return null;
   return (
-    <Card>
-      <Text style={styles.sectionTitle}>Timeline</Text>
+    <View style={styles.timeline}>
+      <Text style={styles.sectionTitle} accessibilityRole="header">Timeline</Text>
       {booking.timeline.map((t, i) => (
         <View key={`${t.at}-${i}`} style={styles.timelineRow}>
           <Text style={styles.timelineTime}>{new Date(t.at).toLocaleTimeString()}</Text>
@@ -242,7 +338,7 @@ function Timeline({ booking }: { booking: Booking }) {
           </Text>
         </View>
       ))}
-    </Card>
+    </View>
   );
 }
 
@@ -288,29 +384,118 @@ function liveText(state: string) {
   }
 }
 
-const styles = StyleSheet.create({
-  ref: { fontSize: 13, color: colors.muted, marginBottom: spacing.sm },
-  countdown: { fontSize: 32, fontWeight: "700", color: colors.primary, marginBottom: spacing.sm },
-  tiers: { flexDirection: "row", gap: spacing.sm },
-  tier: {
-    flex: 1,
+const useStyles = makeStyles((c) => ({
+  flex: { flex: 1, minWidth: 0 },
+  refRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 16 },
+  ref: { fontFamily: fonts.semibold, fontSize: 13, color: c.muted },
+  pressed: { opacity: 0.88 },
+  gap: { marginBottom: 14 },
+  // searching
+  searching: { gap: 14, marginBottom: 14 },
+  pulseBox: { height: 284, alignItems: "center", justifyContent: "center" },
+  pulseRing: { position: "absolute", width: 220, height: 220, borderRadius: 999, borderWidth: 2, borderColor: c.accent },
+  pulseSvg: { position: "absolute" },
+  pulseCenter: {
+    width: 108,
+    height: 108,
+    borderRadius: 999,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: c.surface,
     borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.sm,
-    padding: spacing.sm,
-    alignItems: "center"
+    borderColor: c.border,
+    shadowColor: "#102A43",
+    shadowOpacity: 0.12,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 4
   },
-  tierActive: { borderColor: colors.primary, backgroundColor: colors.infoBg },
-  tierDone: { opacity: 0.6 },
-  tierText: { fontSize: 13, fontWeight: "600", color: colors.text },
-  tierTextActive: { color: colors.primaryDark },
-  tierSub: { fontSize: 12, color: colors.muted, marginTop: 2 },
-  workerName: { fontSize: 20, fontWeight: "700", color: colors.text },
-  meta: { fontSize: 14, color: colors.muted, marginBottom: spacing.md },
-  gap: { marginBottom: spacing.md },
-  sectionTitle: { fontSize: 15, fontWeight: "700", color: colors.text, marginBottom: spacing.sm },
-  timelineRow: { flexDirection: "row", marginBottom: spacing.xs },
-  timelineTime: { width: 90, fontSize: 13, color: colors.muted },
-  timelineText: { flex: 1, fontSize: 13, color: colors.text },
-  live: { fontSize: 12, color: colors.muted, textAlign: "center", marginTop: spacing.sm }
-});
+  pulseSeconds: { fontFamily: fonts.extrabold, fontSize: 32, letterSpacing: -1, color: c.text },
+  pulseLabel: { fontFamily: fonts.bold, fontSize: 11, color: c.muted, marginTop: 2 },
+  searchText: { gap: 6, alignItems: "center" },
+  searchTitle: { fontFamily: fonts.extrabold, fontSize: 21, lineHeight: 26, letterSpacing: -0.4, color: c.text, textAlign: "center" },
+  searchSub: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: c.muted, textAlign: "center" },
+  tiers: { gap: 8 },
+  tier: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    minHeight: 52,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 16,
+    backgroundColor: c.surface,
+    borderWidth: 1,
+    borderColor: c.border
+  },
+  tierActive: { backgroundColor: c.chipBg, borderWidth: 2, borderColor: c.accent },
+  tierNum: {
+    width: 30,
+    height: 30,
+    borderRadius: 999,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: c.surfaceAlt,
+    borderWidth: 1,
+    borderColor: c.border
+  },
+  tierNumActive: { backgroundColor: c.accent, borderColor: c.accent },
+  tierNumText: { fontFamily: fonts.extrabold, fontSize: 13, color: c.muted },
+  tierNumTextActive: { color: c.onAccent },
+  tierKm: { fontFamily: fonts.extrabold, fontSize: 15, color: c.text },
+  tierKmDone: { color: c.muted },
+  tierNote: { flex: 1, textAlign: "right", fontFamily: fonts.semibold, fontSize: 13, color: c.muted },
+  tierNoteActive: { color: c.chipInk },
+  // assigned
+  assignedBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 18,
+    backgroundColor: c.successBg,
+    marginBottom: 14
+  },
+  assignedTick: { width: 36, height: 36, borderRadius: 999, backgroundColor: c.success, alignItems: "center", justifyContent: "center" },
+  assignedTitle: { fontFamily: fonts.extrabold, fontSize: 16, color: c.text },
+  assignedSub: { fontFamily: fonts.regular, fontSize: 13, color: c.muted },
+  workerRow: { flexDirection: "row", alignItems: "center", gap: 14 },
+  workerName: { fontFamily: fonts.extrabold, fontSize: 18, color: c.text },
+  meta: { fontFamily: fonts.regular, fontSize: 13, color: c.muted, marginTop: 3 },
+  callBtn: {
+    height: 50,
+    borderRadius: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    backgroundColor: c.surfaceAlt,
+    borderWidth: 1,
+    borderColor: c.border
+  },
+  callText: { fontFamily: fonts.extrabold, fontSize: 15, color: c.text },
+  // final states
+  statusHead: { flexDirection: "row", alignItems: "center", gap: 12 },
+  statusIcon: { width: 44, height: 44, borderRadius: 14, alignItems: "center", justifyContent: "center" },
+  statusTitle: { flex: 1, fontFamily: fonts.extrabold, fontSize: 20, letterSpacing: -0.3, color: c.text },
+  statusText: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 21, color: c.muted },
+  cancelBtn: {
+    height: 54,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: c.surface,
+    borderWidth: 1.5,
+    borderColor: c.border,
+    marginBottom: 14
+  },
+  cancelText: { fontFamily: fonts.extrabold, fontSize: 16, color: c.danger },
+  // timeline
+  timeline: { gap: 6, padding: 16, borderRadius: 22, backgroundColor: c.surfaceAlt, marginBottom: 8 },
+  sectionTitle: { fontFamily: fonts.extrabold, fontSize: 15, color: c.text, marginBottom: 4 },
+  timelineRow: { flexDirection: "row", gap: 8 },
+  timelineTime: { width: 90, fontFamily: fonts.regular, fontSize: 13, color: c.muted },
+  timelineText: { flex: 1, fontFamily: fonts.medium, fontSize: 13, color: c.text },
+  live: { fontFamily: fonts.regular, fontSize: 12, color: c.muted, textAlign: "center", marginTop: 8 }
+}));

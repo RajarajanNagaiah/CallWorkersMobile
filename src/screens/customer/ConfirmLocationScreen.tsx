@@ -2,18 +2,20 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as Crypto from "expo-crypto";
 import { useEffect, useRef, useState } from "react";
-import { Linking, StyleSheet, Text } from "react-native";
+import { Linking, Pressable, Text, View } from "react-native";
 
 import { createBooking, runningBookingId } from "../../api/bookings";
 import { ApiError } from "../../api/client";
 import type { Booking, CreateBookingRequest } from "../../api/types";
-import { Banner, Button, Card, Subtitle, TextField, Title } from "../../components/ui";
+import { Icon } from "../../components/brand";
+import { Banner, Button, TextField } from "../../components/ui";
 import { Screen } from "../../components/Screen";
 import { mapsEnabled } from "../../config/env";
 import type { CustomerStackParamList } from "../../navigation/types";
 import { useBookingDraft, type DraftLocation } from "../../store/bookingDraftStore";
-import { colors, spacing } from "../../theme";
+import { fonts, makeStyles, useTheme } from "../../theme";
 import { getCurrentGpsLocation, LocationError, MAX_GPS_ACCURACY_M, MAX_GPS_AGE_MS } from "../../utils/location";
+import { ChoiceButton, MapArt, ServiceChip } from "./customerUi";
 
 type Props = NativeStackScreenProps<CustomerStackParamList, "ConfirmLocation">;
 
@@ -25,6 +27,8 @@ const NOTES_MAX = 500;
  * (Module 4). Nothing here tracks the customer: GPS is read once, when the customer taps the button.
  */
 export function ConfirmLocationScreen({ navigation }: Props) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const category = useBookingDraft((s) => s.category);
   const location = useBookingDraft((s) => s.location);
   const setLocation = useBookingDraft((s) => s.setLocation);
@@ -98,18 +102,14 @@ export function ConfirmLocationScreen({ navigation }: Props) {
 
   return (
     <Screen>
-      <Card>
-        <Text style={styles.label}>Service</Text>
-        <Text style={styles.value}>{category.categoryName}</Text>
-        <Button title="Change service" variant="link" onPress={() => navigation.navigate("SelectCategory")} />
-      </Card>
+      <View style={styles.serviceRow}>
+        <ServiceChip name={category.categoryName} />
+        <Button title="Change service" variant="link" onPress={() => navigation.navigate("SelectCategory")} style={styles.linkBtn} />
+      </View>
 
-      <Title>Where do you need the service?</Title>
-      <Subtitle>
-        Your exact location is shared with the worker only after a worker accepts and you agree to share it.
-      </Subtitle>
+      <Text style={styles.h1} accessibilityRole="header">Where do you need{"\n"}the service?</Text>
 
-      {location ? <LocationSummary location={location} /> : null}
+      <LocationSummary location={location} />
 
       {gpsTooInaccurate ? (
         <Banner
@@ -123,27 +123,28 @@ export function ConfirmLocationScreen({ navigation }: Props) {
         <Button title="Open app settings" variant="link" onPress={() => void Linking.openSettings()} />
       ) : null}
 
-      <Button
-        title={location?.source === "GPS" ? "Refresh my current location" : "Use my current location"}
-        variant={location ? "secondary" : "primary"}
-        loading={gpsBusy}
-        onPress={() => void readGps()}
-        style={styles.gap}
-      />
-      {mapsEnabled ? (
-        <Button
-          title={location?.source === "MAP" ? "Move the pin on the map" : "Choose the place on the map"}
-          variant="secondary"
-          onPress={() => navigation.navigate("MapPicker")}
-          style={styles.gap}
+      <View style={styles.choices}>
+        <ChoiceButton
+          icon="crosshair"
+          title={location?.source === "GPS" ? "Refresh location" : "Use my location"}
+          selected={location?.source === "GPS"}
+          loading={gpsBusy}
+          onPress={() => void readGps()}
         />
-      ) : (
-        <Text style={styles.hint}>Choosing the place on a map will be available once the map is set up.</Text>
-      )}
+        {mapsEnabled ? (
+          <ChoiceButton
+            icon="pin"
+            title={location?.source === "MAP" ? "Move the pin" : "Choose on map"}
+            selected={location?.source === "MAP"}
+            onPress={() => navigation.navigate("MapPicker")}
+          />
+        ) : null}
+      </View>
+      {!mapsEnabled ? <Text style={styles.hint}>Choosing the place on a map will be available once the map is set up.</Text> : null}
 
       <TextField
         label="Describe the work (optional)"
-        placeholder="e.g. Kitchen tap is leaking"
+        placeholder="e.g. Ceiling fan not working in the bedroom"
         value={notes}
         onChangeText={setNotes}
         multiline
@@ -166,7 +167,20 @@ export function ConfirmLocationScreen({ navigation }: Props) {
         </>
       ) : null}
 
-      <Button title="Find Worker" onPress={submit} disabled={!canFind} loading={find.isPending} />
+      <View style={styles.privacy}>
+        <Icon name="shieldCheck" size={18} color={colors.success} />
+        <Text style={styles.privacyText}>Workers see only the distance. The exact point is shared after one accepts and you agree.</Text>
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ disabled: !canFind, busy: find.isPending }}
+        disabled={!canFind || find.isPending}
+        onPress={submit}
+        style={({ pressed }) => [styles.findBtn, (!canFind || find.isPending) && styles.dim, pressed && styles.pressed]}
+      >
+        <Text style={styles.findText}>{find.isPending ? "Starting the search…" : "Find worker"}</Text>
+        <Icon name="arrowRight" size={20} color={colors.onAccent} strokeWidth={2.4} />
+      </Pressable>
       {find.error?.isNetworkError ? (
         <Text style={styles.hint}>Tapping again is safe: the same request will not create a second booking.</Text>
       ) : null}
@@ -174,17 +188,35 @@ export function ConfirmLocationScreen({ navigation }: Props) {
   );
 }
 
-function LocationSummary({ location }: { location: DraftLocation }) {
+/** Drawn map card with the chosen kind of location (GPS / map pin) and its accuracy. */
+function LocationSummary({ location }: { location: DraftLocation | null }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const [width, setWidth] = useState(0);
   return (
-    <Card>
-      <Text style={styles.label}>{location.source === "GPS" ? "Current location (GPS)" : "Place chosen on the map"}</Text>
-      <Text style={styles.value}>
-        {location.latitude.toFixed(5)}, {location.longitude.toFixed(5)}
-      </Text>
-      {location.source === "GPS" && location.accuracyMeters !== null ? (
-        <Text style={styles.hint}>Accuracy about {Math.round(location.accuracyMeters)} m</Text>
-      ) : null}
-    </Card>
+    <View style={styles.mapCard} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      {width > 0 ? <MapArt width={width} height={186} pin={!!location} /> : null}
+      <View style={styles.mapInfo}>
+        <Icon name={location?.source === "MAP" ? "pin" : "crosshair"} size={20} color={colors.chipInk} />
+        <View style={styles.flex}>
+          {location ? (
+            <>
+              <Text style={styles.mapTitle}>{location.source === "GPS" ? "Current location (GPS)" : "Place chosen on the map"}</Text>
+              <Text style={styles.mapSub}>
+                {location.source === "GPS" && location.accuracyMeters !== null
+                  ? `Accuracy about ${Math.round(location.accuracyMeters)} m`
+                  : `${location.latitude.toFixed(5)}, ${location.longitude.toFixed(5)}`}
+              </Text>
+            </>
+          ) : (
+            <>
+              <Text style={styles.mapTitle}>No location yet</Text>
+              <Text style={styles.mapSub}>Use your location or choose the place on the map.</Text>
+            </>
+          )}
+        </View>
+      </View>
+    </View>
   );
 }
 
@@ -207,10 +239,53 @@ function errorText(error: ApiError) {
   return error.code === "ACCOUNT_INACTIVE" ? "Your account is not active. Please contact support." : error.message;
 }
 
-const styles = StyleSheet.create({
-  label: { fontSize: 13, color: colors.muted, fontWeight: "600" },
-  value: { fontSize: 17, color: colors.text, fontWeight: "600", marginTop: spacing.xs },
-  hint: { fontSize: 13, color: colors.muted, marginBottom: spacing.md },
-  gap: { marginBottom: spacing.md },
-  notes: { minHeight: 80, textAlignVertical: "top" }
-});
+const useStyles = makeStyles((c) => ({
+  flex: { flex: 1, minWidth: 0 },
+  serviceRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 12 },
+  linkBtn: { minHeight: 44, paddingHorizontal: 0 },
+  h1: { fontFamily: fonts.extrabold, fontSize: 25, lineHeight: 29, letterSpacing: -0.6, color: c.text, marginBottom: 16 },
+  mapCard: {
+    height: 186,
+    borderRadius: 24,
+    overflow: "hidden",
+    backgroundColor: c.surfaceAlt,
+    borderWidth: 1,
+    borderColor: c.border,
+    marginBottom: 14
+  },
+  mapInfo: {
+    position: "absolute",
+    left: 12,
+    right: 12,
+    bottom: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 16,
+    backgroundColor: c.surface,
+    borderWidth: 1,
+    borderColor: c.border
+  },
+  mapTitle: { fontFamily: fonts.bold, fontSize: 14, color: c.text },
+  mapSub: { fontFamily: fonts.regular, fontSize: 12, color: c.muted },
+  choices: { flexDirection: "row", gap: 10, marginBottom: 16 },
+  hint: { fontFamily: fonts.regular, fontSize: 13, color: c.muted, marginBottom: 16 },
+  gap: { marginBottom: 16 },
+  notes: { minHeight: 76, textAlignVertical: "top" },
+  privacy: { flexDirection: "row", alignItems: "flex-start", gap: 10, marginBottom: 12 },
+  privacyText: { flex: 1, fontFamily: fonts.regular, fontSize: 13, lineHeight: 19, color: c.muted },
+  findBtn: {
+    height: 58,
+    borderRadius: 18,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    backgroundColor: c.accent
+  },
+  findText: { fontFamily: fonts.extrabold, fontSize: 17, color: c.onAccent },
+  dim: { opacity: 0.5 },
+  pressed: { opacity: 0.88 }
+}));
