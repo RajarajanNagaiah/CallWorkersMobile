@@ -101,6 +101,7 @@ export function CustomerHomeScreen({ navigation }: Props) {
         />
       )}
       {active.error ? <Banner tone="warning" text={active.error.message} /> : null}
+      <Button title="My bookings & ratings" variant="secondary" onPress={() => navigation.navigate("MyBookings")} />
 
       {!active.data && popular.length > 0 ? (
         <View style={styles.section}>

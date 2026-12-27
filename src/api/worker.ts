@@ -40,6 +40,10 @@ export const acceptInvitation = async (invitationId: number) =>
 export const declineInvitation = async (invitationId: number) =>
   (await api.post<WorkerInvitation>(`/api/workers/dispatch/invitations/${invitationId}/decline`)).data;
 
+/** My jobs, newest first (customer details only on the active one), with the customer's rating. */
+export const listJobs = async (take = 50) =>
+  (await api.get<WorkerJob[]>("/api/workers/jobs", { params: { take } })).data;
+
 /** The current job, or null (204). */
 export async function getActiveJob(): Promise<WorkerJob | null> {
   const res = await api.get<WorkerJob | "">("/api/workers/jobs/active");

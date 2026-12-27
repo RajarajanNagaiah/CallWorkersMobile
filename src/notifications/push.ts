@@ -20,7 +20,8 @@ export const CHANNELS = {
   jobInvitations: "job_invitations",
   jobUpdates: "job_updates",
   bookingUpdates: "booking_updates",
-  accountUpdates: "account_updates"
+  accountUpdates: "account_updates",
+  safetyAlerts: "safety_alerts"
 } as const;
 
 /** Data sent by the server with every push (strings only). Never a location or phone number. */
@@ -29,6 +30,8 @@ export interface PushData {
   audience?: string;
   bookingId?: string;
   invitationId?: string;
+  /** SOS_RAISED (admins). */
+  incidentId?: string;
   notificationId?: string;
   expiresAt?: string;
 }
@@ -57,7 +60,7 @@ Notifications.setNotificationHandler({
     return {
       shouldShowBanner: true,
       shouldShowList: true,
-      shouldPlaySound: type === "INVITATION_RECEIVED",
+      shouldPlaySound: type === "INVITATION_RECEIVED" || type === "SOS_RAISED",
       shouldSetBadge: false
     };
   }
@@ -92,6 +95,14 @@ export function ensureChannels() {
       name: "Account & payments",
       description: "Subscription reminders and payment confirmations.",
       importance: AndroidImportance.DEFAULT
+    });
+    await Notifications.setNotificationChannelAsync(CHANNELS.safetyAlerts, {
+      name: "SOS alerts (admin)",
+      description: "A customer or worker pressed SOS. Open the incident at once.",
+      importance: AndroidImportance.MAX,
+      enableVibrate: true,
+      vibrationPattern: [0, 600, 250, 600, 250, 600],
+      lockscreenVisibility: AndroidNotificationVisibility.PUBLIC
     });
   })().catch((e: unknown) => {
     channelsReady = null;   // try again next time

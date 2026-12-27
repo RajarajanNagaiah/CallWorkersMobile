@@ -15,17 +15,30 @@ export type CustomerStackParamList = {
   ConfirmLocation: undefined;
   MapPicker: undefined;
   BookingProgress: { bookingId: number };
+  MyBookings: undefined;
   ServerSettings: undefined;
 };
 
 export type WorkerStackParamList = {
   WorkerHome: undefined;
   MyServices: undefined;
+  JobHistory: undefined;
   ServerSettings: undefined;
 };
 
 export type AdminStackParamList = {
+  AdminDash: undefined;
   AdminHome: undefined;
   AdminWorker: { workerId: number };
+  AdminCustomers: undefined;
+  AdminCustomer: { customerId: number };
+  AdminMoney: undefined;
+  AdminMore: undefined;
+  AdminDispatch: { bookingId: number };
+  AdminBookings: undefined;
+  AdminRatings: undefined;
+  AdminActivity: undefined;
+  AdminSafety: undefined;
+  AdminSos: { incidentId: number };
   ServerSettings: undefined;
 };

@@ -15,6 +15,8 @@ import { useRealtimeConnection, useServerEvent } from "../../realtime/useRealtim
 import { fonts, makeStyles, useTheme } from "../../theme";
 import { Avatar, Panel, ServiceChip } from "./customerUi";
 import { LocationConsentCard } from "./LocationConsentCard";
+import { RatingCard } from "./RatingCard";
+import { SOS_AFTER_CLOSE_MS, SosButton } from "../../components/Sos";
 import { TrackingCard } from "./TrackingCard";
 
 type Props = NativeStackScreenProps<CustomerStackParamList, "BookingProgress">;
@@ -29,6 +31,7 @@ export function BookingProgressScreen({ route, navigation }: Props) {
   const { bookingId } = route.params;
   const queryClient = useQueryClient();
   const key = ["booking", bookingId] as const;
+  const [openedAt] = useState(() => Date.now());
 
   const booking = useQuery<Booking, ApiError>({
     queryKey: key,
@@ -87,6 +90,11 @@ export function BookingProgressScreen({ route, navigation }: Props) {
       ]
     );
 
+  // SOS: while a worker is assigned and for 2 hours after the booking closes (same rule as the server).
+  const closedAtMs = b.closedAt ? new Date(b.closedAt).getTime() : null;
+  const sosOpen = b.status === "ASSIGNED"
+    || (!!b.worker && closedAtMs !== null && openedAt - closedAtMs < SOS_AFTER_CLOSE_MS);
+
   return (
     <Screen
       refreshing={pulling}
@@ -98,6 +106,11 @@ export function BookingProgressScreen({ route, navigation }: Props) {
       <View style={styles.refRow}>
         <ServiceChip name={b.categoryName} />
         <Text style={styles.ref}>Booking #{b.bookingId}</Text>
+        {sosOpen ? (
+          <View style={styles.sos}>
+            <SosButton context={{ bookingId: b.bookingId, categoryName: b.categoryName, otherName: b.worker?.fullName, role: "CUSTOMER" }} />
+          </View>
+        ) : null}
       </View>
 
       {b.status === "SEARCHING" ? <Searching booking={b} updatedAt={booking.dataUpdatedAt} /> : null}
@@ -115,6 +128,7 @@ export function BookingProgressScreen({ route, navigation }: Props) {
         <StatusPanel icon="check" tone="success" title="Service completed"
           text={`${b.worker?.fullName ? `${b.worker.fullName} has completed the work. ` : ""}Thank you for using MaasilV.`} />
       ) : null}
+      {b.status === "COMPLETED" ? <RatingCard booking={b} /> : null}
 
       {booking.error ? <Banner tone="warning" text={`Could not refresh: ${booking.error.message}`} /> : null}
       {cancel.error ? <Banner tone="error" text={cancel.error.message} /> : null}
@@ -387,7 +401,8 @@ function liveText(state: string) {
 const useStyles = makeStyles((c) => ({
   flex: { flex: 1, minWidth: 0 },
   refRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 16 },
-  ref: { fontFamily: fonts.semibold, fontSize: 13, color: c.muted },
+  ref: { flex: 1, fontFamily: fonts.semibold, fontSize: 13, color: c.muted },
+  sos: { marginLeft: 4 },
   pressed: { opacity: 0.88 },
   gap: { marginBottom: 14 },
   // searching

@@ -30,7 +30,9 @@ const SERVER_EVENTS = [
   "DispatchProgress",
   "WorkerAssigned",
   "BookingStatusChanged",
-  "WorkerLocationUpdated"
+  "WorkerLocationUpdated",
+  "DispatchMonitor",
+  "SafetyAlert"
 ] as const;
 export type ServerEvent = (typeof SERVER_EVENTS)[number];
 
