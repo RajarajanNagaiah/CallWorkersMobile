@@ -14,7 +14,20 @@ import { MapPickerScreen } from "../screens/customer/MapPickerScreen";
 import { SelectCategoryScreen } from "../screens/customer/SelectCategoryScreen";
 import { AdminHomeScreen } from "../screens/admin/AdminHomeScreen";
 import { AdminWorkerScreen } from "../screens/admin/AdminWorkerScreen";
+import { AdminActivityScreen } from "../screens/admin/AdminActivityScreen";
+import { AdminBookingsScreen } from "../screens/admin/AdminBookingsScreen";
+import { AdminCustomerScreen } from "../screens/admin/AdminCustomerScreen";
+import { AdminCustomersScreen } from "../screens/admin/AdminCustomersScreen";
+import { AdminDashScreen } from "../screens/admin/AdminDashScreen";
+import { AdminDispatchScreen } from "../screens/admin/AdminDispatchScreen";
+import { AdminMoneyScreen } from "../screens/admin/AdminMoneyScreen";
+import { AdminMoreScreen } from "../screens/admin/AdminMoreScreen";
+import { AdminRatingsScreen } from "../screens/admin/AdminRatingsScreen";
+import { AdminSafetyScreen } from "../screens/admin/AdminSafetyScreen";
+import { AdminSosScreen } from "../screens/admin/AdminSosScreen";
 import { MyServicesScreen } from "../screens/worker/MyServicesScreen";
+import { JobHistoryScreen } from "../screens/worker/JobHistoryScreen";
+import { MyBookingsScreen } from "../screens/customer/MyBookingsScreen";
 import { WorkerHomeScreen } from "../screens/worker/WorkerHomeScreen";
 import { useAuthStore } from "../store/authStore";
 import { useSettingsStore } from "../store/settingsStore";
@@ -79,6 +92,7 @@ export function RootNavigator() {
       ) : session.role === "CUSTOMER" ? (
         <CustomerStack.Navigator screenOptions={headerOptions}>
           <CustomerStack.Screen name="CustomerHome" component={CustomerHomeScreen} options={{ title: "MaasilV", ...noHeader }} />
+          <CustomerStack.Screen name="MyBookings" component={MyBookingsScreen} options={{ title: "My bookings" }} />
           <CustomerStack.Screen name="SelectCategory" component={SelectCategoryScreen} options={{ title: "Choose a service" }} />
           <CustomerStack.Screen name="ConfirmLocation" component={ConfirmLocationScreen} options={{ title: "Service location" }} />
           {mapsEnabled ? (
@@ -93,15 +107,28 @@ export function RootNavigator() {
           <CustomerStack.Screen name="ServerSettings" component={ServerSettingsScreen} options={{ title: "Server settings" }} />
         </CustomerStack.Navigator>
       ) : session.role === "ADMIN" ? (
-        <AdminStack.Navigator screenOptions={headerOptions}>
-          <AdminStack.Screen name="AdminHome" component={AdminHomeScreen} options={{ title: "MaasilV – Admin", ...noHeader }} />
+        <AdminStack.Navigator screenOptions={headerOptions} initialRouteName="AdminDash">
+          {/* Phase 15: the five tab screens replace each other without animation (AdminTabBar). */}
+          <AdminStack.Screen name="AdminDash" component={AdminDashScreen} options={{ title: "Dashboard", ...noHeader, animation: "none" }} />
+          <AdminStack.Screen name="AdminHome" component={AdminHomeScreen} options={{ title: "Workers", ...noHeader, animation: "none" }} />
+          <AdminStack.Screen name="AdminCustomers" component={AdminCustomersScreen} options={{ title: "Customers", ...noHeader, animation: "none" }} />
+          <AdminStack.Screen name="AdminMoney" component={AdminMoneyScreen} options={{ title: "Money", ...noHeader, animation: "none" }} />
+          <AdminStack.Screen name="AdminMore" component={AdminMoreScreen} options={{ title: "More", ...noHeader, animation: "none" }} />
           <AdminStack.Screen name="AdminWorker" component={AdminWorkerScreen} options={{ title: "Worker" }} />
+          <AdminStack.Screen name="AdminCustomer" component={AdminCustomerScreen} options={{ title: "Customer" }} />
+          <AdminStack.Screen name="AdminDispatch" component={AdminDispatchScreen} options={({ route }) => ({ title: `Booking #${route.params.bookingId}` })} />
+          <AdminStack.Screen name="AdminBookings" component={AdminBookingsScreen} options={{ title: "All bookings" }} />
+          <AdminStack.Screen name="AdminRatings" component={AdminRatingsScreen} options={{ title: "Ratings & reviews" }} />
+          <AdminStack.Screen name="AdminActivity" component={AdminActivityScreen} options={{ title: "Activity log" }} />
+          <AdminStack.Screen name="AdminSafety" component={AdminSafetyScreen} options={{ title: "SOS alerts" }} />
+          <AdminStack.Screen name="AdminSos" component={AdminSosScreen} options={({ route }) => ({ title: `SOS #${route.params.incidentId}` })} />
           <AdminStack.Screen name="ServerSettings" component={ServerSettingsScreen} options={{ title: "Server settings" }} />
         </AdminStack.Navigator>
       ) : (
         <WorkerStack.Navigator screenOptions={headerOptions}>
           <WorkerStack.Screen name="WorkerHome" component={WorkerHomeScreen} options={{ title: "MaasilV – Worker", ...noHeader }} />
           <WorkerStack.Screen name="MyServices" component={MyServicesScreen} options={{ title: "My services" }} />
+          <WorkerStack.Screen name="JobHistory" component={JobHistoryScreen} options={{ title: "Job history" }} />
           <WorkerStack.Screen name="ServerSettings" component={ServerSettingsScreen} options={{ title: "Server settings" }} />
         </WorkerStack.Navigator>
       )}

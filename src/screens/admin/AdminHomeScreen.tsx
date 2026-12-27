@@ -7,15 +7,13 @@ import { approveWorker, listWorkers } from "../../api/admin";
 import type { ApiError } from "../../api/client";
 import type { AdminWorkerListItem, Paged } from "../../api/types";
 import { Icon } from "../../components/brand";
-import { HomeLayout, LogoutButton } from "../../components/HomeLayout";
-import { PushStatusBanner } from "../../components/PushStatusBanner";
-import { Banner, Button, Loading } from "../../components/ui";
-import { isProductionBuild } from "../../config/env";
+import { HomeLayout } from "../../components/HomeLayout";
+import { Banner, Loading } from "../../components/ui";
 import type { AdminStackParamList } from "../../navigation/types";
-import { unregisterForPush } from "../../notifications/push";
 import { useAuthStore } from "../../store/authStore";
 import { fonts, makeStyles, useTheme } from "../../theme";
 import { ApproveButton, confirm, WorkerRow } from "./adminUi";
+import { AdminTabBar } from "./adminKit";
 
 type Props = NativeStackScreenProps<AdminStackParamList, "AdminHome">;
 
@@ -37,7 +35,6 @@ export function AdminHomeScreen({ navigation }: Props) {
   const { colors } = useTheme();
   const queryClient = useQueryClient();
   const session = useAuthStore((s) => s.session);
-  const signOut = useAuthStore((s) => s.signOut);
   const [mobile, setMobile] = useState("");
   const [searched, setSearched] = useState<string | null>(null);
   const [filter, setFilter] = useState<FilterKey>("PENDING");
@@ -68,13 +65,6 @@ export function AdminHomeScreen({ navigation }: Props) {
     onSettled: () => void queryClient.invalidateQueries({ queryKey: ["admin"] })
   });
 
-  // Sign out at once; the push unregister finishes in the background (it already has the token).
-  const logout = () => {
-    void unregisterForPush();
-    queryClient.clear();
-    signOut();
-  };
-
   const approveButton = (w: AdminWorkerListItem) =>
     !w.isApproved && !w.isSuspended ? (
       <ApproveButton loading={approve.isPending && approve.variables?.workerId === w.workerId} onPress={() => approve.mutate(w)} />
@@ -84,19 +74,12 @@ export function AdminHomeScreen({ navigation }: Props) {
 
   return (
     <HomeLayout
-      title="MaasilV Admin"
+      title="Workers"
       subtitle={session?.mobileNumber ? `+91 ${session.mobileNumber}` : null}
       avatarIcon={<Icon name="shield" size={22} color={colors.onInverse} />}
       refreshing={list.isRefetching}
       onRefresh={() => void queryClient.invalidateQueries({ queryKey: ["admin"] })}
-      footer={
-        <>
-          {!isProductionBuild ? (
-            <Button title="Server settings (development)" variant="link" onPress={() => navigation.navigate("ServerSettings")} />
-          ) : null}
-          <LogoutButton onPress={logout} />
-        </>
-      }
+      tabs={<AdminTabBar active="AdminHome" />}
     >
       {notice ? <Banner tone={notice.tone} text={notice.text} /> : null}
 
@@ -173,7 +156,6 @@ export function AdminHomeScreen({ navigation }: Props) {
         ) : null}
       </View>
 
-      <PushStatusBanner />
     </HomeLayout>
   );
 }

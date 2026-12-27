@@ -164,6 +164,22 @@ export interface Booking {
   allowedActions: string[];
   timeline: BookingTimelineItem[] | null;
   isReplay: boolean;
+  /** The customer's rating (null = not rated). "RATE" is in allowedActions while it can be given. */
+  rating?: BookingRating | null;
+}
+
+/** Module 7: the customer's 1–5 star rating of the worker for one completed job. */
+export interface BookingRating {
+  stars: number;
+  comment: string | null;
+  createdAt: string;
+}
+
+/** GET /api/customers/bookings (newest first). */
+export interface BookingListResponse {
+  page: number;
+  pageSize: number;
+  items: Booking[];
 }
 
 // ------------------------------------------------------------------ SignalR (/hubs/dispatch) customer events
@@ -276,6 +292,8 @@ export interface WorkerJob {
   /** ON_THE_WAY · ARRIVED · START · COMPLETE · CANCEL_JOB */
   allowedActions: string[];
   replay?: boolean;
+  /** The customer's rating for a completed job (null = not rated yet). */
+  rating?: BookingRating | null;
 }
 
 // SignalR worker events
@@ -524,4 +542,242 @@ export interface AdminWorkerDetail {
     actionByName: string | null;
     createdAt: string;
   }[];
+}
+
+// ───────────── Admin dashboard (Phase 15)
+export interface AdminDashboard {
+  generatedAt: string;
+  today: string;
+  onlineWorkers: number;
+  busyWorkers: number;
+  searchingBookings: number;
+  pendingApprovals: number;
+  bookingsToday: { total: number; completed: number; cancelled: number; noWorkerAvailable: number; inProgress: number };
+  monthRevenue: number;
+  monthAverageRating: number | null;
+  monthRatings: number;
+  lowRatingsLast7Days: number;
+  openSafetyIncidents: number;
+}
+
+/** GET /api/admin/dispatch/bookings – times have no offset and are UTC (use parseServerTime). */
+export interface AdminBookingLogItem {
+  bookingId: number;
+  bookingStatus: string;
+  categoryName: string;
+  customerId: number;
+  customerName: string | null;
+  customerMobile: string | null;
+  createdAt: string;
+  closedAt: string | null;
+  attempts: number;
+  lastTier: number;
+  invitationsSent: number;
+  assignedWorkerName: string | null;
+}
+
+export interface AdminTierCandidate {
+  workerId: number;
+  fullName: string | null;
+  distanceKm: number;
+  isEligible: boolean;
+  wasInvited: boolean;
+  failedChecks: string[];
+  availabilityStatus: string | null;
+  locationAgeSeconds: number | null;
+}
+
+export interface AdminTierLog {
+  tier: number;
+  fromKm: number;
+  toKm: number;
+  startedAt: string;
+  deadlineAt: string;
+  endedAt: string | null;
+  tierOutcome: string | null;
+  eligibleWorkerCount: number;
+  invitationCount: number;
+  candidates: AdminTierCandidate[];
+}
+
+export interface AdminInvitationLog {
+  invitationId: number;
+  tier: number;
+  workerId: number;
+  workerName: string | null;
+  distanceKm: number;
+  invitationStatus: string;
+  sentAt: string;
+}
+
+export interface AdminSessionLog {
+  sessionId: number;
+  attemptNo: number;
+  sessionStatus: string;
+  currentTier: number;
+  assignedWorkerName: string | null;
+  startedAt: string;
+  tiers: AdminTierLog[];
+  invitations: AdminInvitationLog[];
+}
+
+export interface AdminBookingLog {
+  bookingId: number;
+  bookingStatus: string;
+  categoryName: string;
+  customerId: number;
+  customerName: string | null;
+  customerMobile: string | null;
+  createdAt: string;
+  closedAt: string | null;
+  sessions: AdminSessionLog[];
+  statusHistory: { historyId: number; fromStatus: string | null; toStatus: string; changedByRole: string; reason: string | null; at: string }[];
+}
+
+export interface AdminCustomerListItem {
+  customerId: number;
+  fullName: string | null;
+  maskedMobile: string;
+  isBlocked: boolean;
+  bookings: number;
+  activeBookingStatus: string | null;
+  joinedAt: string;
+}
+
+export interface AdminCustomerDetail {
+  customerId: number;
+  fullName: string | null;
+  maskedMobile: string;
+  isBlocked: boolean;
+  joinedAt: string;
+  bookings: number;
+  completed: number;
+  cancelled: number;
+  noWorkerAvailable: number;
+  activeBookingId: number | null;
+  canBlock: boolean;
+  recentBookings: { bookingId: number; categoryName: string; status: string; createdAt: string; workerName: string | null; stars: number | null }[];
+}
+
+export interface AdminRatingItem {
+  ratingId: number;
+  stars: number;
+  comment: string | null;
+  createdAt: string;
+  workerId: number;
+  workerName: string | null;
+  customerId: number;
+  customerName: string | null;
+  bookingId: number | null;
+  categoryName: string;
+}
+
+export interface AdminRatings extends Paged<AdminRatingItem> {
+  summary: { total: number; average: number | null; oneStar: number; twoStar: number; threeStar: number; fourStar: number; fiveStar: number };
+}
+
+export interface SubscriptionSummary {
+  month: string;
+  monthlyFee: number;
+  activeWorkers: number;
+  expiredWorkers: number;
+  pendingWorkers: number;
+  expiringIn7Days: number;
+  netRevenue: number;
+  payments: number;
+  activations: number;
+  renewals: number;
+}
+
+export interface RevenueMonth {
+  month: string;
+  payments: number;
+  refunds: number;
+  net: number;
+  paymentCount: number;
+}
+
+export interface AdminPaymentItem {
+  workerId: number;
+  workerName: string | null;
+  workerMobile: string | null;
+  order: { paymentOrderId: number; amount: number; status: string; isRenewal: boolean; createdAt: string; lastErrorReason: string | null };
+}
+
+export interface ExpiringWorker {
+  workerId: number;
+  workerName: string | null;
+  workerMobile: string | null;
+  expiryDate: string | null;
+  daysLeft: number | null;
+  nextMonthFee: number;
+}
+
+export interface FeePolicy {
+  monthlyFee: number;
+  extraCategoryFee: number;
+  includedCategories: number;
+  maxCategories: number;
+}
+
+export interface AdminActivityItem {
+  activityId: number;
+  occurredAt: string;
+  actorRole: string;
+  actorName: string | null;
+  action: string;
+  statusCode: number | null;
+  succeeded: boolean;
+  resultCode: string | null;
+  bookingId: number | null;
+  workerId: number | null;
+  customerId: number | null;
+}
+
+// ───────────── SOS (safety)
+export interface SosStatus {
+  incidentId: number;
+  bookingId: number;
+  status: "OPEN" | "ACKNOWLEDGED" | "RESOLVED";
+  pressCount: number;
+  createdAt: string;
+  acknowledgedAt: string | null;
+  emergencyNumber: string;
+  adminsAlerted: boolean;
+}
+
+export interface AdminSafetyItem {
+  incidentId: number;
+  bookingId: number;
+  categoryName: string;
+  raisedByRole: "CUSTOMER" | "WORKER";
+  raisedByName: string | null;
+  status: "OPEN" | "ACKNOWLEDGED" | "RESOLVED";
+  pressCount: number;
+  createdAt: string;
+  lastPressedAt: string;
+}
+
+export interface SafetyPerson {
+  userId: number;
+  fullName: string | null;
+  mobileNumber: string;
+}
+
+export interface AdminSafetyDetail extends AdminSafetyItem {
+  bookingStatus: string;
+  note: string | null;
+  customer: SafetyPerson;
+  worker: SafetyPerson | null;
+  latitude: number | null;
+  longitude: number | null;
+  accuracyMeters: number | null;
+  locationCapturedAt: string | null;
+  serviceLatitude: number;
+  serviceLongitude: number;
+  acknowledgedAt: string | null;
+  acknowledgedBy: string | null;
+  resolvedAt: string | null;
+  resolvedBy: string | null;
+  resolutionNote: string | null;
 }

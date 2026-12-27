@@ -18,8 +18,9 @@ import type {
   WorkerJob,
   WorkerProfile
 } from "../../api/types";
-import { acceptInvitation, declineInvitation, getActiveJob, getAvailability, getOpenInvitations } from "../../api/worker";
+import { acceptInvitation, declineInvitation, getActiveJob, getAvailability, getOpenInvitations, listJobs } from "../../api/worker";
 import { PushStatusBanner } from "../../components/PushStatusBanner";
+import { SosButton } from "../../components/Sos";
 import { Icon, ProgressSteps } from "../../components/brand";
 import { HomeLayout, LogoutButton } from "../../components/HomeLayout";
 import { Banner, Button, Loading } from "../../components/ui";
@@ -27,6 +28,8 @@ import { unregisterForPush } from "../../notifications/push";
 import { isProductionBuild } from "../../config/env";
 import { paySubscription, type PayOutcome } from "../../payments/checkout";
 import type { WorkerStackParamList } from "../../navigation/types";
+import { JOBS_KEY } from "./JobHistoryScreen";
+import { WorkerMapHome } from "./WorkerMapHome";
 import { useRealtimeConnection, useServerEvent } from "../../realtime/useRealtime";
 import { useAuthStore } from "../../store/authStore";
 import { fonts, makeStyles, useTheme } from "../../theme";
@@ -138,6 +141,9 @@ export function WorkerHomeScreen({ navigation }: Props) {
     }, [availability.data])
   );
 
+  // Module 7: today's completed jobs + average rating for the map home.
+  const history = useQuery<WorkerJob[], ApiError>({ queryKey: JOBS_KEY, queryFn: () => listJobs(50), enabled: ready });
+
   const toggle = useMutation<WorkerAvailability, Error, "online" | "offline">({
     mutationFn: (to) => (to === "online" ? goOnline() : goOffline()),
     onSuccess: (a) => {
@@ -208,6 +214,77 @@ export function WorkerHomeScreen({ navigation }: Props) {
   const name = profile.data?.fullName;
   const mobile = profile.data?.mobileNumber ?? useAuthStore.getState().session?.mobileNumber;
 
+  const switchState = (to: "online" | "offline") => toggle.mutate(to);
+  const switching = toggle.isPending || availability.isPending;
+
+  // Approved + paid, and no current job: driver-app style map home (Ola / Uber).
+  if (a && ready && !job.data && !busy) {
+    const today = new Date().toDateString();
+    const jobsList = history.data ?? [];
+    const todayJobs = jobsList.filter((j) => j.jobStatus === "COMPLETED" && j.completedAt && new Date(j.completedAt).toDateString() === today).length;
+    const rated = jobsList.filter((j) => j.rating);
+    const rating = rated.length ? rated.reduce((sum, j) => sum + j.rating!.stars, 0) / rated.length : null;
+    return (
+      <WorkerMapHome
+        name={name ?? ""}
+        online={online}
+        switching={switching}
+        onGoOnline={() => switchState("online")}
+        onGoOffline={() => switchState("offline")}
+        position={tracking.lastPosition}
+        offerCount={openInvitations.length}
+        offers={
+          <>
+            <Text style={styles.section} accessibilityRole="header">Job offers ({openInvitations.length})</Text>
+            {openInvitations.map((inv) => (
+              <InvitationCard
+                key={inv.invitationId}
+                invitation={inv}
+                fetchedAt={invitations.dataUpdatedAt}
+                busy={action?.id === inv.invitationId ? action.kind : null}
+                disabled={answer.isPending}
+                error={cardErrors[inv.invitationId] ?? null}
+                onAccept={() => answer.mutate({ id: inv.invitationId, kind: "accept" })}
+                onDecline={() => answer.mutate({ id: inv.invitationId, kind: "decline" })}
+              />
+            ))}
+          </>
+        }
+        notices={
+          <>
+            {online ? (
+              <Text style={styles.mapSmall}>
+                {tracking.lastUploadAt ? `Location shared ${new Date(tracking.lastUploadAt).toLocaleTimeString()}` : "Sharing your location…"}
+                {tracking.lastError ? ` · ${tracking.lastError}` : ""}
+              </Text>
+            ) : null}
+            {access.error ? <Banner tone="error" text={access.error.message} /> : null}
+            {tracking.stoppedReason ? <Banner tone="error" text={tracking.stoppedReason} /> : null}
+            {online && tracking.lastError && !tracking.lastUploadAt ? (
+              <View>
+                <Button title="Retry location sharing" variant="secondary" onPress={() => void ensureOnlineTracking()} />
+                <Button title="Open app settings" variant="link" onPress={() => void Linking.openSettings()} />
+              </View>
+            ) : null}
+            {availability.error ? <Banner tone="warning" text={availability.error.message} /> : null}
+            {toggle.error ? <Banner tone="error" text={offlineErrorText(toggle.error)} /> : null}
+            {toggle.error?.message.includes("Settings") ? (
+              <Button title="Open app settings" variant="link" onPress={() => void Linking.openSettings()} />
+            ) : null}
+            {invitations.error ? <Banner tone="warning" text={invitations.error.message} /> : null}
+            <PushStatusBanner />
+          </>
+        }
+        todayJobs={todayJobs}
+        rating={rating}
+        live={live === "connected"}
+        onHistory={() => navigation.navigate("JobHistory")}
+        onServices={() => navigation.navigate("MyServices")}
+        onLogout={() => void logout()}
+      />
+    );
+  }
+
   return (
     <HomeLayout
       title={name ? `Hello, ${name}` : "Hello"}
@@ -258,7 +335,7 @@ export function WorkerHomeScreen({ navigation }: Props) {
               <OnlineSwitch
                 on={online}
                 busy={toggle.isPending || availability.isPending}
-                onPress={() => toggle.mutate(online ? "offline" : "online")}
+                onPress={() => switchState(online ? "offline" : "online")}
               />
             ) : null}
           </View>
@@ -297,6 +374,13 @@ export function WorkerHomeScreen({ navigation }: Props) {
         </>
       ) : null}
 
+      {job.data ? (
+        <View style={styles.sosRow}>
+          <Text style={styles.sosHint}>Unsafe or hurt? Hold SOS for 2 seconds.</Text>
+          <SosButton variant="pill"
+            context={{ bookingId: job.data.bookingId, categoryName: job.data.categoryName, otherName: job.data.customerName, role: "WORKER" }} />
+        </View>
+      ) : null}
       {job.data ? <WorkerJobCard job={job.data} /> : null}
 
       {ready && online && !job.data ? (
@@ -320,6 +404,9 @@ export function WorkerHomeScreen({ navigation }: Props) {
         </>
       ) : null}
 
+      {ready ? (
+        <Button title="Job history & ratings" variant="secondary" onPress={() => navigation.navigate("JobHistory")} />
+      ) : null}
       <ServicesLink expiryDate={a?.expiryDate ?? null} paymentRequired={!!a?.paymentRequired} onPress={() => navigation.navigate("MyServices")} />
       <PushStatusBanner />
     </HomeLayout>
@@ -544,5 +631,8 @@ const useStyles = makeStyles((c, dark) => ({
   stepsCard: { padding: 16, borderRadius: 22, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border },
   payBox: { gap: 4 },
   payHint: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 19, color: c.muted, marginVertical: 6 },
-  live: { fontFamily: fonts.regular, fontSize: 12, color: c.muted, textAlign: "center", marginTop: 4 }
+  live: { fontFamily: fonts.regular, fontSize: 12, color: c.muted, textAlign: "center", marginTop: 4 },
+  sosRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
+  sosHint: { flex: 1, fontFamily: fonts.regular, fontSize: 12, color: c.muted },
+  mapSmall: { fontFamily: fonts.regular, fontSize: 12, color: c.muted, textAlign: "center" }
 }));

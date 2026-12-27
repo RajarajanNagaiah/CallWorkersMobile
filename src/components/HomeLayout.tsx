@@ -17,7 +17,8 @@ export function HomeLayout({
   children,
   footer,
   refreshing,
-  onRefresh
+  onRefresh,
+  tabs
 }: {
   title: string;
   subtitle?: string | null;
@@ -30,6 +31,8 @@ export function HomeLayout({
   footer?: ReactNode;
   refreshing?: boolean;
   onRefresh?: () => void;
+  /** Bottom tab bar (admin), pinned under the scrolling content. */
+  tabs?: ReactNode;
 }) {
   const styles = useStyles();
   const { colors } = useTheme();
@@ -60,6 +63,7 @@ export function HomeLayout({
         <View style={styles.body}>{children}</View>
         {footer ? <View style={styles.footer}>{footer}</View> : null}
       </ScrollView>
+      {tabs}
     </SafeAreaView>
   );
 }

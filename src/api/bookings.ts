@@ -1,5 +1,5 @@
 import { ApiError, api } from "./client";
-import type { Booking, BookingWorkerLocation, Category, CreateBookingRequest, LocationConsentRequest } from "./types";
+import type { Booking, BookingListResponse, BookingWorkerLocation, Category, CreateBookingRequest, LocationConsentRequest } from "./types";
 
 /** Active service categories (anonymous API). */
 export const getCategories = async () => (await api.get<Category[]>("/api/categories")).data;
@@ -52,3 +52,11 @@ export async function getWorkerLocation(bookingId: number): Promise<BookingWorke
     throw e;
   }
 }
+
+/** My bookings, newest first. status: ACTIVE, HISTORY or one status (none = all). pageSize up to 50. */
+export const listBookings = async (page = 1, pageSize = 20, status?: string) =>
+  (await api.get<BookingListResponse>("/api/customers/bookings", { params: { page, pageSize, ...(status ? { status } : {}) } })).data;
+
+/** Rate the worker once the job is COMPLETED (1–5 stars, comment up to 500). 409 NOT_COMPLETED / ALREADY_RATED. */
+export const rateBooking = async (bookingId: number, stars: number, comment: string | null) =>
+  (await api.post<Booking>(`/api/customers/bookings/${bookingId}/rating`, { stars, comment })).data;

@@ -20,6 +20,7 @@ export function usePushNotifications(role: Role | null, userId: number | null) {
   const refetchFor = useEffectEvent((data: PushData) => {
     if (role === "WORKER") void queryClient.invalidateQueries({ queryKey: ["worker"] });
     if (role === "CUSTOMER" || data.bookingId) void queryClient.invalidateQueries({ queryKey: ["booking"] });
+    if (role === "ADMIN") void queryClient.invalidateQueries({ queryKey: ["admin"] });
   });
 
   const open = useEffectEvent((data: PushData) => {
@@ -27,6 +28,8 @@ export function usePushNotifications(role: Role | null, userId: number | null) {
     if (!navigationRef.isReady()) return;
     if (role === "CUSTOMER" && data.bookingId && Number(data.bookingId) > 0) {
       navigationRef.navigate("BookingProgress", { bookingId: Number(data.bookingId) });
+    } else if (role === "ADMIN" && data.type === "SOS_RAISED" && Number(data.incidentId) > 0) {
+      navigationRef.navigate("AdminSos", { incidentId: Number(data.incidentId) });
     } else if (role === "WORKER") {
       // Invitations, the current job and payments are all on the worker home.
       navigationRef.navigate("WorkerHome");
