@@ -5,6 +5,7 @@ import { Text, View } from "react-native";
 import type { ApiError } from "../../api/client";
 import type { WorkerJob } from "../../api/types";
 import { cancelPriceChange, requestPriceChange } from "../../api/worker";
+import { priceParts } from "../../components/PriceLock";
 import { Banner, Button, TextField } from "../../components/ui";
 import { fonts, makeStyles } from "../../theme";
 
@@ -36,11 +37,13 @@ export function JobPricePanel({ job, onDone }: { job: WorkerJob; onDone: (j: Wor
   if (!p) return null;
   const seeFirst = !!p.needsPrice;
   const pending = p.pendingChange;
+  const travel = p.travelCharge ?? null;
+  const parts = priceParts(p);
 
   const submit = () => {
     const n = Number(amount.replace(/[,₹\s]/g, ""));
     if (!Number.isFinite(n) || n < 1 || n > 100_000) return setProblem("Enter the new price (₹1 – ₹1,00,000).");
-    if (p.agreedAmount != null && n === p.agreedAmount) return setProblem("That is already the agreed price.");
+    if (p.labourAmount == null && p.agreedAmount != null && n === p.agreedAmount) return setProblem("That is already the agreed price.");
     if (reason.trim().length < 3) return setProblem("Tell the customer why (a few words).");
     setProblem(null);
     send.mutate({ amount: n, reason: reason.trim() });
@@ -50,14 +53,23 @@ export function JobPricePanel({ job, onDone }: { job: WorkerJob; onDone: (j: Wor
     <View style={styles.box}>
       <View style={styles.row}>
         <View style={styles.flex}>
-          <Text style={styles.label}>{p.visitOnly ? "Visit charge only" : seeFirst ? "Price" : "Agreed price"}</Text>
+          <Text style={styles.label}>
+            {p.visitOnly ? (travel != null ? "Travel charge only" : "Visit charge only") : seeFirst ? "Price" : p.priceLocked ? "Locked price" : "Agreed price"}
+          </Text>
           <Text style={styles.amount}>
-            {p.visitOnly && p.visitCharge != null ? money(p.visitCharge)
+            {p.visitOnly && (p.finalAmount ?? p.visitCharge) != null ? money((p.finalAmount ?? p.visitCharge)!)
               : p.agreedAmount != null ? money(p.agreedAmount) : "Give it at the place"}
           </Text>
+          {parts && !p.visitOnly ? <Text style={styles.side}>{parts}</Text> : null}
         </View>
-        {p.visitCharge != null && !p.visitOnly ? <Text style={styles.side}>Visit {money(p.visitCharge)}</Text> : null}
+        {p.visitCharge != null && !p.visitOnly && travel == null ? <Text style={styles.side}>Visit {money(p.visitCharge)}</Text> : null}
+        {seeFirst && travel != null ? <Text style={styles.side}>Travel {money(travel)}</Text> : null}
       </View>
+      {p.priceLocked && !p.visitOnly ? (
+        <Text style={styles.hint}>
+          Locked – no change until the job is completed.{(p.materialsApproved ?? 0) > 0 ? ` Approved materials ${money(p.materialsApproved!)}; customer pays ${money(p.totalToPay ?? 0)}.` : ""}
+        </Text>
+      ) : null}
 
       {pending ? (
         <>
@@ -75,7 +87,7 @@ export function JobPricePanel({ job, onDone }: { job: WorkerJob; onDone: (j: Wor
 
       {open ? (
         <View style={styles.form}>
-          <TextField label="New price (₹)" value={amount} onChangeText={setAmount} keyboardType="number-pad" maxLength={6} />
+          <TextField label={seeFirst && travel != null ? "Your labour price (₹)" : "New price (₹)"} value={amount} onChangeText={setAmount} keyboardType="number-pad" maxLength={6} />
           <TextField label="Reason (customer sees this)" value={reason} onChangeText={setReason} maxLength={500} />
           {!seeFirst ? (
             <View style={styles.chips}>
@@ -84,8 +96,11 @@ export function JobPricePanel({ job, onDone }: { job: WorkerJob; onDone: (j: Wor
               ))}
             </View>
           ) : null}
+          {seeFirst && travel != null ? (
+            <Text style={styles.hint}>Travel {money(travel)} is added by the app. Once the customer approves, the price is locked.</Text>
+          ) : null}
           {p.visitCharge != null ? (
-            <Text style={styles.hint}>If the customer refuses, the job ends and they pay only the visit charge {money(p.visitCharge)}.</Text>
+            <Text style={styles.hint}>If the customer refuses, the job ends and they pay only the {travel != null ? "travel" : "visit"} charge {money(p.visitCharge)}.</Text>
           ) : null}
           {problem ? <Banner tone="error" text={problem} /> : null}
           {send.error ? <Banner tone="error" text={send.error.message} /> : null}

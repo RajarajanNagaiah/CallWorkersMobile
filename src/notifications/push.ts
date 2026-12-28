@@ -60,7 +60,7 @@ Notifications.setNotificationHandler({
     return {
       shouldShowBanner: true,
       shouldShowList: true,
-      shouldPlaySound: type === "INVITATION_RECEIVED" || type === "SOS_RAISED",
+      shouldPlaySound: type === "INVITATION_RECEIVED" || type === "SOS_RAISED" || type === "START_REMINDER",
       shouldSetBadge: false
     };
   }

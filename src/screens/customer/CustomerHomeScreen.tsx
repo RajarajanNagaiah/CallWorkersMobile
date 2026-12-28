@@ -9,8 +9,10 @@ import Svg, { Circle } from "react-native-svg";
 
 import { getActiveBooking, getCategories, getRetryableBooking } from "../../api/bookings";
 import type { ApiError } from "../../api/client";
+import { getCustomerOpenPayments } from "../../api/jobPayments";
 import { getCustomerProfile, updateCustomerName } from "../../api/profile";
-import type { Booking, Category, CustomerProfile } from "../../api/types";
+import type { Booking, Category, CustomerOpenPayments, CustomerProfile } from "../../api/types";
+import { money } from "../../components/PriceLock";
 import { Icon, IconTile, serviceIcon } from "../../components/brand";
 import { HomeLayout, LogoutButton } from "../../components/HomeLayout";
 import { PushStatusBanner } from "../../components/PushStatusBanner";
@@ -45,6 +47,9 @@ export function CustomerHomeScreen({ navigation }: Props) {
     enabled: active.isSuccess && !active.data
   });
   // Shortcuts to the first few services (same cached list as the "Choose a service" screen).
+  // Payment confirmation: a payment to confirm (money paid directly to the worker) is shown first.
+  const payments = useQuery<CustomerOpenPayments, ApiError>({ queryKey: ["booking", "payments-open"], queryFn: getCustomerOpenPayments, retry: 1 });
+  const toConfirm = payments.data?.blocking ?? payments.data?.items.find((x) => x.canAnswer && x.customerAnswer !== "PAID") ?? null;
   const categories = useQuery<Category[], ApiError>({ queryKey: ["categories"], queryFn: getCategories, staleTime: 10 * 60_000 });
   const popular = useMemo(() => {
     const all = categories.data ?? [];
@@ -85,11 +90,26 @@ export function CustomerHomeScreen({ navigation }: Props) {
         void active.refetch();
         void retryable.refetch();
         void categories.refetch();
+        void payments.refetch();
       }}
       footer={<LogoutButton onPress={() => void unregisterForPush().finally(() => signOut())} />}
     >
       {profile.error ? <Banner tone="error" text={profile.error.message} /> : null}
       {profile.data && !name ? <NameCard /> : null}
+
+      {toConfirm ? (
+        <Panel highlight>
+          <Text style={styles.sectionTitle} accessibilityRole="header">
+            {toConfirm.kind === "CANCEL_CHARGE" ? "Travel charge to pay" : "Confirm your payment"}
+          </Text>
+          <Text style={styles.pendingText}>
+            Booking #{toConfirm.bookingId}{toConfirm.categoryName ? ` · ${toConfirm.categoryName}` : ""}
+            {(toConfirm.amountDue ?? toConfirm.workerAmount) != null ? ` · ${money((toConfirm.amountDue ?? toConfirm.workerAmount)!)}` : ""}.
+            {payments.data?.blocking ? " Confirm it to book again." : ""}
+          </Text>
+          <Button title="Open and confirm" onPress={() => navigation.navigate("BookingProgress", { bookingId: toConfirm.bookingId })} />
+        </Panel>
+      ) : null}
 
       {active.data ? (
         <HeroCard

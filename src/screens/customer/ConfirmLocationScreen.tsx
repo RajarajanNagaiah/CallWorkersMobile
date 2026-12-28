@@ -17,6 +17,7 @@ import { useBookingDraft, type DraftLocation } from "../../store/bookingDraftSto
 import { fonts, makeStyles, useTheme } from "../../theme";
 import { getCurrentGpsLocation, LocationError, MAX_GPS_ACCURACY_M, MAX_GPS_AGE_MS } from "../../utils/location";
 import { ChoiceButton, MapArt, ServiceChip } from "./customerUi";
+import { AreaClosedCard, PriceGuideLine, useAreaCheck } from "./PriceLockCards";
 
 type Props = NativeStackScreenProps<CustomerStackParamList, "ConfirmLocation">;
 
@@ -43,6 +44,9 @@ export function ConfirmLocationScreen({ navigation }: Props) {
   const [gpsBusy, setGpsBusy] = useState(false);
   const [gpsError, setGpsError] = useState<LocationError | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  // Launch areas: bookings only inside a LIVE area (the server checks it again on "Find worker").
+  const area = useAreaCheck(location?.latitude, location?.longitude);
+  const areaClosed = !!area.data && !area.data.canBook;
 
   // One idempotency key per "Find Worker" attempt: a retry after a network error sends the same key, so the
   // server never creates two bookings. Changing the request (place, service, notes) starts a new attempt.
@@ -69,6 +73,10 @@ export function ConfirmLocationScreen({ navigation }: Props) {
         index: 1,
         routes: [{ name: "CustomerHome" }, { name: "BookingProgress", params: { bookingId: booking.bookingId } }]
       });
+    },
+    // The admin may have paused the area since the check: read it again so "Notify me" shows.
+    onError: (e) => {
+      if (e.code === "AREA_NOT_LIVE" || e.code === "AREA_PAUSED") void queryClient.invalidateQueries({ queryKey: ["areaCheck"] });
     }
   });
 
@@ -102,7 +110,7 @@ export function ConfirmLocationScreen({ navigation }: Props) {
   const needPhotos = jobDetailsOn && !!js?.photosRequired && photosDone < (js?.minPhotos ?? 1) ? (js?.minPhotos ?? 1) - photosDone : 0;
   const needDescription = jobDetailsOn && !!js?.descriptionRequired && !notes.trim() && !voiceDone;
   const uploading = draftBusy(draft);
-  const canFind = !!location && !gpsTooInaccurate && !gpsTooOld && !notesTooLong && !needPhotos && !needDescription && !uploading;
+  const canFind = !!location && !areaClosed && !gpsTooInaccurate && !gpsTooOld && !notesTooLong && !needPhotos && !needDescription && !uploading;
 
   const submit = () => {
     if (!location || !canFind) return;
@@ -111,6 +119,9 @@ export function ConfirmLocationScreen({ navigation }: Props) {
   };
 
   const runningId = runningBookingId(find.error);
+  // Payment confirmation: the last job must be confirmed before a new booking (the API sends its booking id).
+  const unpaidId = find.error?.code === "PAYMENT_PENDING" && typeof (find.error.data as { bookingId?: unknown } | null)?.bookingId === "number"
+    ? (find.error.data as { bookingId: number }).bookingId : null;
 
   return (
     <Screen>
@@ -122,6 +133,10 @@ export function ConfirmLocationScreen({ navigation }: Props) {
       <Text style={styles.h1} accessibilityRole="header">Where do you need{"\n"}the service?</Text>
 
       <LocationSummary location={location} />
+
+      {location && area.data && !area.data.canBook ? (
+        <AreaClosedCard check={area.data} latitude={location.latitude} longitude={location.longitude} categoryId={category.categoryId} />
+      ) : null}
 
       {gpsTooInaccurate ? (
         <Banner
@@ -170,7 +185,13 @@ export function ConfirmLocationScreen({ navigation }: Props) {
       ) : null}
       {jobDetailsOn && js ? <JobDetailsEditor settings={js} draft={draft} setDraft={setDraft} /> : null}
 
+      {!areaClosed ? <PriceGuideLine categoryId={category.categoryId} latitude={location?.latitude} longitude={location?.longitude} /> : null}
+
       {find.error && !runningId ? <Banner tone="error" text={errorText(find.error)} /> : null}
+      {unpaidId ? (
+        <Button title={`Open booking #${unpaidId} to confirm the payment`} variant="secondary"
+          onPress={() => navigation.navigate("BookingProgress", { bookingId: unpaidId })} style={styles.gap} />
+      ) : null}
       {runningId ? (
         <>
           <Banner tone="warning" text={find.error?.message ?? "You already have a search running."} />
@@ -262,7 +283,9 @@ function toRequest(categoryId: number, loc: DraftLocation, notes: string, key: s
 
 function errorText(error: ApiError) {
   // GPS_NOT_ACCURATE / GPS_TOO_OLD messages from the API already say what to do.
-  return error.code === "ACCOUNT_INACTIVE" ? "Your account is not active. Please contact support." : error.message;
+  if (error.code === "ACCOUNT_INACTIVE") return "Your account is not active. Please contact support.";
+  if (error.code === "AREA_NOT_LIVE" || error.code === "AREA_PAUSED") return `${error.message} Tap “Notify me” above to know when it opens.`;
+  return error.message;
 }
 
 const useStyles = makeStyles((c) => ({

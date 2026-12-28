@@ -1,8 +1,12 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
 
 import { priceLabel } from "../../api/bookings";
+import { sendWorkerQuoteMessage } from "../../api/priceLock";
 import type { WorkerQuote } from "../../api/types";
+import { money, priceParts } from "../../components/PriceLock";
+import { QuoteMessages } from "../customer/QuotesPanel";
 import { Icon, IconTile, serviceIcon } from "../../components/brand";
 import { Banner, Button } from "../../components/ui";
 import { fonts, makeStyles, useTheme } from "../../theme";
@@ -28,6 +32,9 @@ export function WorkerQuoteCard({ quote, fetchedAt, busy, error, onAcceptCounter
   const countered = quote.status === "COUNTERED" && quote.counterStatus === "PENDING" && quote.counterAmount != null;
   const kept = quote.counterStatus === "REJECTED";
   const time = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  const queryClient = useQueryClient();
+  // The customer asks a lower total; the travel charge stays, so the worker's labour would be counter − travel.
+  const counterLabour = countered && quote.travelCharge != null ? quote.counterAmount! - quote.travelCharge : null;
 
   return (
     <View style={[styles.card, countered && styles.cardAsk]} accessibilityLiveRegion="polite">
@@ -37,8 +44,9 @@ export function WorkerQuoteCard({ quote, fetchedAt, busy, error, onAcceptCounter
           <Text style={styles.title}>{quote.categoryName}</Text>
           <Text style={styles.sub}>
             Your price {priceLabel(quote)}
-            {quote.amount != null && quote.visitCharge != null ? ` · visit ₹${quote.visitCharge.toLocaleString("en-IN")}` : ""}
+            {quote.labourAmount == null && quote.amount != null && quote.visitCharge != null ? ` · visit ₹${quote.visitCharge.toLocaleString("en-IN")}` : ""}
           </Text>
+          {priceParts(quote) ? <Text style={styles.sub}>{priceParts(quote)}</Text> : null}
         </View>
         <View style={styles.timer} accessible accessibilityLabel={`${seconds} seconds left`}>
           <Icon name="clock" size={14} color={colors.muted} />
@@ -51,7 +59,9 @@ export function WorkerQuoteCard({ quote, fetchedAt, busy, error, onAcceptCounter
           <View style={styles.ask}>
             <Text style={styles.askLabel}>Customer asks</Text>
             <Text style={styles.askAmount}>₹{quote.counterAmount!.toLocaleString("en-IN")}</Text>
-            <Text style={styles.askSub}>Taking it gives you the job at this price.</Text>
+            <Text style={styles.askSub}>
+              {counterLabour != null ? `Your labour ${money(counterLabour)} + travel ${money(quote.travelCharge!)}. ` : ""}Taking it gives you the job at this price, locked.
+            </Text>
           </View>
           {error ? <Banner tone="error" text={error} /> : null}
           <View style={styles.actions}>
@@ -66,6 +76,9 @@ export function WorkerQuoteCard({ quote, fetchedAt, busy, error, onAcceptCounter
           {kept ? "You kept your price. " : ""}Waiting for the customer to decide…
         </Text>
       )}
+      <QuoteMessages me="WORKER" messages={quote.messages ?? []} quick={quote.quickMessages} closed={seconds <= 0}
+        send={(code) => sendWorkerQuoteMessage(quote.quoteId, code)}
+        onSent={() => void queryClient.invalidateQueries({ queryKey: ["worker", "quotes"] })} />
     </View>
   );
 }

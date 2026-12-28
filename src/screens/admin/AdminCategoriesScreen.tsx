@@ -4,6 +4,7 @@ import { Pressable, Text, View } from "react-native";
 
 import { createCategory, deactivateCategory, listAdminCategories, updateCategory } from "../../api/admin";
 import type { ApiError } from "../../api/client";
+import { adminSetFixedPrice } from "../../api/priceLock";
 import type { AdminCategory, CategoryInput } from "../../api/types";
 import { Screen } from "../../components/Screen";
 import { Banner, Button, Loading, TextField } from "../../components/ui";
@@ -18,8 +19,8 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: "OFF", label: "Off" }
 ];
 
-type Draft = { id: number | null; name: string; parentId: number | null; description: string; order: string; slug: string; isActive: boolean };
-const empty: Draft = { id: null, name: "", parentId: null, description: "", order: "0", slug: "", isActive: true };
+type Draft = { id: number | null; name: string; parentId: number | null; description: string; order: string; slug: string; isActive: boolean; fixedPrice: string; savedFixed: number | null };
+const empty: Draft = { id: null, name: "", parentId: null, description: "", order: "0", slug: "", isActive: true, fixedPrice: "", savedFixed: null };
 
 /** "Ac Service / Repair" → "ac-service-repair" (the server checks it is unique). */
 const slugify = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 150);
@@ -66,6 +67,12 @@ export function AdminCategoriesScreen() {
     onSuccess: (_r, d) => done(d.isActive ? `“${d.name}” turned off.` : `“${d.name}” turned on.`)
   });
 
+  // Fixed price (price lock): workers do not send a price; the first to accept gets the job at this labour + travel.
+  const fixed = useMutation<void, ApiError, { id: number; name: string; price: number | null }>({
+    mutationFn: (v) => adminSetFixedPrice(v.id, v.price),
+    onSuccess: (_r, v) => done(v.price != null ? `“${v.name}” fixed price ₹${v.price} saved.` : `“${v.name}” fixed price removed.`)
+  });
+
   if (list.isPending) return <Loading text="Loading categories…" />;
   const all = list.data ?? [];
   const parents = all.filter((c) => c.parentCategoryId == null).sort((a, b) => a.displayOrder - b.displayOrder || a.categoryName.localeCompare(b.categoryName));
@@ -85,9 +92,13 @@ export function AdminCategoriesScreen() {
     save.reset();
     toggle.reset();
     setDraft({ id: c.categoryId, name: c.categoryName, parentId: c.parentCategoryId, description: c.description ?? "",
-      order: String(c.displayOrder), slug: c.categorySlug, isActive: c.isActive });
+      order: String(c.displayOrder), slug: c.categorySlug, isActive: c.isActive,
+      fixedPrice: c.fixedPrice != null ? String(c.fixedPrice) : "", savedFixed: c.fixedPrice ?? null });
+    fixed.reset();
   };
-  const err = save.error?.message ?? (toggle.error?.message !== "cancelled" ? toggle.error?.message : undefined);
+  const err = save.error?.message ?? fixed.error?.message ?? (toggle.error?.message !== "cancelled" ? toggle.error?.message : undefined);
+  const fixedValue = draft && draft.fixedPrice.trim() ? Number(draft.fixedPrice) : null;
+  const fixedChanged = !!draft?.id && fixedValue !== draft.savedFixed;
 
   return (
     <Screen refreshing={list.isRefetching} onRefresh={() => void list.refetch()}>
@@ -102,7 +113,7 @@ export function AdminCategoriesScreen() {
               key={c.categoryId}
               first={i === 0}
               title={`${child ? "↳ " : ""}${c.categoryName}`}
-              sub={`${child ? "Subcategory" : "Parent"} · order ${c.displayOrder}${c.description ? ` · ${c.description}` : ""}`}
+              sub={`${child ? "Subcategory" : "Parent"} · order ${c.displayOrder}${c.fixedPrice != null ? ` · fixed ₹${c.fixedPrice}` : ""}${c.description ? ` · ${c.description}` : ""}`}
               right={c.isActive ? <Chip text="Active" tone="success" /> : <Chip text="Off" tone="muted" />}
               onPress={() => edit(c)}
             />
@@ -135,6 +146,18 @@ export function AdminCategoriesScreen() {
             <TextField label="Order in the list" value={draft.order} onChangeText={(order) => setDraft({ ...draft, order: order.replace(/\D/g, "") })}
               keyboardType="number-pad" hint="Smaller numbers show first." maxLength={4} />
             <Button title="Save" loading={save.isPending} disabled={draft.name.trim().length < 2 || save.isPending} onPress={() => save.mutate(draft)} />
+            {draft.id ? (
+              <>
+                <TextField label="Fixed labour price (₹) – empty = workers send their price" value={draft.fixedPrice}
+                  onChangeText={(t) => setDraft({ ...draft, fixedPrice: t.replace(/\D/g, "") })} keyboardType="number-pad" maxLength={6}
+                  hint="Used when “Fixed-price services” is on in Job details & pricing. The customer pays this + travel; locked when a worker accepts." />
+                {fixedChanged ? (
+                  <Button title={fixedValue != null ? `Save fixed price ₹${fixedValue}` : "Remove fixed price"} variant="secondary"
+                    loading={fixed.isPending} disabled={fixedValue != null && (fixedValue < 1 || fixedValue > 100000)}
+                    onPress={() => fixed.mutate({ id: draft.id!, name: draft.name, price: fixedValue })} />
+                ) : null}
+              </>
+            ) : null}
             {draft.id ? (
               <Button title={draft.isActive ? "Turn off this category" : "Turn on this category"} variant={draft.isActive ? "danger" : "secondary"}
                 loading={toggle.isPending} onPress={() => toggle.mutate(draft)} />

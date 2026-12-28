@@ -16,6 +16,9 @@ export function PriceChangeCard({ booking }: { booking: Booking }) {
   const queryClient = useQueryClient();
   const change = booking.price?.pendingChange;
   const visit = booking.price?.visitCharge ?? null;
+  // New style: the worker's price is the labour; travel is added by the server and the total is locked.
+  const travel = booking.price?.travelCharge ?? null;
+  const total = change ? change.newAmount + (travel ?? 0) : 0;
   const answer = useMutation<void, ApiError, boolean>({
     mutationFn: (approve) => answerPriceChange(booking.bookingId, change!.changeId, approve),
     onSettled: () => {
@@ -42,10 +45,13 @@ export function PriceChangeCard({ booking }: { booking: Booking }) {
         {change.oldAmount != null ? <Text style={styles.old}>{money(change.oldAmount)}</Text> : null}
         <Text style={styles.amount}>{money(change.newAmount)}</Text>
       </View>
+      {travel != null ? (
+        <Text style={styles.small}>Labour {money(change.newAmount)} + travel {money(travel)} = {money(total)}. After you approve, the price is locked.</Text>
+      ) : null}
       <Text style={styles.reason}>“{change.reason}”</Text>
       {answer.error ? <Banner tone="error" text={answer.error.message} /> : null}
-      <Button title={`Approve ${money(change.newAmount)}`} loading={answer.isPending && answer.variables === true} onPress={() => answer.mutate(true)} />
-      <Button title={visit != null ? `Refuse – pay visit charge ${money(visit)} only` : "Refuse"} variant="secondary"
+      <Button title={`Approve ${money(travel != null ? total : change.newAmount)}`} loading={answer.isPending && answer.variables === true} onPress={() => answer.mutate(true)} />
+      <Button title={visit != null ? `Refuse – pay ${travel != null ? "travel" : "visit"} charge ${money(visit)} only` : "Refuse"} variant="secondary"
         loading={answer.isPending && answer.variables === false} disabled={answer.isPending} onPress={refuse} />
       <Text style={styles.small}>You pay the worker directly, as before.</Text>
     </Panel>

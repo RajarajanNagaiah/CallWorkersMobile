@@ -5,6 +5,7 @@ import Svg, { Circle } from "react-native-svg";
 import type { QuoteType, SendQuoteRequest, WorkerInvitation } from "../../api/types";
 import { JobDetailsViewer } from "../../components/JobDetails";
 import { Icon, IconTile, serviceIcon } from "../../components/brand";
+import { money } from "../../components/PriceLock";
 import { Banner, Button, TextField } from "../../components/ui";
 import { fonts, makeStyles, useTheme } from "../../theme";
 
@@ -52,8 +53,16 @@ export function InvitationCard({ invitation, fetchedAt, busy, disabled, error, o
         <Icon name="lock" size={16} color={colors.muted} />
         <Text style={styles.hint}>Customer details and the exact place are shown after you accept.</Text>
       </View>
+      {invitation.travelCharge != null ? (
+        <View style={styles.hintRow}>
+          <Icon name="navigate" size={16} color={colors.muted} />
+          <Text style={styles.hint}>
+            Travel {invitation.travelCharge > 0 ? money(invitation.travelCharge) : "free"} for {(invitation.travelDistanceKm ?? invitation.distanceKm).toFixed(1)} km – added by the app.
+          </Text>
+        </View>
+      ) : null}
       {error ? <Banner tone="error" text={error} /> : null}
-      {invitation.priceMode ? (
+      {invitation.priceMode === 1 || invitation.priceMode === 2 ? (
         <PriceForm invitation={invitation} expired={expired} busy={busy} disabled={disabled} onDecline={onDecline} onSend={onQuote} />
       ) : (
       <>
@@ -67,14 +76,20 @@ export function InvitationCard({ invitation, fetchedAt, busy, disabled, error, o
           style={styles.decline}
         />
         <Button
-          title={expired ? "Offer closed" : "Accept job"}
+          title={expired ? "Offer closed" : invitation.fixedLabour != null
+            ? `Accept · ${money(invitation.fixedLabour + (invitation.travelCharge ?? 0))}`
+            : "Accept job"}
           onPress={onAccept}
           loading={busy === "accept"}
           disabled={disabled || expired}
           style={styles.accept}
         />
       </View>
-      <Text style={styles.foot}>The first worker to accept gets the job.</Text>
+      <Text style={styles.foot}>
+        {invitation.fixedLabour != null
+          ? `Fixed price: labour ${money(invitation.fixedLabour)}${invitation.travelCharge ? ` + travel ${money(invitation.travelCharge)}` : ""}. Locked when you accept. `
+          : ""}The first worker to accept gets the job.
+      </Text>
       </>
       )}
     </View>
@@ -95,21 +110,33 @@ function PriceForm({ invitation, expired, busy, disabled, onDecline, onSend }: {
 }) {
   const styles = useStyles();
   const s = invitation.suggestedPrice;
-  const visitOn = !!invitation.visitChargeEnabled;
-  const [type, setType] = useState<QuoteType>(s?.priceType === "INSPECT" && visitOn ? "INSPECT" : "PRICE");
+  // Travel charge on: the travel charge is also the visit charge (server), so there is no visit field.
+  const travelOn = invitation.travelCharge != null;
+  const travel = invitation.travelCharge ?? 0;
+  const visitOn = !travelOn && !!invitation.visitChargeEnabled;
+  const seeFirstOn = (invitation.seeFirstEnabled ?? true) && (travelOn || visitOn);
+  const [type, setType] = useState<QuoteType>(s?.priceType === "INSPECT" && seeFirstOn ? "INSPECT" : "PRICE");
   const [amount, setAmount] = useState(s?.minAmount != null ? String(s.minAmount) : "");
   const [visit, setVisit] = useState(visitOn && s?.visitCharge != null ? String(s.visitCharge) : "");
   const [note, setNote] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const range = s?.priceType === "RANGE" && s.minAmount != null && s.maxAmount != null
     ? `Your usual price: ₹${s.minAmount}–₹${s.maxAmount}` : null;
+  // One-tap prices from "My prices" (fixed, or low / middle / high of the range).
+  const taps = [...new Set(
+    s?.minAmount != null && s.maxAmount != null && s.maxAmount > s.minAmount
+      ? [s.minAmount, Math.round((s.minAmount + s.maxAmount) / 20) * 10, s.maxAmount]
+      : s?.minAmount != null ? [s.minAmount] : []
+  )];
+  const typed = Number(amount.replace(/[,₹\s]/g, ""));
+  const customerTotal = type === "PRICE" && amount.trim() !== "" && Number.isFinite(typed) && typed > 0 ? typed + travel : null;
 
   const send = () => {
     const a = amount.trim() === "" ? null : Number(amount.replace(/[,₹\s]/g, ""));
     const v = !visitOn || visit.trim() === "" ? null : Number(visit.replace(/[,₹\s]/g, ""));
     if (type === "PRICE" && (a === null || Number.isNaN(a) || a < 1 || a > 100_000)) return setProblem("Enter your price (₹1 – ₹1,00,000).");
     if (v !== null && (Number.isNaN(v) || v < 0 || v > 10_000)) return setProblem("Visit charge must be between ₹0 and ₹10,000.");
-    if (type === "INSPECT" && v === null) return setProblem("“See first” needs a visit charge.");
+    if (type === "INSPECT" && !travelOn && v === null) return setProblem("“See first” needs a visit charge.");
     setProblem(null);
     onSend({ quoteType: type, amount: type === "PRICE" ? a : null, visitCharge: v, note: note.trim() || null });
   };
@@ -117,8 +144,8 @@ function PriceForm({ invitation, expired, busy, disabled, onDecline, onSend }: {
   const off = disabled || expired;
   return (
     <View style={styles.priceBox}>
-      <Text style={styles.priceTitle}>Your price for this job</Text>
-      {visitOn ? (
+      <Text style={styles.priceTitle}>{travelOn ? "Your labour price" : "Your price for this job"}</Text>
+      {seeFirstOn ? (
         <View style={styles.typeRow} accessibilityRole="tablist">
           {(["PRICE", "INSPECT"] as const).map((t) => (
             <Pressable key={t} accessibilityRole="tab" accessibilityState={{ selected: type === t }} onPress={() => setType(t)}
@@ -131,7 +158,7 @@ function PriceForm({ invitation, expired, busy, disabled, onDecline, onSend }: {
       <View style={styles.priceRow}>
         {type === "PRICE" ? (
           <View style={styles.flex}>
-            <TextField label="Price (₹)" value={amount} onChangeText={setAmount} keyboardType="number-pad" maxLength={6} hint={range ?? undefined} />
+            <TextField label={travelOn ? "Labour (₹)" : "Price (₹)"} value={amount} onChangeText={setAmount} keyboardType="number-pad" maxLength={6} hint={range ?? undefined} />
           </View>
         ) : null}
         {visitOn ? (
@@ -141,7 +168,26 @@ function PriceForm({ invitation, expired, busy, disabled, onDecline, onSend }: {
           </View>
         ) : null}
       </View>
-      <TextField label="Note (optional)" placeholder="e.g. Parts extra" value={note} onChangeText={setNote} maxLength={300} />
+      {type === "PRICE" && taps.length > 1 ? (
+        <View style={styles.typeRow}>
+          {taps.map((t) => (
+            <Pressable key={t} accessibilityRole="button" accessibilityLabel={`Labour ${t} rupees`} onPress={() => setAmount(String(t))}
+              style={[styles.typeChip, Number(amount) === t && styles.typeChipOn]}>
+              <Text style={[styles.typeText, Number(amount) === t && styles.typeTextOn]}>{money(t)}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+      {travelOn && customerTotal != null ? (
+        <Text style={styles.total}>Customer sees {money(typed)} + travel {money(travel)} = {money(customerTotal)}</Text>
+      ) : null}
+      {type === "INSPECT" ? (
+        <Text style={styles.foot}>
+          You give the price once at the place; the customer approves it and it is locked. If they say no, they pay {travelOn ? `the travel charge ${money(travel)}` : "the visit charge"}.
+        </Text>
+      ) : null}
+      <TextField label="Note (optional)" placeholder="e.g. Can come in 15 minutes" value={note} onChangeText={setNote} maxLength={300} />
+      <Text style={styles.foot}>{invitation.materialsNote || "Materials are not included – the customer buys them."}</Text>
       {problem ? <Banner tone="error" text={problem} /> : null}
       <View style={styles.actions}>
         <Button title="Decline" variant="secondary" onPress={onDecline} loading={busy === "decline"} disabled={off} style={styles.decline} />
@@ -217,6 +263,7 @@ const useStyles = makeStyles((c) => ({
   foot: { fontFamily: fonts.regular, fontSize: 12, color: c.muted, textAlign: "center" },
   priceBox: { gap: 10 },
   priceTitle: { fontFamily: fonts.extrabold, fontSize: 15, color: c.text },
+  total: { fontFamily: fonts.bold, fontSize: 14, color: c.text },
   priceRow: { flexDirection: "row", gap: 10 },
   typeRow: { flexDirection: "row", gap: 8 },
   typeChip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface },

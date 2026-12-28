@@ -30,6 +30,7 @@ export function WorkerMapHome({
   live,
   onHistory,
   onServices,
+  onPayments,
   onProfile,
   onLogout
 }: {
@@ -49,6 +50,7 @@ export function WorkerMapHome({
   live: boolean;
   onHistory: () => void;
   onServices: () => void;
+  onPayments: () => void;
   onProfile: () => void;
   onLogout: () => void;
 }) {
@@ -160,6 +162,7 @@ export function WorkerMapHome({
             <View style={styles.links}>
               <LinkButton icon="clock" label="Job history" onPress={onHistory} />
               <LinkButton icon="wrench" label="My services" onPress={onServices} />
+              <LinkButton icon="rupee" label="Payments" onPress={onPayments} />
               <LinkButton icon="user" label="Profile" onPress={onProfile} />
               <LinkButton icon="logout" label="Log out" onPress={onLogout} danger />
             </View>

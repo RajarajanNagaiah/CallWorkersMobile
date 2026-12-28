@@ -52,7 +52,7 @@ const newKey = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 const errText = (e: unknown) => (e instanceof ApiError ? e.message : "Upload failed. Check the connection and try again.");
 
 /** Straightens the photo, makes it at most 1600 px on the long side and saves a JPEG with no hidden data (no location). */
-async function preparePhoto(uri: string) {
+export async function preparePhoto(uri: string) {
   let image = await ImageManipulator.manipulate(uri).renderAsync();
   if (Math.max(image.width, image.height) > 1600)
     image = await ImageManipulator.manipulate(image).resize(image.width >= image.height ? { width: 1600 } : { height: 1600 }).renderAsync();
@@ -427,7 +427,7 @@ export function JobDetailsViewer({ details, compact = false }: { details: JobDet
 }
 
 /** Full-screen photo. A local file path or an API URL (loaded with the login header). */
-function PhotoViewer({ uri, onClose }: { uri: string | null; onClose: () => void }) {
+export function PhotoViewer({ uri, onClose }: { uri: string | null; onClose: () => void }) {
   const styles = useStyles();
   const source = uri ? (uri.startsWith("/api/") ? attachmentSource(uri) : { uri }) : null;
   return (

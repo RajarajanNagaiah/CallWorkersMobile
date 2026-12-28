@@ -12,6 +12,7 @@ import { Banner, Button } from "../../components/ui";
 import { mapsEnabled } from "../../config/env";
 import { fonts, makeStyles, useTheme } from "../../theme";
 import { useTrackingStatus } from "../../worker/onlineTracking";
+import { JobExtrasPanel, StartDeadlineBanner } from "./JobExtrasPanel";
 import { JobPricePanel } from "./JobPricePanel";
 
 const STEP_BUTTONS: Record<WorkerJobAction, { title: string; confirm?: string }> = {
@@ -39,7 +40,7 @@ const CANCEL_REASONS = ["Vehicle problem", "Personal emergency", "Customer not r
  * The worker's current job: customer, shared work location with turn-by-turn navigation (Google Maps app),
  * and the job steps the server allows now (allowedActions): On the way → Arrived → Start → Complete.
  */
-export function WorkerJobCard({ job }: { job: WorkerJob }) {
+export function WorkerJobCard({ job, fetchedAt }: { job: WorkerJob; fetchedAt: number }) {
   const styles = useStyles();
   const { colors } = useTheme();
   const queryClient = useQueryClient();
@@ -114,6 +115,7 @@ export function WorkerJobCard({ job }: { job: WorkerJob }) {
 
       <JobDetailsViewer details={job.jobDetails} compact />
       {job.price ? <JobPricePanel job={job} onDone={done} /> : null}
+      {job.price ? <JobExtrasPanel job={job} onDone={done} /> : null}
 
       {loc ? (
         <View style={styles.mapCard}>
@@ -134,6 +136,7 @@ export function WorkerJobCard({ job }: { job: WorkerJob }) {
 
       <ProgressSteps steps={jobSteps(job.lifecycleStatus)} />
 
+      <StartDeadlineBanner job={job} fetchedAt={fetchedAt} />
       {step.error ? <Banner tone="error" text={step.error.message} /> : null}
       {steps.map((a) => (
         <Pressable
