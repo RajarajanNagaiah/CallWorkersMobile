@@ -8,6 +8,20 @@ export const getCategories = async () => (await api.get<Category[]>("/api/catego
 export const createBooking = async (request: CreateBookingRequest) =>
   (await api.post<Booking>("/api/customers/bookings", request)).data;
 
+/** "Search again" with the same service, place and job details (no worker found / cancelled before one came, within 24 h). */
+export const retryBooking = async (bookingId: number, idempotencyKey: string) =>
+  (await api.post<Booking>(`/api/customers/bookings/${bookingId}/retry`, { idempotencyKey })).data;
+
+/** The newest booking that can be searched again, or null. */
+export async function getRetryableBooking(): Promise<Booking | null> {
+  try {
+    return (await api.get<Booking>("/api/customers/bookings/retryable")).data;
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
+  }
+}
+
 /** The newest SEARCHING or ASSIGNED booking, or null (the API answers 404 when there is none). */
 export async function getActiveBooking(): Promise<Booking | null> {
   try {

@@ -3,6 +3,7 @@ import { Text, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 
 import type { WorkerInvitation } from "../../api/types";
+import { JobDetailsViewer } from "../../components/JobDetails";
 import { Icon, IconTile, serviceIcon } from "../../components/brand";
 import { Banner, Button } from "../../components/ui";
 import { fonts, makeStyles, useTheme } from "../../theme";
@@ -44,6 +45,7 @@ export function InvitationCard({ invitation, fetchedAt, busy, disabled, error, o
         </View>
       </View>
       {invitation.notes ? <Text style={styles.notes}>“{invitation.notes}”</Text> : null}
+      <JobDetailsViewer details={invitation.jobDetails} compact />
       <View style={styles.hintRow}>
         <Icon name="lock" size={16} color={colors.muted} />
         <Text style={styles.hint}>Customer details and the exact place are shown after you accept.</Text>

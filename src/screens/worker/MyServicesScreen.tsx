@@ -1,3 +1,4 @@
+import { useNavigation, type NavigationProp } from "@react-navigation/native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { Alert, Text, View } from "react-native";
@@ -19,6 +20,7 @@ import { Screen } from "../../components/Screen";
 import { devMockPay } from "../../api/profile";
 import { isProductionBuild } from "../../config/env";
 import { payForCategory, paySubscription } from "../../payments/checkout";
+import type { WorkerStackParamList } from "../../navigation/types";
 import { fonts, makeStyles } from "../../theme";
 
 const SERVICES_KEY = ["worker", "services"] as const;
@@ -50,6 +52,7 @@ const confirm = (title: string, message: string, ok: string) =>
  */
 export function MyServicesScreen() {
   const styles = useStyles();
+  const navigation = useNavigation<NavigationProp<WorkerStackParamList>>();
   const queryClient = useQueryClient();
   const [busyId, setBusyId] = useState<number | null>(null);
   const [notice, setNotice] = useState<{ tone: "success" | "error" | "info"; text: string } | null>(null);
@@ -185,6 +188,10 @@ export function MyServicesScreen() {
       {notice ? <Banner tone={notice.tone} text={notice.text} /> : null}
       {(categories.error ?? services.error ?? sub.error) ? (
         <Banner tone="error" text={(categories.error ?? services.error ?? sub.error)!.message} />
+      ) : null}
+
+      {count > 0 ? (
+        <Button title="My prices for these services" variant="secondary" onPress={() => navigation.navigate("MyPrices")} />
       ) : null}
 
       <CategoryChecklist

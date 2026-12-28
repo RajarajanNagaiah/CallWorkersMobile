@@ -1,6 +1,6 @@
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 
 import { getFeePolicy, getRevenue, getSubscriptionSummary, listExpiring, listPayments } from "../../api/admin";
 import type { ApiError } from "../../api/client";
@@ -125,12 +125,14 @@ export function AdminMoneyScreen({ navigation }: Props) {
       ) : null}
 
       {fee.data ? (
-        <View style={styles.fee}>
+        <Pressable accessibilityRole="button" accessibilityHint="Opens fee settings" onPress={() => navigation.navigate("AdminFees")}
+          style={({ pressed }) => [styles.fee, pressed && { opacity: 0.8 }]}>
           <Text style={styles.feeTitle}>Monthly fee ₹{Math.round(fee.data.monthlyFee)}</Text>
           <Text style={styles.label}>
             {fee.data.includedCategories} service included · +₹{Math.round(fee.data.extraCategoryFee)} each extra (max {fee.data.maxCategories})
           </Text>
-        </View>
+          <Text style={styles.feeLink}>Change</Text>
+        </Pressable>
       ) : null}
     </HomeLayout>
   );
@@ -154,5 +156,6 @@ const useStyles = makeStyles((c) => ({
   payRight: { alignItems: "flex-end", gap: 4 },
   amount: { fontFamily: fonts.extrabold, fontSize: 14, color: c.text },
   fee: { gap: 2, padding: 14, borderRadius: 18, backgroundColor: c.surfaceAlt },
+  feeLink: { fontFamily: fonts.extrabold, fontSize: 13, color: c.link, marginTop: 4 },
   feeTitle: { fontFamily: fonts.extrabold, fontSize: 14, color: c.text }
 }));

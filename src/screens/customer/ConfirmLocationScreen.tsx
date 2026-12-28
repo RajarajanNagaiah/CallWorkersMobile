@@ -8,6 +8,7 @@ import { createBooking, runningBookingId } from "../../api/bookings";
 import { ApiError } from "../../api/client";
 import type { Booking, CreateBookingRequest } from "../../api/types";
 import { Icon } from "../../components/brand";
+import { draftAttachmentIds, draftBusy, emptyJobDraft, JobDetailsEditor, SpeakToText, useJobSettings, type JobDraft } from "../../components/JobDetails";
 import { Banner, Button, TextField } from "../../components/ui";
 import { Screen } from "../../components/Screen";
 import { mapsEnabled } from "../../config/env";
@@ -35,6 +36,10 @@ export function ConfirmLocationScreen({ navigation }: Props) {
   const queryClient = useQueryClient();
 
   const [notes, setNotes] = useState("");
+  const [draft, setDraft] = useState<JobDraft>(emptyJobDraft);
+  const jobSettings = useJobSettings();
+  const js = jobSettings.data;
+  const jobDetailsOn = js?.jobDetailsEnabled ?? false;
   const [gpsBusy, setGpsBusy] = useState(false);
   const [gpsError, setGpsError] = useState<LocationError | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -42,9 +47,10 @@ export function ConfirmLocationScreen({ navigation }: Props) {
   // One idempotency key per "Find Worker" attempt: a retry after a network error sends the same key, so the
   // server never creates two bookings. Changing the request (place, service, notes) starts a new attempt.
   const idempotencyKey = useRef<string | null>(null);
+  const attachmentKey = draftAttachmentIds(draft).join(",");
   useEffect(() => {
     idempotencyKey.current = null;
-  }, [category?.categoryId, location, notes]);
+  }, [category?.categoryId, location, notes, attachmentKey]);
 
   // Re-evaluate the GPS age every 30 s (the API refuses fixes older than 10 minutes).
   useEffect(() => {
@@ -90,12 +96,18 @@ export function ConfirmLocationScreen({ navigation }: Props) {
   const gpsTooInaccurate = location?.source === "GPS" && (location.accuracyMeters ?? 9999) > MAX_GPS_ACCURACY_M;
   const gpsTooOld = location?.source === "GPS" && now - location.capturedAt > MAX_GPS_AGE_MS;
   const notesTooLong = notes.trim().length > NOTES_MAX;
-  const canFind = !!location && !gpsTooInaccurate && !gpsTooOld && !notesTooLong;
+  // Job details rules from admin settings (the server checks them again).
+  const photosDone = draft.photos.filter((p) => p.status === "done").length;
+  const voiceDone = draft.voice?.status === "done";
+  const needPhotos = jobDetailsOn && !!js?.photosRequired && photosDone < (js?.minPhotos ?? 1) ? (js?.minPhotos ?? 1) - photosDone : 0;
+  const needDescription = jobDetailsOn && !!js?.descriptionRequired && !notes.trim() && !voiceDone;
+  const uploading = draftBusy(draft);
+  const canFind = !!location && !gpsTooInaccurate && !gpsTooOld && !notesTooLong && !needPhotos && !needDescription && !uploading;
 
   const submit = () => {
     if (!location || !canFind) return;
     idempotencyKey.current ??= Crypto.randomUUID();
-    find.mutate(toRequest(category.categoryId, location, notes, idempotencyKey.current));
+    find.mutate(toRequest(category.categoryId, location, notes, idempotencyKey.current, jobDetailsOn ? draftAttachmentIds(draft) : []));
   };
 
   const runningId = runningBookingId(find.error);
@@ -143,7 +155,7 @@ export function ConfirmLocationScreen({ navigation }: Props) {
       {!mapsEnabled ? <Text style={styles.hint}>Choosing the place on a map will be available once the map is set up.</Text> : null}
 
       <TextField
-        label="Describe the work (optional)"
+        label={jobDetailsOn && js?.descriptionRequired ? "Describe the work" : "Describe the work (optional)"}
         placeholder="e.g. Ceiling fan not working in the bedroom"
         value={notes}
         onChangeText={setNotes}
@@ -153,6 +165,10 @@ export function ConfirmLocationScreen({ navigation }: Props) {
         error={notesTooLong ? `At most ${NOTES_MAX} characters.` : undefined}
         hint="Workers see this before accepting. Do not write your phone number or address here."
       />
+      {jobDetailsOn && js?.voiceToTextEnabled ? (
+        <SpeakToText onText={(t) => setNotes((n) => (n.trim() ? `${n.trim()} ${t}` : t))} />
+      ) : null}
+      {jobDetailsOn && js ? <JobDetailsEditor settings={js} draft={draft} setDraft={setDraft} /> : null}
 
       {find.error && !runningId ? <Banner tone="error" text={errorText(find.error)} /> : null}
       {runningId ? (
@@ -167,6 +183,15 @@ export function ConfirmLocationScreen({ navigation }: Props) {
         </>
       ) : null}
 
+      {location && (needPhotos || needDescription || uploading) ? (
+        <Text style={styles.hint} accessibilityLiveRegion="polite">
+          {uploading
+            ? "Uploading… wait a moment."
+            : [needDescription ? (js?.voiceNoteEnabled ? "describe the work or add a voice note" : "describe the work") : null,
+               needPhotos ? `add ${needPhotos} more photo${needPhotos === 1 ? "" : "s"}` : null]
+                .filter(Boolean).join(" and ").replace(/^./, (c) => c.toUpperCase()) + " to find a worker."}
+        </Text>
+      ) : null}
       <View style={styles.privacy}>
         <Icon name="shieldCheck" size={18} color={colors.success} />
         <Text style={styles.privacyText}>Workers see only the distance. The exact point is shared after one accepts and you agree.</Text>
@@ -220,7 +245,7 @@ function LocationSummary({ location }: { location: DraftLocation | null }) {
   );
 }
 
-function toRequest(categoryId: number, loc: DraftLocation, notes: string, key: string): CreateBookingRequest {
+function toRequest(categoryId: number, loc: DraftLocation, notes: string, key: string, attachmentIds: number[]): CreateBookingRequest {
   const trimmed = notes.trim();
   return {
     categoryId,
@@ -230,6 +255,7 @@ function toRequest(categoryId: number, loc: DraftLocation, notes: string, key: s
     ...(loc.source === "GPS" && loc.accuracyMeters !== null ? { accuracyMeters: loc.accuracyMeters } : {}),
     capturedAt: new Date(loc.capturedAt).toISOString(),
     ...(trimmed ? { notes: trimmed } : {}),
+    ...(attachmentIds.length ? { attachmentIds } : {}),
     idempotencyKey: key
   };
 }

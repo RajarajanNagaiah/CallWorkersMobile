@@ -13,10 +13,15 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ApiError } from "./api/client";
 import { AnimatedSplash } from "./components/AnimatedSplash";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { RootNavigator } from "./navigation/RootNavigator";
 import { useAuthStore } from "./store/authStore";
 import { useSettingsStore } from "./store/settingsStore";
 import { useTheme } from "./theme";
+import { installErrorReporting } from "./utils/errorReporting";
+
+// Uncaught errors and crashes go to the admin Error log (installed before anything else runs).
+installErrorReporting();
 
 export default function App() {
   // The brand intro stays until the saved session and settings are loaded.
@@ -56,7 +61,9 @@ export default function App() {
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
         <StatusBar style={dark ? "light" : "dark"} />
-        <RootNavigator />
+        <ErrorBoundary>
+          <RootNavigator />
+        </ErrorBoundary>
         <AnimatedSplash ready={ready} />
       </QueryClientProvider>
     </SafeAreaProvider>

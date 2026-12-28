@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import type { ExpoConfig } from "expo/config";
+import { withGradleProperties, type ConfigPlugin } from "expo/config-plugins";
 
 /**
  * MaasilV (CallWorkers) mobile app (Phase 14). One app for customers and workers.
@@ -26,6 +27,19 @@ const googleServicesFile = (() => {
   const p = (process.env.GOOGLE_SERVICES_JSON ?? "./google-services.json").trim();
   return fs.existsSync(path.resolve(process.cwd(), p)) ? p : undefined;
 })();
+
+/** Gradle memory: 4 GB and no parallel tasks, so a release build does not crash ("daemon disappeared").
+ *  Kept here because "expo prebuild" rewrites android/gradle.properties. */
+const withGradleMemory: ConfigPlugin = (cfg) =>
+  withGradleProperties(cfg, (c) => {
+    const set = (key: string, value: string) => {
+      c.modResults = c.modResults.filter((p) => !(p.type === "property" && p.key === key));
+      c.modResults.push({ type: "property", key, value });
+    };
+    set("org.gradle.jvmargs", "-Xmx4096m -XX:MaxMetaspaceSize=1024m");
+    set("org.gradle.parallel", "false");
+    return c;
+  });
 
 const config: ExpoConfig = {
   name: "MaasilV",
@@ -82,14 +96,40 @@ const config: ExpoConfig = {
       }
     ],
     ["react-native-maps", androidMapsKey ? { androidGoogleMapsApiKey: androidMapsKey } : {}],
+    // Job details: photos of the work (camera / gallery). Do NOT set microphonePermission: false here – it would
+    // block RECORD_AUDIO for the whole app (voice notes and voice typing need it).
+    [
+      "expo-image-picker",
+      {
+        photosPermission: "MaasilV lets you add photos of the work so nearby workers can see what needs to be done.",
+        cameraPermission: "MaasilV uses the camera to take photos of the work for the worker."
+      }
+    ],
+    // Job details: voice note for the worker.
+    // No background playback / recording: no media foreground service (Play Store declaration) needed.
+    ["expo-audio", { microphonePermission: "MaasilV records a voice note about the work for the worker.", enableBackgroundPlayback: false }],
+    // Job details: speak in Tamil / English instead of typing (the phone's own speech service).
+    [
+      "expo-speech-recognition",
+      {
+        microphonePermission: "MaasilV uses the microphone to write what you say as text.",
+        speechRecognitionPermission: "MaasilV turns your speech into text to describe the work.",
+        androidSpeechServicePackages: ["com.google.android.googlequicksearchbox"]
+      }
+    ],
     // Windows only: use CMake 3.31+ so the C++ build handles paths longer than 260 characters.
     "./plugins/withWindowsCmake",
+    // Gradle memory (see withGradleMemory). A function plugin works at run time; ExpoConfig's type lists only string plugins.
+    withGradleMemory as unknown as string,
     [
       "expo-build-properties",
       {
         android: {
           // Development: the API runs on http://<PC LAN IP>:5058. Production uses HTTPS only.
           usesCleartextTraffic: !isProduction,
+          // Test builds: 64-bit ARM only (all current phones, e.g. Xiaomi Civi) – a quarter of the native build work,
+          // so the build does not run out of memory. Production adds 32-bit ARM for older phones.
+          buildArchs: isProduction ? ["armeabi-v7a", "arm64-v8a"] : ["arm64-v8a"],
           // Test APKs (gradlew assembleRelease without APP_VARIANT=production) are not minified, so R8 cannot break
           // reflection-based libraries. Production keeps R8 on, with the rules below.
           enableMinifyInReleaseBuilds: isProduction,

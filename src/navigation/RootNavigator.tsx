@@ -15,6 +15,8 @@ import { SelectCategoryScreen } from "../screens/customer/SelectCategoryScreen";
 import { AdminHomeScreen } from "../screens/admin/AdminHomeScreen";
 import { AdminWorkerScreen } from "../screens/admin/AdminWorkerScreen";
 import { AdminActivityScreen } from "../screens/admin/AdminActivityScreen";
+import { AdminErrorScreen } from "../screens/admin/AdminErrorScreen";
+import { AdminErrorsScreen } from "../screens/admin/AdminErrorsScreen";
 import { AdminBookingsScreen } from "../screens/admin/AdminBookingsScreen";
 import { AdminCustomerScreen } from "../screens/admin/AdminCustomerScreen";
 import { AdminCustomersScreen } from "../screens/admin/AdminCustomersScreen";
@@ -25,6 +27,13 @@ import { AdminMoreScreen } from "../screens/admin/AdminMoreScreen";
 import { AdminRatingsScreen } from "../screens/admin/AdminRatingsScreen";
 import { AdminSafetyScreen } from "../screens/admin/AdminSafetyScreen";
 import { AdminSosScreen } from "../screens/admin/AdminSosScreen";
+import { AdminCategoriesScreen } from "../screens/admin/AdminCategoriesScreen";
+import { AdminDispatchSettingsScreen } from "../screens/admin/AdminDispatchSettingsScreen";
+import { AdminJobPricingScreen } from "../screens/admin/AdminJobPricingScreen";
+import { AdminFeesScreen } from "../screens/admin/AdminFeesScreen";
+import { AdminUsersScreen } from "../screens/admin/AdminUsersScreen";
+import { WorkerProfileScreen } from "../screens/worker/WorkerProfileScreen";
+import { MyPricesScreen } from "../screens/worker/MyPricesScreen";
 import { MyServicesScreen } from "../screens/worker/MyServicesScreen";
 import { JobHistoryScreen } from "../screens/worker/JobHistoryScreen";
 import { MyBookingsScreen } from "../screens/customer/MyBookingsScreen";
@@ -120,15 +129,24 @@ export function RootNavigator() {
           <AdminStack.Screen name="AdminBookings" component={AdminBookingsScreen} options={{ title: "All bookings" }} />
           <AdminStack.Screen name="AdminRatings" component={AdminRatingsScreen} options={{ title: "Ratings & reviews" }} />
           <AdminStack.Screen name="AdminActivity" component={AdminActivityScreen} options={{ title: "Activity log" }} />
+          <AdminStack.Screen name="AdminErrors" component={AdminErrorsScreen} options={{ title: "Error log" }} />
+          <AdminStack.Screen name="AdminError" component={AdminErrorScreen} options={{ title: "Error" }} />
           <AdminStack.Screen name="AdminSafety" component={AdminSafetyScreen} options={{ title: "SOS alerts" }} />
           <AdminStack.Screen name="AdminSos" component={AdminSosScreen} options={({ route }) => ({ title: `SOS #${route.params.incidentId}` })} />
+          <AdminStack.Screen name="AdminDispatchSettings" component={AdminDispatchSettingsScreen} options={{ title: "Dispatch settings" }} />
+          <AdminStack.Screen name="AdminJobPricing" component={AdminJobPricingScreen} options={{ title: "Job details & pricing" }} />
+          <AdminStack.Screen name="AdminCategories" component={AdminCategoriesScreen} options={{ title: "Service categories" }} />
+          <AdminStack.Screen name="AdminFees" component={AdminFeesScreen} options={{ title: "Fees" }} />
+          <AdminStack.Screen name="AdminAdmins" component={AdminUsersScreen} options={{ title: "Admin users" }} />
           <AdminStack.Screen name="ServerSettings" component={ServerSettingsScreen} options={{ title: "Server settings" }} />
         </AdminStack.Navigator>
       ) : (
         <WorkerStack.Navigator screenOptions={headerOptions}>
           <WorkerStack.Screen name="WorkerHome" component={WorkerHomeScreen} options={{ title: "MaasilV – Worker", ...noHeader }} />
           <WorkerStack.Screen name="MyServices" component={MyServicesScreen} options={{ title: "My services" }} />
+          <WorkerStack.Screen name="MyPrices" component={MyPricesScreen} options={{ title: "My prices" }} />
           <WorkerStack.Screen name="JobHistory" component={JobHistoryScreen} options={{ title: "Job history" }} />
+          <WorkerStack.Screen name="WorkerProfile" component={WorkerProfileScreen} options={{ title: "My profile" }} />
           <WorkerStack.Screen name="ServerSettings" component={ServerSettingsScreen} options={{ title: "Server settings" }} />
         </WorkerStack.Navigator>
       )}

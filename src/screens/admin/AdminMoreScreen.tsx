@@ -1,7 +1,8 @@
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pressable, Text, View } from "react-native";
 
+import { getErrorSummary } from "../../api/admin";
 import { Icon, type IconName } from "../../components/brand";
 import { HomeLayout, LogoutButton } from "../../components/HomeLayout";
 import { PushStatusBanner } from "../../components/PushStatusBanner";
@@ -16,13 +17,15 @@ import { AdminTabBar } from "./adminKit";
 
 type Props = NativeStackScreenProps<AdminStackParamList, "AdminMore">;
 
-/** Records and settings. Dispatch settings, categories and admin users are already in the API; their screens come next. */
+/** Records and settings. */
 export function AdminMoreScreen({ navigation }: Props) {
   const styles = useStyles();
   const { colors } = useTheme();
   const queryClient = useQueryClient();
   const session = useAuthStore((s) => s.session);
   const signOut = useAuthStore((s) => s.signOut);
+  const errors = useQuery({ queryKey: ["admin", "errors", "summary"], queryFn: getErrorSummary, staleTime: 60_000 });
+  const openErrors = errors.data?.newErrors ?? 0;
 
   const logout = () => {
     void unregisterForPush();
@@ -51,13 +54,18 @@ export function AdminMoreScreen({ navigation }: Props) {
         <MenuRow icon="list" title="All bookings" sub="Status, dispatch rings, who was invited" onPress={() => navigation.navigate("AdminBookings")} />
         <MenuRow icon="star" title="Ratings & reviews" sub="Low ratings first with the filter" onPress={() => navigation.navigate("AdminRatings")} />
         <MenuRow icon="log" title="Activity log" sub="Every admin, worker, customer and system action" onPress={() => navigation.navigate("AdminActivity")} />
+        <MenuRow icon="bolt" title="Error log" sub="API, background and app errors – where and why"
+          badge={openErrors > 0 ? `${openErrors > 99 ? "99+" : openErrors} open` : undefined}
+          onPress={() => navigation.navigate("AdminErrors")} />
       </View>
 
       <View style={styles.box}>
         <Text style={styles.group}>SETTINGS</Text>
-        <MenuRow icon="clock" title="Dispatch settings" sub="Tier time and rings" soon />
-        <MenuRow icon="dashboard" title="Service categories" sub="Add, rename, turn off" soon />
-        <MenuRow icon="shieldCheck" title="Admin users" sub="Add or deactivate admins" soon />
+        <MenuRow icon="clock" title="Dispatch settings" sub="Tier time, rings, location rules" onPress={() => navigation.navigate("AdminDispatchSettings")} />
+        <MenuRow icon="wrench" title="Job details & pricing" sub="Photos, voice, price modes – on / off" onPress={() => navigation.navigate("AdminJobPricing")} />
+        <MenuRow icon="dashboard" title="Service categories" sub="Add, rename, turn off / on" onPress={() => navigation.navigate("AdminCategories")} />
+        <MenuRow icon="rupee" title="Fees" sub="Monthly fee and service pricing" onPress={() => navigation.navigate("AdminFees")} />
+        <MenuRow icon="shieldCheck" title="Admin users" sub="Add, activate or deactivate admins" onPress={() => navigation.navigate("AdminAdmins")} />
       </View>
 
       <PushStatusBanner />
@@ -65,7 +73,7 @@ export function AdminMoreScreen({ navigation }: Props) {
   );
 }
 
-function MenuRow({ icon, title, sub, onPress, soon }: { icon: IconName; title: string; sub: string; onPress?: () => void; soon?: boolean }) {
+function MenuRow({ icon, title, sub, onPress, soon, badge }: { icon: IconName; title: string; sub: string; onPress?: () => void; soon?: boolean; badge?: string }) {
   const styles = useStyles();
   const { colors } = useTheme();
   return (
@@ -81,6 +89,7 @@ function MenuRow({ icon, title, sub, onPress, soon }: { icon: IconName; title: s
         <Text style={styles.title}>{title}</Text>
         <Text style={styles.sub}>{sub}</Text>
       </View>
+      {badge ? <Chip text={badge} tone="error" /> : null}
       {soon ? <Chip text="Next update" tone="muted" /> : <Icon name="chevronRight" size={18} color={colors.muted} />}
     </Pressable>
   );

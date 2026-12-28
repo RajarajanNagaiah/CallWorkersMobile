@@ -30,6 +30,7 @@ export function WorkerMapHome({
   live,
   onHistory,
   onServices,
+  onProfile,
   onLogout
 }: {
   name: string;
@@ -48,6 +49,7 @@ export function WorkerMapHome({
   live: boolean;
   onHistory: () => void;
   onServices: () => void;
+  onProfile: () => void;
   onLogout: () => void;
 }) {
   const styles = useStyles();
@@ -158,6 +160,7 @@ export function WorkerMapHome({
             <View style={styles.links}>
               <LinkButton icon="clock" label="Job history" onPress={onHistory} />
               <LinkButton icon="wrench" label="My services" onPress={onServices} />
+              <LinkButton icon="user" label="Profile" onPress={onProfile} />
               <LinkButton icon="logout" label="Log out" onPress={onLogout} danger />
             </View>
             <Text style={styles.live}>{live ? "● Live updates on" : "○ Live updates connecting…"}</Text>

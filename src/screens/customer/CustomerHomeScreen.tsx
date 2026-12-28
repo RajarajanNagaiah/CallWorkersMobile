@@ -7,7 +7,7 @@ import { Controller, useForm } from "react-hook-form";
 import { Pressable, Text, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 
-import { getActiveBooking, getCategories } from "../../api/bookings";
+import { getActiveBooking, getCategories, getRetryableBooking } from "../../api/bookings";
 import type { ApiError } from "../../api/client";
 import { getCustomerProfile, updateCustomerName } from "../../api/profile";
 import type { Booking, Category, CustomerProfile } from "../../api/types";
@@ -21,6 +21,8 @@ import { useAuthStore } from "../../store/authStore";
 import { useBookingDraft } from "../../store/bookingDraftStore";
 import { fonts, makeStyles, useTheme } from "../../theme";
 import { nameFormSchema, type NameForm } from "../../utils/validation";
+import { Panel } from "./customerUi";
+import { RetryCard } from "./RetryCard";
 
 type Props = NativeStackScreenProps<CustomerStackParamList, "CustomerHome">;
 
@@ -36,6 +38,12 @@ export function CustomerHomeScreen({ navigation }: Props) {
   const profile = useQuery<CustomerProfile, ApiError>({ queryKey: ["customer", "profile"], queryFn: getCustomerProfile });
   // A search or job that is still running (app restart, came back from another screen).
   const active = useQuery<Booking | null, ApiError>({ queryKey: ["booking", "active"], queryFn: getActiveBooking });
+  // A request that found no worker (last 24 h): shown with "Search again" so the details are not typed again.
+  const retryable = useQuery<Booking | null, ApiError>({
+    queryKey: ["booking", "retryable"],
+    queryFn: getRetryableBooking,
+    enabled: active.isSuccess && !active.data
+  });
   // Shortcuts to the first few services (same cached list as the "Choose a service" screen).
   const categories = useQuery<Category[], ApiError>({ queryKey: ["categories"], queryFn: getCategories, staleTime: 10 * 60_000 });
   const popular = useMemo(() => {
@@ -75,6 +83,7 @@ export function CustomerHomeScreen({ navigation }: Props) {
       onRefresh={() => {
         void profile.refetch();
         void active.refetch();
+        void retryable.refetch();
         void categories.refetch();
       }}
       footer={<LogoutButton onPress={() => void unregisterForPush().finally(() => signOut())} />}
@@ -101,6 +110,17 @@ export function CustomerHomeScreen({ navigation }: Props) {
         />
       )}
       {active.error ? <Banner tone="warning" text={active.error.message} /> : null}
+      {!active.data && retryable.data ? (
+        <Panel>
+          <Text style={styles.sectionTitle} accessibilityRole="header">
+            Pending: {retryable.data.categoryName}
+          </Text>
+          <Text style={styles.pendingText}>
+            {retryable.data.status === "NO_WORKER_AVAILABLE" ? "No worker was free last time." : "You cancelled this search."} Your details are saved.
+          </Text>
+          <RetryCard booking={retryable.data} />
+        </Panel>
+      ) : null}
       <Button title="My bookings & ratings" variant="secondary" onPress={() => navigation.navigate("MyBookings")} />
 
       {!active.data && popular.length > 0 ? (
@@ -233,6 +253,7 @@ const useStyles = makeStyles((c, dark) => ({
   section: { gap: 8 },
   sectionHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   sectionTitle: { fontFamily: fonts.extrabold, fontSize: 17, color: c.text },
+  pendingText: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: c.muted, marginBottom: 4 },
   seeAll: { minHeight: 44, paddingHorizontal: 0 },
   tiles: { flexDirection: "row", gap: 10 },
   tile: {

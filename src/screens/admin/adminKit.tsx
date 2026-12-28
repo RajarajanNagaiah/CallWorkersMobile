@@ -1,7 +1,7 @@
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useEffect, useState, type ReactNode } from "react";
-import { Alert, Pressable, ScrollView, Text, Vibration, View } from "react-native";
+import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, Vibration, View } from "react-native";
 
 import { Icon, type IconName } from "../../components/brand";
 import type { AdminStackParamList } from "../../navigation/types";
@@ -148,6 +148,25 @@ export function ListRow({ title, sub, right, onPress, first }: { title: string; 
   );
 }
 
+/** Bottom sheet for small edit forms (keyboard-safe, closes with Back). */
+export function Sheet({ visible, title, sub, onClose, children }: { visible: boolean; title: string; sub?: string; onClose: () => void; children: ReactNode }) {
+  const styles = useStyles();
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.backdrop}>
+        <Pressable style={styles.backdropTap} accessibilityLabel="Close" onPress={onClose} />
+        <View style={styles.sheet} accessibilityViewIsModal>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheetBody}>
+            <Text style={styles.sheetTitle} accessibilityRole="header">{title}</Text>
+            {sub ? <Text style={styles.sheetSub}>{sub}</Text> : null}
+            {children}
+          </ScrollView>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
 /** Horizontal filter chips (one selected). */
 export function FilterTabs<K extends string>({ items, value, onChange }: { items: { key: K; label: string }[]; value: K; onChange: (k: K) => void }) {
   const styles = useStyles();
@@ -254,5 +273,11 @@ const useStyles = makeStyles((c) => ({
   ftab: { height: 38, justifyContent: "center", paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface },
   ftabOn: { backgroundColor: c.inverse, borderColor: c.inverse },
   ftabText: { fontFamily: fonts.extrabold, fontSize: 13, color: c.muted },
-  ftabTextOn: { color: c.onInverse }
+  ftabTextOn: { color: c.onInverse },
+  backdrop: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.45)" },
+  backdropTap: { flex: 1 },
+  sheet: { maxHeight: "88%", borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: c.surface },
+  sheetBody: { gap: 12, padding: 20, paddingBottom: 32 },
+  sheetTitle: { fontFamily: fonts.extrabold, fontSize: 20, color: c.text },
+  sheetSub: { fontFamily: fonts.regular, fontSize: 13, color: c.muted }
 }));
