@@ -57,6 +57,8 @@ export function AdminMoreScreen({ navigation }: Props) {
         <MenuRow icon="bolt" title="Error log" sub="API, background and app errors – where and why"
           badge={openErrors > 0 ? `${openErrors > 99 ? "99+" : openErrors} open` : undefined}
           onPress={() => navigation.navigate("AdminErrors")} />
+        <MenuRow icon="clock" title="API speed" sub="How fast each API answers – find what is slow"
+          onPress={() => navigation.navigate("AdminPerformance")} />
       </View>
 
       <View style={styles.box}>

@@ -12,13 +12,26 @@ import type {
   AssignmentConfirmedEvent,
   InvitationClosedEvent,
   InvitationReceivedEvent,
+  QuoteActionResponse,
+  SendQuoteRequest,
   WorkerAccess,
   WorkerAvailability,
   WorkerInvitation,
   WorkerJob,
-  WorkerProfile
+  WorkerProfile,
+  WorkerQuote
 } from "../../api/types";
-import { acceptInvitation, declineInvitation, getActiveJob, getAvailability, getOpenInvitations, listJobs } from "../../api/worker";
+import {
+  acceptInvitation,
+  answerCounter,
+  declineInvitation,
+  getActiveJob,
+  getAvailability,
+  getMyQuotes,
+  getOpenInvitations,
+  listJobs,
+  sendQuote
+} from "../../api/worker";
 import { PushStatusBanner } from "../../components/PushStatusBanner";
 import { SosButton } from "../../components/Sos";
 import { Icon, ProgressSteps } from "../../components/brand";
@@ -30,7 +43,7 @@ import { paySubscription, type PayOutcome } from "../../payments/checkout";
 import type { WorkerStackParamList } from "../../navigation/types";
 import { JOBS_KEY } from "./JobHistoryScreen";
 import { WorkerMapHome } from "./WorkerMapHome";
-import { useRealtimeConnection, useServerEvent } from "../../realtime/useRealtime";
+import { pollEvery, useRealtimeConnection, useServerEvent } from "../../realtime/useRealtime";
 import { useAuthStore } from "../../store/authStore";
 import { fonts, makeStyles, useTheme } from "../../theme";
 import {
@@ -43,11 +56,13 @@ import {
 } from "../../worker/goOnline";
 import { isOnlineTracking, setTrackingMode, stopOnlineTracking, useTrackingStatus } from "../../worker/onlineTracking";
 import { InvitationCard } from "./InvitationCard";
+import { WorkerQuoteCard } from "./WorkerQuoteCard";
 import { WorkerJobCard } from "./WorkerJobCard";
 
 type Props = NativeStackScreenProps<WorkerStackParamList, "WorkerHome">;
 
 const INVITATIONS_KEY = ["worker", "invitations"] as const;
+const QUOTES_KEY = ["worker", "quotes"] as const;
 const JOB_KEY = ["worker", "job"] as const;
 const AVAILABILITY_KEY = ["worker", "availability"] as const;
 
@@ -80,14 +95,23 @@ export function WorkerHomeScreen({ navigation }: Props) {
     queryKey: JOB_KEY,
     queryFn: getActiveJob,
     enabled: ready,
-    refetchInterval: online ? 15_000 : false
+    refetchInterval: online ? pollEvery(15_000, 30_000) : false
   });
 
   const invitations = useQuery<WorkerInvitation[], ApiError>({
     queryKey: INVITATIONS_KEY,
     queryFn: getOpenInvitations,
     enabled: ready && online && !job.data,
-    refetchInterval: 4_000
+    // Offers arrive by SignalR (and FCM); polling is the fallback. Offers last ~20–30 s, so the safety net stays short.
+    refetchInterval: pollEvery(4_000, 10_000)
+  });
+
+  // Price modes: my prices waiting for a customer's decision (or a counter-offer to answer).
+  const quotes = useQuery<WorkerQuote[], ApiError>({
+    queryKey: QUOTES_KEY,
+    queryFn: getMyQuotes,
+    enabled: ready && online && !job.data,
+    refetchInterval: pollEvery(4_000, 15_000)
   });
 
   useEffect(() => {
@@ -96,6 +120,7 @@ export function WorkerHomeScreen({ navigation }: Props) {
 
   const refreshWork = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: INVITATIONS_KEY });
+    void queryClient.invalidateQueries({ queryKey: QUOTES_KEY });
     void queryClient.invalidateQueries({ queryKey: JOB_KEY });
     void queryClient.invalidateQueries({ queryKey: AVAILABILITY_KEY });
   }, [queryClient]);
@@ -152,7 +177,15 @@ export function WorkerHomeScreen({ navigation }: Props) {
     }
   });
 
-  const [action, setAction] = useState<{ id: number; kind: "accept" | "decline" } | null>(null);
+  // A counter-offer arrived: vibrate once per price.
+  const asked = useRef(new Set<number>());
+  useEffect(() => {
+    const fresh = (quotes.data ?? []).filter((q) => q.status === "COUNTERED" && q.counterStatus === "PENDING" && !asked.current.has(q.quoteId));
+    fresh.forEach((q) => asked.current.add(q.quoteId));
+    if (fresh.length > 0) Vibration.vibrate([0, 400, 200, 400]);
+  }, [quotes.data]);
+
+  const [action, setAction] = useState<{ id: number; kind: "accept" | "decline" | "quote" } | null>(null);
   const [cardErrors, setCardErrors] = useState<Record<number, string>>({});
 
   const answer = useMutation<AcceptInvitationResponse | WorkerInvitation, ApiError, { id: number; kind: "accept" | "decline" }>({
@@ -173,6 +206,35 @@ export function WorkerHomeScreen({ navigation }: Props) {
     onError: (e, { id }) => setCardErrors((m) => ({ ...m, [id]: invitationErrorText(e) })),
     onSettled: () => {
       setAction(null);
+      refreshWork();
+    }
+  });
+
+  const quote = useMutation<WorkerQuote, ApiError, { id: number; request: SendQuoteRequest }>({
+    mutationFn: ({ id, request }) => sendQuote(id, request),
+    onMutate: ({ id }) => setAction({ id, kind: "quote" }),
+    onSuccess: () => Vibration.vibrate(120),
+    onError: (e, { id }) => setCardErrors((m) => ({ ...m, [id]: e.message })),
+    onSettled: () => {
+      setAction(null);
+      refreshWork();
+    }
+  });
+
+  const [counterAction, setCounterAction] = useState<{ id: number; kind: "accept" | "reject" } | null>(null);
+  const [quoteErrors, setQuoteErrors] = useState<Record<number, string>>({});
+  const counter = useMutation<QuoteActionResponse, ApiError, { id: number; kind: "accept" | "reject" }>({
+    mutationFn: ({ id, kind }) => answerCounter(id, kind === "accept"),
+    onMutate: (v) => setCounterAction(v),
+    onSuccess: (r) => {
+      if (r.bookingStatus === "ASSIGNED") {
+        Vibration.vibrate(200);
+        Alert.alert("Job is yours", "The customer will share the work location. Open your job to see the details.");
+      }
+    },
+    onError: (e, { id }) => setQuoteErrors((m) => ({ ...m, [id]: e.message })),
+    onSettled: () => {
+      setCounterAction(null);
       refreshWork();
     }
   });
@@ -211,6 +273,18 @@ export function WorkerHomeScreen({ navigation }: Props) {
   const a = access.data;
   const refreshing = access.isRefetching || profile.isRefetching;
   const openInvitations = invitations.data ?? [];
+  const openQuotes = (quotes.data ?? []).filter((q) => (q.status === "SENT" || q.status === "COUNTERED") && q.secondsLeft > 0);
+  const quoteCards = openQuotes.map((q) => (
+    <WorkerQuoteCard
+      key={`q${q.quoteId}`}
+      quote={q}
+      fetchedAt={quotes.dataUpdatedAt}
+      busy={counterAction?.id === q.quoteId ? counterAction.kind : null}
+      error={quoteErrors[q.quoteId] ?? null}
+      onAcceptCounter={() => counter.mutate({ id: q.quoteId, kind: "accept" })}
+      onRejectCounter={() => counter.mutate({ id: q.quoteId, kind: "reject" })}
+    />
+  ));
   const name = profile.data?.fullName;
   const mobile = profile.data?.mobileNumber ?? useAuthStore.getState().session?.mobileNumber;
 
@@ -232,9 +306,11 @@ export function WorkerHomeScreen({ navigation }: Props) {
         onGoOnline={() => switchState("online")}
         onGoOffline={() => switchState("offline")}
         position={tracking.lastPosition}
-        offerCount={openInvitations.length}
+        offerCount={openInvitations.length + openQuotes.length}
         offers={
           <>
+            {quoteCards.length ? <Text style={styles.section} accessibilityRole="header">Prices sent ({quoteCards.length})</Text> : null}
+            {quoteCards}
             <Text style={styles.section} accessibilityRole="header">Job offers ({openInvitations.length})</Text>
             {openInvitations.map((inv) => (
               <InvitationCard
@@ -242,10 +318,11 @@ export function WorkerHomeScreen({ navigation }: Props) {
                 invitation={inv}
                 fetchedAt={invitations.dataUpdatedAt}
                 busy={action?.id === inv.invitationId ? action.kind : null}
-                disabled={answer.isPending}
+                disabled={answer.isPending || quote.isPending}
                 error={cardErrors[inv.invitationId] ?? null}
                 onAccept={() => answer.mutate({ id: inv.invitationId, kind: "accept" })}
                 onDecline={() => answer.mutate({ id: inv.invitationId, kind: "decline" })}
+                onQuote={(request) => quote.mutate({ id: inv.invitationId, request })}
               />
             ))}
           </>
@@ -386,7 +463,8 @@ export function WorkerHomeScreen({ navigation }: Props) {
 
       {ready && online && !job.data ? (
         <>
-          {openInvitations.length === 0 ? <WaitingCard /> : (
+          {quoteCards}
+          {openInvitations.length === 0 ? (quoteCards.length ? null : <WaitingCard />) : (
             <Text style={styles.section} accessibilityRole="header">Job offers ({openInvitations.length})</Text>
           )}
           {openInvitations.map((inv) => (
@@ -395,10 +473,11 @@ export function WorkerHomeScreen({ navigation }: Props) {
               invitation={inv}
               fetchedAt={invitations.dataUpdatedAt}
               busy={action?.id === inv.invitationId ? action.kind : null}
-              disabled={answer.isPending}
+              disabled={answer.isPending || quote.isPending}
               error={cardErrors[inv.invitationId] ?? null}
               onAccept={() => answer.mutate({ id: inv.invitationId, kind: "accept" })}
               onDecline={() => answer.mutate({ id: inv.invitationId, kind: "decline" })}
+              onQuote={(request) => quote.mutate({ id: inv.invitationId, request })}
             />
           ))}
           {invitations.error ? <Banner tone="warning" text={invitations.error.message} /> : null}

@@ -41,6 +41,7 @@ export type AdminStackParamList = {
   AdminRatings: undefined;
   AdminActivity: undefined;
   AdminErrors: undefined;
+  AdminPerformance: undefined;
   AdminError: { errorGroupId: number };
   AdminSafety: undefined;
   AdminSos: { incidentId: number };

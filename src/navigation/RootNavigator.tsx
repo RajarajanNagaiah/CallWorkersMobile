@@ -17,6 +17,7 @@ import { AdminWorkerScreen } from "../screens/admin/AdminWorkerScreen";
 import { AdminActivityScreen } from "../screens/admin/AdminActivityScreen";
 import { AdminErrorScreen } from "../screens/admin/AdminErrorScreen";
 import { AdminErrorsScreen } from "../screens/admin/AdminErrorsScreen";
+import { AdminPerformanceScreen } from "../screens/admin/AdminPerformanceScreen";
 import { AdminBookingsScreen } from "../screens/admin/AdminBookingsScreen";
 import { AdminCustomerScreen } from "../screens/admin/AdminCustomerScreen";
 import { AdminCustomersScreen } from "../screens/admin/AdminCustomersScreen";
@@ -130,6 +131,7 @@ export function RootNavigator() {
           <AdminStack.Screen name="AdminRatings" component={AdminRatingsScreen} options={{ title: "Ratings & reviews" }} />
           <AdminStack.Screen name="AdminActivity" component={AdminActivityScreen} options={{ title: "Activity log" }} />
           <AdminStack.Screen name="AdminErrors" component={AdminErrorsScreen} options={{ title: "Error log" }} />
+          <AdminStack.Screen name="AdminPerformance" component={AdminPerformanceScreen} options={{ title: "API speed" }} />
           <AdminStack.Screen name="AdminError" component={AdminErrorScreen} options={{ title: "Error" }} />
           <AdminStack.Screen name="AdminSafety" component={AdminSafetyScreen} options={{ title: "SOS alerts" }} />
           <AdminStack.Screen name="AdminSos" component={AdminSosScreen} options={({ route }) => ({ title: `SOS #${route.params.incidentId}` })} />
