@@ -280,6 +280,7 @@ export function WorkerHomeScreen({ navigation }: Props) {
         live={live === "connected"}
         onHistory={() => navigation.navigate("JobHistory")}
         onServices={() => navigation.navigate("MyServices")}
+        onProfile={() => navigation.navigate("WorkerProfile")}
         onLogout={() => void logout()}
       />
     );
@@ -407,7 +408,11 @@ export function WorkerHomeScreen({ navigation }: Props) {
       {ready ? (
         <Button title="Job history & ratings" variant="secondary" onPress={() => navigation.navigate("JobHistory")} />
       ) : null}
+      {a ? (
+        <Button title="My profile" variant="secondary" onPress={() => navigation.navigate("WorkerProfile")} />
+      ) : null}
       <ServicesLink expiryDate={a?.expiryDate ?? null} paymentRequired={!!a?.paymentRequired} onPress={() => navigation.navigate("MyServices")} />
+      {a ? <Button title="My prices" variant="secondary" onPress={() => navigation.navigate("MyPrices")} /> : null}
       <PushStatusBanner />
     </HomeLayout>
   );

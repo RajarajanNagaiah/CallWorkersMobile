@@ -22,7 +22,9 @@ export type CustomerStackParamList = {
 export type WorkerStackParamList = {
   WorkerHome: undefined;
   MyServices: undefined;
+  MyPrices: undefined;
   JobHistory: undefined;
+  WorkerProfile: undefined;
   ServerSettings: undefined;
 };
 
@@ -38,7 +40,14 @@ export type AdminStackParamList = {
   AdminBookings: undefined;
   AdminRatings: undefined;
   AdminActivity: undefined;
+  AdminErrors: undefined;
+  AdminError: { errorGroupId: number };
   AdminSafety: undefined;
   AdminSos: { incidentId: number };
+  AdminDispatchSettings: undefined;
+  AdminJobPricing: undefined;
+  AdminCategories: undefined;
+  AdminFees: undefined;
+  AdminAdmins: undefined;
   ServerSettings: undefined;
 };

@@ -1,5 +1,10 @@
 import { api } from "./client";
 import type {
+  AdminErrorGroupDetail,
+  AdminErrorGroupItem,
+  AdminErrorSummary,
+  ErrorSource,
+  ErrorStatus,
   AdminActivityItem,
   AdminBookingLog,
   AdminBookingLogItem,
@@ -8,7 +13,13 @@ import type {
   AdminDashboard,
   AdminPaymentItem,
   AdminRatings,
+  AdminCategory,
+  AdminUser,
   AdminWorkerDetail,
+  CategoryInput,
+  DispatchSettingHistoryItem,
+  DispatchSettingsResponse,
+  FeePolicyDetail,
   AdminWorkerListItem,
   ExpiringWorker,
   FeePolicy,
@@ -89,3 +100,48 @@ export const parseServerTime = (s: string | null | undefined): Date | null => {
   const d = new Date(/[zZ]|[+-]\d\d:\d\d$/.test(s) ? s : `${s}Z`);
   return Number.isNaN(d.getTime()) ? null : d;
 };
+
+// ───────────── Admin settings
+export const getDispatchSettings = async () => (await api.get<DispatchSettingsResponse>("/api/admin/dispatch/settings")).data;
+export const updateDispatchSetting = async (key: string, value: string, reason: string): Promise<DispatchSettingsResponse> =>
+  (await api.put(`/api/admin/dispatch/settings/${encodeURIComponent(key)}`, { value: value.trim(), reason: reason.trim() })).data;
+/** Back to the appsettings default (reason required). */
+export const resetDispatchSetting = async (key: string, reason: string) =>
+  (await api.delete(`/api/admin/dispatch/settings/${encodeURIComponent(key)}`, { data: { reason: reason.trim() } })).data;
+export const getDispatchSettingHistory = async () =>
+  (await api.get<DispatchSettingHistoryItem[]>("/api/admin/dispatch/settings/history")).data;
+
+/** Admins also see turned-off categories (?includeInactive=true is ignored for other roles). */
+export const listAdminCategories = async () =>
+  (await api.get<AdminCategory[]>("/api/categories", { params: { includeInactive: true } })).data;
+export const createCategory = async (c: CategoryInput) => (await api.post("/api/categories", c)).data;
+export const updateCategory = async (id: number, c: CategoryInput) => (await api.put(`/api/categories/${id}`, c)).data;
+/** Turn off (soft delete). Refused while active subcategories exist. */
+export const deactivateCategory = async (id: number) => (await api.delete(`/api/categories/${id}`)).data;
+
+export const getFeeDetail = async () => (await api.get<FeePolicyDetail>("/api/admin/subscriptions/fee")).data;
+export const setMonthlyFee = async (monthlyFee: number, remarks: string) =>
+  (await api.put("/api/admin/subscriptions/fee", { monthlyFee, remarks: remarks.trim() })).data;
+export const setCategoryPricing = async (p: { extraCategoryFee: number; includedCategories: number; maxCategories: number; remarks: string }) =>
+  (await api.put("/api/admin/subscriptions/category-pricing", { ...p, remarks: p.remarks.trim() })).data;
+
+export const listAdminUsers = async () => (await api.get<AdminUser[]>("/api/admin/admins")).data;
+export const createAdminUser = async (fullName: string, mobileNumber: string) =>
+  (await api.post<AdminUser>("/api/admin/admins", { fullName: fullName.trim(), mobileNumber: mobileNumber.trim() })).data;
+export const setAdminActive = async (adminId: number, active: boolean) =>
+  (await api.post<AdminUser>(`/api/admin/admins/${adminId}/${active ? "activate" : "deactivate"}`)).data;
+
+// ───────────── Error log
+export const getErrorSummary = async () =>
+  (await api.get<AdminErrorSummary>("/api/admin/error-logs/summary")).data;
+
+export const listErrors = async (p: { status: ErrorStatus | "ALL"; source?: ErrorSource; search?: string; page: number }) =>
+  (await api.get<Paged<AdminErrorGroupItem>>("/api/admin/error-logs", {
+    params: { status: p.status, source: p.source, search: p.search || undefined, page: p.page, pageSize: 30 }
+  })).data;
+
+export const getError = async (errorGroupId: number) =>
+  (await api.get<AdminErrorGroupDetail>(`/api/admin/error-logs/${errorGroupId}`)).data;
+
+export const setErrorStatus = async (errorGroupId: number, status: ErrorStatus, note?: string) =>
+  (await api.post<AdminErrorGroupDetail>(`/api/admin/error-logs/${errorGroupId}/status`, { status, note: note || undefined })).data;

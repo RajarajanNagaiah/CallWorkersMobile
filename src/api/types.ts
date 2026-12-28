@@ -87,6 +87,10 @@ export interface CreateBookingRequest {
   capturedAt?: string;
   addressId?: number;
   notes?: string;
+  /** Job details: text written from the customer's voice. */
+  voiceTranscript?: string;
+  /** Job details: photos / voice note uploaded first (POST /api/customers/attachments). */
+  attachmentIds?: number[];
   /** One GUID per "Find Worker" tap; the same value when that tap is retried. */
   idempotencyKey: string;
 }
@@ -166,6 +170,8 @@ export interface Booking {
   isReplay: boolean;
   /** The customer's rating (null = not rated). "RATE" is in allowedActions while it can be given. */
   rating?: BookingRating | null;
+  /** Voice transcript, photos and voice note (null = none). */
+  jobDetails?: JobDetailsView | null;
 }
 
 /** Module 7: the customer's 1–5 star rating of the worker for one completed job. */
@@ -254,6 +260,8 @@ export interface WorkerInvitation {
   sentAt: string;
   expiresAt: string;
   secondsLeft: number;
+  /** Voice transcript, photos and voice note (null = none). */
+  jobDetails?: JobDetailsView | null;
 }
 
 export interface AcceptInvitationResponse {
@@ -294,6 +302,8 @@ export interface WorkerJob {
   replay?: boolean;
   /** The customer's rating for a completed job (null = not rated yet). */
   rating?: BookingRating | null;
+  /** Voice transcript, photos and voice note (null = none). */
+  jobDetails?: JobDetailsView | null;
 }
 
 // SignalR worker events
@@ -780,4 +790,204 @@ export interface AdminSafetyDetail extends AdminSafetyItem {
   resolvedAt: string | null;
   resolvedBy: string | null;
   resolutionNote: string | null;
+}
+
+// ───────────── Admin settings (dispatch settings, categories, fees, admins)
+export interface DispatchSettingItem {
+  key: string;
+  /** DISPATCH or PRICING (the Job details & pricing screen). Older APIs send nothing = DISPATCH. */
+  group?: "DISPATCH" | "PRICING";
+  description: string;
+  unit: string;
+  min: number;
+  max: number;
+  defaultValue: string;
+  overrideValue: string | null;
+  effectiveValue: string;
+  updatedAt: string | null;
+  updatedByName: string | null;
+}
+
+export interface DispatchSettingsResponse {
+  settings: DispatchSettingItem[];
+  loadedAt: string | null;
+}
+
+export interface DispatchSettingHistoryItem {
+  historyId: number;
+  key: string;
+  oldValue: string | null;
+  newValue: string | null;
+  changedByName: string | null;
+  changedAt: string;
+  reason: string;
+}
+
+export interface AdminCategory extends Category {
+  isActive: boolean;
+}
+
+export interface CategoryInput {
+  parentCategoryId: number | null;
+  categoryName: string;
+  categorySlug: string;
+  description: string | null;
+  displayOrder: number;
+  isActive: boolean;
+}
+
+export interface FeeChange {
+  oldFee: number | null;
+  newFee: number | null;
+  changedBy: string | null;
+  remarks: string | null;
+  createdAt: string;
+}
+
+export interface FeePolicyDetail extends FeePolicy {
+  minMonthlyFee: number;
+  maxMonthlyFee: number;
+  renewalWindowDays: number;
+  since: string | null;
+  changes: FeeChange[];
+}
+
+export interface AdminUser {
+  userId: number;
+  mobileNumber: string;
+  fullName: string | null;
+  isActive: boolean;
+  createdAt: string;
+}
+
+// ---------------- Job details (photos, voice note, voice-to-text) – admin settings decide what is shown
+
+export interface JobSettings {
+  /** 0 = off, 1 = A (first price), 2 = B (many prices). */
+  priceMode: number;
+  jobDetailsEnabled: boolean;
+  descriptionRequired: boolean;
+  voiceToTextEnabled: boolean;
+  voiceNoteEnabled: boolean;
+  voiceNoteMaxSeconds: number;
+  photosRequired: boolean;
+  minPhotos: number;
+  maxPhotos: number;
+  maxPhotoBytes: number;
+  maxVoiceBytes: number;
+  quoteSecondsPerTier: number;
+  quotesShown: number;
+  customerDecisionSeconds: number;
+  bargainEnabled: boolean;
+  bargainMaxPercent: number;
+  visitChargeEnabled: boolean;
+  priceChangeEnabled: boolean;
+}
+
+export interface AttachmentInfo {
+  attachmentId: number;
+  /** PHOTO / VOICE */
+  kind: string;
+  contentType: string;
+  durationSeconds: number | null;
+  /** API path; download with the login token. */
+  url: string;
+}
+
+export interface JobDetailsView {
+  voiceTranscript: string | null;
+  attachments: AttachmentInfo[];
+}
+
+export interface UploadedAttachment {
+  attachmentId: number;
+  kind: string;
+  contentType: string;
+  sizeBytes: number;
+  durationSeconds: number | null;
+  createdAt: string;
+}
+
+// ───────────── Admin error log (GET /api/admin/error-logs…)
+export type ErrorSource = "API" | "BACKGROUND" | "MOBILE";
+export type ErrorStatus = "NEW" | "RESOLVED" | "IGNORED";
+
+export type AdminErrorSummary = {
+  newErrors: number;
+  newApi: number;
+  newBackground: number;
+  newMobile: number;
+  reopened: number;
+  occurrencesLast24h: number;
+};
+
+export type AdminErrorGroupItem = {
+  errorGroupId: number;
+  source: ErrorSource;
+  severity: "ERROR" | "CRITICAL" | "FATAL";
+  exceptionType: string | null;
+  message: string;
+  location: string | null;
+  endpoint: string | null;
+  status: ErrorStatus;
+  occurrenceCount: number;
+  reopenedCount: number;
+  firstSeenAt: string;
+  lastSeenAt: string;
+};
+
+export type AdminErrorOccurrence = {
+  occurrenceId: number;
+  occurredAt: string;
+  message: string;
+  stackTrace: string | null;
+  traceId: string | null;
+  httpMethod: string | null;
+  path: string | null;
+  actorRole: string | null;
+  actorUserId: number | null;
+  actorName: string | null;
+  screen: string | null;
+  platform: string | null;
+  appVersion: string | null;
+  osVersion: string | null;
+  deviceModel: string | null;
+  machineName: string | null;
+};
+
+export type AdminErrorGroupDetail = AdminErrorGroupItem & {
+  category: string | null;
+  lastStackTrace: string | null;
+  lastAppVersion: string | null;
+  statusChangedAt: string | null;
+  statusChangedBy: string | null;
+  resolutionNote: string | null;
+  affectedUsers: number;
+  occurrences: AdminErrorOccurrence[];
+};
+
+// ───────────── Worker price list (GET /api/workers/rate-cards)
+export type RatePriceType = "FIXED" | "RANGE" | "INSPECT";
+
+export interface WorkerRate {
+  priceType: RatePriceType;
+  minAmount: number | null;
+  maxAmount: number | null;
+  visitCharge: number | null;
+  note: string | null;
+  updatedAt: string | null;
+}
+
+export interface WorkerRateCardItem {
+  categoryId: number;
+  categoryName: string;
+  rate: WorkerRate | null;
+}
+
+export interface SaveWorkerRateRequest {
+  priceType: RatePriceType;
+  minAmount?: number | null;
+  maxAmount?: number | null;
+  visitCharge?: number | null;
+  note?: string | null;
 }

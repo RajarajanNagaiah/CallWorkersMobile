@@ -8,6 +8,10 @@ export const updateCustomerName = async (fullName: string) =>
 
 export const getWorkerProfile = async () => (await api.get<WorkerProfile>("/api/workers/profile")).data;
 
+/** PUT /api/workers/profile – the mobile number cannot be changed here. */
+export const updateWorkerProfile = async (p: { fullName: string; experienceYears: number | null; about: string | null; profileImageUrl: string | null }) =>
+  (await api.put<WorkerProfile>("/api/workers/profile", p)).data;
+
 export const getWorkerAccess = async () => (await api.get<WorkerAccess>("/api/workers/subscription/access")).data;
 
 /** DEVELOPMENT API only (404 elsewhere): pays the subscription through the Simulated gateway. */

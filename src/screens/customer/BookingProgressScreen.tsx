@@ -16,6 +16,7 @@ import { fonts, makeStyles, useTheme } from "../../theme";
 import { Avatar, Panel, ServiceChip } from "./customerUi";
 import { LocationConsentCard } from "./LocationConsentCard";
 import { RatingCard } from "./RatingCard";
+import { RetryCard } from "./RetryCard";
 import { SOS_AFTER_CLOSE_MS, SosButton } from "../../components/Sos";
 import { TrackingCard } from "./TrackingCard";
 
@@ -117,12 +118,15 @@ export function BookingProgressScreen({ route, navigation }: Props) {
       {b.status === "ASSIGNED" ? <Assigned booking={b} /> : null}
       {b.status === "NO_WORKER_AVAILABLE" ? (
         <StatusPanel icon="clock" tone="warning" title="No worker available"
-          text={`No available worker within ${maxKm(b)} km accepted in time. Please try again in a few minutes.`}>
-          <Button title="Try again" onPress={() => navigation.navigate("SelectCategory")} />
+          text={`No available worker within ${maxKm(b)} km accepted in time. Your request is saved – search again in a few minutes.`}>
+          <RetryCard booking={b} />
+          <Button title="Start a new request" variant="link" onPress={() => navigation.navigate("SelectCategory")} />
         </StatusPanel>
       ) : null}
       {b.status === "CANCELLED" ? (
-        <StatusPanel icon="close" tone="muted" title="Booking cancelled" text={lastReason(b) ?? "This booking was cancelled."} />
+        <StatusPanel icon="close" tone="muted" title="Booking cancelled" text={lastReason(b) ?? "This booking was cancelled."}>
+          {!b.worker ? <RetryCard booking={b} /> : null}
+        </StatusPanel>
       ) : null}
       {b.status === "COMPLETED" ? (
         <StatusPanel icon="check" tone="success" title="Service completed"

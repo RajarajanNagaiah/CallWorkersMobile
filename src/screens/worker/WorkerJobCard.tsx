@@ -6,6 +6,7 @@ import MapView, { Marker, PROVIDER_GOOGLE } from "react-native-maps";
 import type { ApiError } from "../../api/client";
 import type { WorkerJob, WorkerJobAction } from "../../api/types";
 import { cancelJob, jobStep } from "../../api/worker";
+import { JobDetailsViewer } from "../../components/JobDetails";
 import { Icon, IconTile, ProgressSteps, serviceIcon } from "../../components/brand";
 import { Banner, Button } from "../../components/ui";
 import { mapsEnabled } from "../../config/env";
@@ -109,6 +110,8 @@ export function WorkerJobCard({ job }: { job: WorkerJob }) {
           </Pressable>
         ) : null}
       </View>
+
+      <JobDetailsViewer details={job.jobDetails} compact />
 
       {loc ? (
         <View style={styles.mapCard}>
