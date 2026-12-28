@@ -13,7 +13,7 @@ import { SectionTitle, Sheet } from "./adminKit";
 const KEY = ["admin", "dispatch-settings"];
 
 /** Price modes A and B work once the price step is built; until then only Off can be chosen. */
-const PRICE_MODES_READY = false;
+const PRICE_MODES_READY = true;
 
 type Row = { key: string; title: string; sub?: string; kind: "toggle" | "number"; unit?: string };
 
@@ -128,7 +128,7 @@ export function AdminJobPricingScreen() {
         onChange={(v) => save.mutate({ key: "PriceMode", value: v, label: "Price mode", reason: `Price mode set to ${v === "0" ? "Off" : v === "1" ? "A" : "B"}` })} />
       <Text style={styles.hint}>
         {PRICE_MODES_READY
-          ? "Off = first worker to accept gets the job, no price."
+          ? "Off = first worker to accept gets the job. A = the first worker's price, the customer accepts or asks another. B = several prices, the customer chooses. A booking keeps the mode it started with."
           : "Off = first worker to accept gets the job, no price. A and B start working in a coming update."}
       </Text>
       {render(PRICING, pricingOn)}

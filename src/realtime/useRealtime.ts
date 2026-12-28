@@ -25,6 +25,14 @@ export function useRealtimeConnection(onConnected?: () => void) {
   return useSyncExternalStore(subscribeRealtimeState, getRealtimeState);
 }
 
+/**
+ * Polling interval for a query that SignalR also keeps fresh: fast only while the live connection is down, slow as a
+ * safety net while it is up (a missed message is still caught). Pass as react-query's refetchInterval.
+ */
+export function pollEvery(withoutLiveMs: number, withLiveMs: number) {
+  return () => (getRealtimeState() === "connected" ? withLiveMs : withoutLiveMs);
+}
+
 /** Subscribes to one server message while the screen is mounted (the latest handler is always used). */
 export function useServerEvent<T>(name: ServerEvent, handler: (payload: T) => void) {
   const onEvent = useEffectEvent((payload: T) => handler(payload));

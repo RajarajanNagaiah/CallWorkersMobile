@@ -145,7 +145,34 @@ export interface BookingTimelineItem {
   at: string;
 }
 
+/** Price modes A / B: what was agreed (amount null + visit charge = "see first"). */
+export interface BookingPrice {
+  pricingMode: number;
+  agreedAmount: number | null;
+  visitCharge: number | null;
+  /** Amount the job ended with (agreed / approved price, or the visit charge when visitOnly). */
+  finalAmount?: number | null;
+  /** The customer refused a new price at the place: visit charge only, job ended. */
+  visitOnly?: boolean;
+  /** "See first" job still waiting for the worker's price at the place. */
+  needsPrice?: boolean;
+  /** A new price waiting for the customer's answer. */
+  pendingChange?: PendingPriceChange | null;
+  /** Worker: "Change price" is possible now. */
+  canChangePrice?: boolean;
+}
+
+export interface PendingPriceChange {
+  changeId: number;
+  oldAmount: number | null;
+  newAmount: number;
+  reason: string;
+  requestedAt: string;
+}
+
 export interface Booking {
+  /** Price modes: null when price mode was Off for this booking. */
+  price?: BookingPrice | null;
   bookingId: number;
   status: BookingStatus | string;
   lifecycleStatus: string;
@@ -262,6 +289,13 @@ export interface WorkerInvitation {
   secondsLeft: number;
   /** Voice transcript, photos and voice note (null = none). */
   jobDetails?: JobDetailsView | null;
+  /** 0 = Off (Accept takes the job); 1 = A / 2 = B: send a price, the customer chooses. */
+  priceMode?: number;
+  /** The worker's saved price for this service, to fill the price form (null = none). */
+  suggestedPrice?: WorkerRate | null;
+  visitChargeEnabled?: boolean;
+  /** How long the customer has to decide after the price is sent. */
+  customerDecisionSeconds?: number;
 }
 
 export interface AcceptInvitationResponse {
@@ -282,6 +316,8 @@ export interface AcceptInvitationResponse {
 
 /** GET /api/workers/jobs/active (204 = none). Job steps are Module 4. */
 export interface WorkerJob {
+  /** Price modes: null when price mode was Off for this booking. */
+  price?: BookingPrice | null;
   requestId: number;
   bookingId: number;
   jobStatus: string;
@@ -990,4 +1026,93 @@ export interface SaveWorkerRateRequest {
   maxAmount?: number | null;
   visitCharge?: number | null;
   note?: string | null;
+}
+
+// ───────────── Price modes A / B (quotes)
+export type QuoteType = "PRICE" | "INSPECT";
+export type QuoteStatus = "SENT" | "COUNTERED" | "ACCEPTED" | "NOT_CHOSEN" | "EXPIRED" | "WITHDRAWN";
+
+export interface SendQuoteRequest {
+  quoteType: QuoteType;
+  amount?: number | null;
+  visitCharge?: number | null;
+  note?: string | null;
+}
+
+/** A price the worker sent (GET /api/workers/dispatch/quotes). */
+export interface WorkerQuote {
+  quoteId: number;
+  invitationId: number;
+  bookingId: number;
+  categoryName: string;
+  quoteType: QuoteType;
+  amount: number | null;
+  visitCharge: number | null;
+  note: string | null;
+  status: QuoteStatus;
+  counterAmount: number | null;
+  counterStatus: "PENDING" | "ACCEPTED" | "REJECTED" | "EXPIRED" | null;
+  sentAt: string;
+  expiresAt: string;
+  secondsLeft: number;
+  distanceKm: number;
+}
+
+/** A worker's price as the customer sees it. */
+export interface CustomerQuote {
+  quoteId: number;
+  workerId: number;
+  workerName: string;
+  averageRating: number | null;
+  totalRatings: number;
+  experienceYears: number | null;
+  distanceKm: number;
+  quoteType: QuoteType;
+  amount: number | null;
+  visitCharge: number | null;
+  note: string | null;
+  status: QuoteStatus;
+  counterAmount: number | null;
+  counterStatus: "PENDING" | "ACCEPTED" | "REJECTED" | "EXPIRED" | null;
+  secondsLeft: number;
+  expiresAt: string;
+  canCounter: boolean;
+  minCounterAmount: number | null;
+}
+
+export interface CustomerQuotes {
+  bookingId: number;
+  priceMode: number;
+  quotes: CustomerQuote[];
+  waitingWorkers: number;
+  bargainEnabled: boolean;
+  bargainMaxPercent: number;
+}
+
+export interface QuoteActionResponse {
+  bookingId: number;
+  quoteId: number;
+  status: QuoteStatus;
+  bookingStatus: string;
+  requestId: number | null;
+}
+
+// ───────────── Admin API speed (GET /api/admin/performance)
+export interface ApiTimingItem {
+  route: string;
+  count: number;
+  averageMs: number;
+  p95Ms: number;
+  maxMs: number;
+  slowCount: number;
+  errorCount: number;
+  lastAt: string;
+}
+
+export interface AdminPerformance {
+  since: string;
+  server: string;
+  totalRequests: number;
+  slowMs: number;
+  items: ApiTimingItem[];
 }

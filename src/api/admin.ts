@@ -1,5 +1,6 @@
 import { api } from "./client";
 import type {
+  AdminPerformance,
   AdminErrorGroupDetail,
   AdminErrorGroupItem,
   AdminErrorSummary,
@@ -145,3 +146,11 @@ export const getError = async (errorGroupId: number) =>
 
 export const setErrorStatus = async (errorGroupId: number, status: ErrorStatus, note?: string) =>
   (await api.post<AdminErrorGroupDetail>(`/api/admin/error-logs/${errorGroupId}/status`, { status, note: note || undefined })).data;
+
+// ───────────── API speed
+export const getPerformance = async (sort: "p95" | "count" | "slow" | "errors") =>
+  (await api.get<AdminPerformance>("/api/admin/performance", { params: { sort } })).data;
+
+export const resetPerformance = async () => {
+  await api.post("/api/admin/performance/reset");
+};

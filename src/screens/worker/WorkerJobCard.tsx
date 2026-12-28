@@ -12,6 +12,7 @@ import { Banner, Button } from "../../components/ui";
 import { mapsEnabled } from "../../config/env";
 import { fonts, makeStyles, useTheme } from "../../theme";
 import { useTrackingStatus } from "../../worker/onlineTracking";
+import { JobPricePanel } from "./JobPricePanel";
 
 const STEP_BUTTONS: Record<WorkerJobAction, { title: string; confirm?: string }> = {
   ON_THE_WAY: { title: "I'm on my way" },
@@ -112,6 +113,7 @@ export function WorkerJobCard({ job }: { job: WorkerJob }) {
       </View>
 
       <JobDetailsViewer details={job.jobDetails} compact />
+      {job.price ? <JobPricePanel job={job} onDone={done} /> : null}
 
       {loc ? (
         <View style={styles.mapCard}>

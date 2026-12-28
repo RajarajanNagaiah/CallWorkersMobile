@@ -1,5 +1,14 @@
 import { ApiError, api } from "./client";
-import type { Booking, BookingListResponse, BookingWorkerLocation, Category, CreateBookingRequest, LocationConsentRequest } from "./types";
+import type {
+  Booking,
+  BookingListResponse,
+  BookingWorkerLocation,
+  Category,
+  CreateBookingRequest,
+  CustomerQuotes,
+  LocationConsentRequest,
+  QuoteActionResponse
+} from "./types";
 
 /** Active service categories (anonymous API). */
 export const getCategories = async () => (await api.get<Category[]>("/api/categories")).data;
@@ -74,3 +83,29 @@ export const listBookings = async (page = 1, pageSize = 20, status?: string) =>
 /** Rate the worker once the job is COMPLETED (1–5 stars, comment up to 500). 409 NOT_COMPLETED / ALREADY_RATED. */
 export const rateBooking = async (bookingId: number, stars: number, comment: string | null) =>
   (await api.post<Booking>(`/api/customers/bookings/${bookingId}/rating`, { stars, comment })).data;
+
+// ───────────── Price modes A / B (customer)
+export const getQuotes = async (bookingId: number) =>
+  (await api.get<CustomerQuotes>(`/api/customers/bookings/${bookingId}/quotes`)).data;
+
+export const acceptQuote = async (bookingId: number, quoteId: number) =>
+  (await api.post<QuoteActionResponse>(`/api/customers/bookings/${bookingId}/quotes/${quoteId}/accept`)).data;
+
+export const rejectQuote = async (bookingId: number, quoteId: number) =>
+  (await api.post<QuoteActionResponse>(`/api/customers/bookings/${bookingId}/quotes/${quoteId}/reject`)).data;
+
+export const counterQuote = async (bookingId: number, quoteId: number, amount: number) =>
+  (await api.post<QuoteActionResponse>(`/api/customers/bookings/${bookingId}/quotes/${quoteId}/counter`, { amount })).data;
+
+/** "₹350", "See first · visit ₹150" or "—". */
+export function priceLabel(p: { quoteType?: string; amount: number | null; visitCharge: number | null }): string {
+  const r = (n: number) => `₹${n.toLocaleString("en-IN")}`;
+  if (p.amount != null) return r(p.amount);
+  if (p.visitCharge != null) return `See first · visit ${r(p.visitCharge)}`;
+  return "—";
+}
+
+// ───────────── Price change at the place (Step 5, customer answers)
+export const answerPriceChange = async (bookingId: number, changeId: number, approve: boolean) => {
+  await api.post(`/api/customers/bookings/${bookingId}/price-change/${changeId}/${approve ? "approve" : "refuse"}`);
+};

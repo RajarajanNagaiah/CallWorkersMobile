@@ -11,11 +11,13 @@ import { Icon, type IconName } from "../../components/brand";
 import { Banner, Button, Loading } from "../../components/ui";
 import { Screen } from "../../components/Screen";
 import type { CustomerStackParamList } from "../../navigation/types";
-import { useRealtimeConnection, useServerEvent } from "../../realtime/useRealtime";
+import { pollEvery, useRealtimeConnection, useServerEvent } from "../../realtime/useRealtime";
 import { fonts, makeStyles, useTheme } from "../../theme";
 import { Avatar, Panel, ServiceChip } from "./customerUi";
 import { LocationConsentCard } from "./LocationConsentCard";
 import { RatingCard } from "./RatingCard";
+import { PriceChangeCard } from "./PriceChangeCard";
+import { QuotesPanel } from "./QuotesPanel";
 import { RetryCard } from "./RetryCard";
 import { SOS_AFTER_CLOSE_MS, SosButton } from "../../components/Sos";
 import { TrackingCard } from "./TrackingCard";
@@ -38,11 +40,11 @@ export function BookingProgressScreen({ route, navigation }: Props) {
     queryKey: key,
     queryFn: () => getBooking(bookingId),
     staleTime: 0,
+    // Every change is also pushed by SignalR: fast polling only while that connection is down.
     refetchInterval: (q) => {
       const status = q.state.data?.status;
-      if (!status) return 5_000;
-      if (status === "SEARCHING") return 5_000;
-      return isFinalStatus(status) ? false : 15_000;
+      if (!status || status === "SEARCHING") return pollEvery(5_000, 15_000)();
+      return isFinalStatus(status) ? false : pollEvery(15_000, 30_000)();
     }
   });
 
@@ -115,6 +117,8 @@ export function BookingProgressScreen({ route, navigation }: Props) {
       </View>
 
       {b.status === "SEARCHING" ? <Searching booking={b} updatedAt={booking.dataUpdatedAt} /> : null}
+      {b.status === "SEARCHING" && b.price ? <QuotesPanel booking={b} /> : null}
+      {b.status === "ASSIGNED" && b.price?.pendingChange ? <PriceChangeCard booking={b} /> : null}
       {b.status === "ASSIGNED" ? <Assigned booking={b} /> : null}
       {b.status === "NO_WORKER_AVAILABLE" ? (
         <StatusPanel icon="clock" tone="warning" title="No worker available"
@@ -129,8 +133,10 @@ export function BookingProgressScreen({ route, navigation }: Props) {
         </StatusPanel>
       ) : null}
       {b.status === "COMPLETED" ? (
-        <StatusPanel icon="check" tone="success" title="Service completed"
-          text={`${b.worker?.fullName ? `${b.worker.fullName} has completed the work. ` : ""}Thank you for using MaasilV.`} />
+        <StatusPanel icon="check" tone="success" title={b.price?.visitOnly ? "Visit completed" : "Service completed"}
+          text={b.price?.visitOnly
+            ? `You refused the new price, so the work was not done. Pay the visit charge ₹${(b.price.finalAmount ?? b.price.visitCharge ?? 0).toLocaleString("en-IN")} to the worker.`
+            : `${b.worker?.fullName ? `${b.worker.fullName} has completed the work. ` : ""}${b.price?.finalAmount != null ? `Amount to pay the worker: ₹${b.price.finalAmount.toLocaleString("en-IN")}. ` : ""}Thank you for using MaasilV.`} />
       ) : null}
       {b.status === "COMPLETED" ? <RatingCard booking={b} /> : null}
 
@@ -198,7 +204,9 @@ function Searching({ booking, updatedAt }: { booking: Booking; updatedAt: number
           {starting ? "Starting the search…" : `Asking ${service} workers ${fmtKm(d.searchFromKm)}–${fmtKm(d.searchToKm)} km away`}
         </Text>
         <Text style={styles.searchSub}>
-          {starting ? "Looking near your location." : `Step ${d.currentTier} of ${total} · the first worker to accept gets your job`}
+          {starting ? "Looking near your location." : booking.price
+            ? `Step ${d.currentTier} of ${total} · workers send their price, you choose`
+            : `Step ${d.currentTier} of ${total} · the first worker to accept gets your job`}
         </Text>
       </View>
       <View style={styles.tiers} accessibilityRole="list">
@@ -288,6 +296,12 @@ function Assigned({ booking }: { booking: Booking }) {
         <View style={styles.flex}>
           <Text style={styles.assignedTitle}>Worker assigned</Text>
           <Text style={styles.assignedSub}>{firstName} accepted your {booking.categoryName} job</Text>
+          {booking.price && (booking.price.agreedAmount != null || booking.price.visitCharge != null) ? (
+            <Text style={styles.assignedSub}>
+              {booking.price.agreedAmount != null ? `Agreed price ₹${booking.price.agreedAmount.toLocaleString("en-IN")}` : "Price at the place"}
+              {booking.price.visitCharge != null ? ` · visit ₹${booking.price.visitCharge.toLocaleString("en-IN")}` : ""}
+            </Text>
+          ) : null}
         </View>
       </View>
 

@@ -1,6 +1,9 @@
 import { ApiError, api } from "./client";
 import type {
   AcceptInvitationResponse,
+  QuoteActionResponse,
+  SendQuoteRequest,
+  WorkerQuote,
   WorkerAvailability,
   WorkerInvitation,
   WorkerJob,
@@ -67,3 +70,19 @@ export const jobStep = async (requestId: number, action: WorkerJobAction) =>
 /** Drop the job before the work starts (reason 5–300 characters); the customer's booking is searched again. */
 export const cancelJob = async (requestId: number, reason: string) =>
   (await api.post<WorkerJob>(`/api/workers/jobs/${requestId}/cancel`, { reason })).data;
+
+// ───────────── Price modes A / B
+export const sendQuote = async (invitationId: number, request: SendQuoteRequest) =>
+  (await api.post<WorkerQuote>(`/api/workers/dispatch/invitations/${invitationId}/quote`, request)).data;
+
+export const getMyQuotes = async () => (await api.get<WorkerQuote[]>("/api/workers/dispatch/quotes")).data;
+
+export const answerCounter = async (quoteId: number, accept: boolean) =>
+  (await api.post<QuoteActionResponse>(`/api/workers/dispatch/quotes/${quoteId}/counter/${accept ? "accept" : "reject"}`)).data;
+
+// ───────────── Price change at the place (Step 5)
+export const requestPriceChange = async (requestId: number, newAmount: number, reason: string) =>
+  (await api.post<WorkerJob>(`/api/workers/jobs/${requestId}/price-change`, { newAmount, reason })).data;
+
+export const cancelPriceChange = async (requestId: number) =>
+  (await api.post<WorkerJob>(`/api/workers/jobs/${requestId}/price-change/cancel`)).data;
