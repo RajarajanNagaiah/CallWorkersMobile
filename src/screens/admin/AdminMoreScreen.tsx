@@ -3,6 +3,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pressable, Text, View } from "react-native";
 
 import { getErrorSummary } from "../../api/admin";
+import { adminStrikeAlerts } from "../../api/priceLock";
+import { adminPaymentCounts } from "../../api/jobPayments";
 import { Icon, type IconName } from "../../components/brand";
 import { HomeLayout, LogoutButton } from "../../components/HomeLayout";
 import { PushStatusBanner } from "../../components/PushStatusBanner";
@@ -26,6 +28,10 @@ export function AdminMoreScreen({ navigation }: Props) {
   const signOut = useAuthStore((s) => s.signOut);
   const errors = useQuery({ queryKey: ["admin", "errors", "summary"], queryFn: getErrorSummary, staleTime: 60_000 });
   const openErrors = errors.data?.newErrors ?? 0;
+  const strikeAlerts = useQuery({ queryKey: ["admin", "strikes", "alerts"], queryFn: adminStrikeAlerts, staleTime: 60_000 });
+  const warned = strikeAlerts.data?.length ?? 0;
+  const payCounts = useQuery({ queryKey: ["admin", "job-payments", "counts"], queryFn: adminPaymentCounts, staleTime: 60_000 });
+  const disputed = payCounts.data?.disputed ?? 0;
 
   const logout = () => {
     void unregisterForPush();
@@ -52,6 +58,12 @@ export function AdminMoreScreen({ navigation }: Props) {
         <Text style={styles.group}>RECORDS</Text>
         <MenuRow icon="alert" title="SOS alerts" sub="Customer and worker emergencies" onPress={() => navigation.navigate("AdminSafety")} />
         <MenuRow icon="list" title="All bookings" sub="Status, dispatch rings, who was invited" onPress={() => navigation.navigate("AdminBookings")} />
+        <MenuRow icon="rupee" title="Job payments" sub="Paid directly to workers – both answers, disputes"
+          badge={disputed > 0 ? `${disputed} disputed` : undefined}
+          onPress={() => navigation.navigate("AdminPayments")} />
+        <MenuRow icon="hourglass" title="Strikes & reports" sub="Late starts, “Job is different” reports"
+          badge={warned > 0 ? `${warned} warning${warned === 1 ? "" : "s"}` : undefined}
+          onPress={() => navigation.navigate("AdminStrikes")} />
         <MenuRow icon="star" title="Ratings & reviews" sub="Low ratings first with the filter" onPress={() => navigation.navigate("AdminRatings")} />
         <MenuRow icon="log" title="Activity log" sub="Every admin, worker, customer and system action" onPress={() => navigation.navigate("AdminActivity")} />
         <MenuRow icon="bolt" title="Error log" sub="API, background and app errors – where and why"
@@ -63,8 +75,9 @@ export function AdminMoreScreen({ navigation }: Props) {
 
       <View style={styles.box}>
         <Text style={styles.group}>SETTINGS</Text>
+        <MenuRow icon="pin" title="Launch areas" sub="Poonamallee areas – Live / Recruiting / Paused, map" onPress={() => navigation.navigate("AdminAreas")} />
         <MenuRow icon="clock" title="Dispatch settings" sub="Tier time, rings, location rules" onPress={() => navigation.navigate("AdminDispatchSettings")} />
-        <MenuRow icon="wrench" title="Job details & pricing" sub="Photos, voice, price modes – on / off" onPress={() => navigation.navigate("AdminJobPricing")} />
+        <MenuRow icon="wrench" title="Job details & pricing" sub="Photos, voice, price modes, travel, price lock" onPress={() => navigation.navigate("AdminJobPricing")} />
         <MenuRow icon="dashboard" title="Service categories" sub="Add, rename, turn off / on" onPress={() => navigation.navigate("AdminCategories")} />
         <MenuRow icon="rupee" title="Fees" sub="Monthly fee and service pricing" onPress={() => navigation.navigate("AdminFees")} />
         <MenuRow icon="shieldCheck" title="Admin users" sub="Add, activate or deactivate admins" onPress={() => navigation.navigate("AdminAdmins")} />

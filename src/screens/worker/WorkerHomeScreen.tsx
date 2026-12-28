@@ -18,6 +18,7 @@ import type {
   WorkerAvailability,
   WorkerInvitation,
   WorkerJob,
+  PaymentView,
   WorkerProfile,
   WorkerQuote
 } from "../../api/types";
@@ -58,6 +59,8 @@ import { isOnlineTracking, setTrackingMode, stopOnlineTracking, useTrackingStatu
 import { InvitationCard } from "./InvitationCard";
 import { WorkerQuoteCard } from "./WorkerQuoteCard";
 import { WorkerJobCard } from "./WorkerJobCard";
+import { WorkerPaymentCard } from "./WorkerPaymentCard";
+import { getWorkerPayments } from "../../api/jobPayments";
 
 type Props = NativeStackScreenProps<WorkerStackParamList, "WorkerHome">;
 
@@ -90,6 +93,11 @@ export function WorkerHomeScreen({ navigation }: Props) {
   });
   const online = isOnlineStatus(availability.data);
   const busy = isBusyStatus(availability.data);
+
+  // Payment confirmation: customers pay the worker directly; payments he has not answered are shown on top.
+  const payments = useQuery<PaymentView[], ApiError>({ queryKey: ["worker", "payments", "open"], queryFn: () => getWorkerPayments(true), retry: 1 });
+  const paymentCards = (payments.data ?? []).filter((p) => p.status === "DUE" && p.workerAnswer !== "RECEIVED")
+    .map((p) => <WorkerPaymentCard key={p.paymentId} payment={p} />);
 
   const job = useQuery<WorkerJob | null, ApiError>({
     queryKey: JOB_KEY,
@@ -349,6 +357,7 @@ export function WorkerHomeScreen({ navigation }: Props) {
               <Button title="Open app settings" variant="link" onPress={() => void Linking.openSettings()} />
             ) : null}
             {invitations.error ? <Banner tone="warning" text={invitations.error.message} /> : null}
+            {paymentCards}
             <PushStatusBanner />
           </>
         }
@@ -357,6 +366,7 @@ export function WorkerHomeScreen({ navigation }: Props) {
         live={live === "connected"}
         onHistory={() => navigation.navigate("JobHistory")}
         onServices={() => navigation.navigate("MyServices")}
+        onPayments={() => navigation.navigate("WorkerPayments")}
         onProfile={() => navigation.navigate("WorkerProfile")}
         onLogout={() => void logout()}
       />
@@ -459,7 +469,8 @@ export function WorkerHomeScreen({ navigation }: Props) {
             context={{ bookingId: job.data.bookingId, categoryName: job.data.categoryName, otherName: job.data.customerName, role: "WORKER" }} />
         </View>
       ) : null}
-      {job.data ? <WorkerJobCard job={job.data} /> : null}
+      {job.data ? <WorkerJobCard job={job.data} fetchedAt={job.dataUpdatedAt} /> : null}
+      {paymentCards}
 
       {ready && online && !job.data ? (
         <>
@@ -487,6 +498,7 @@ export function WorkerHomeScreen({ navigation }: Props) {
       {ready ? (
         <Button title="Job history & ratings" variant="secondary" onPress={() => navigation.navigate("JobHistory")} />
       ) : null}
+      {ready ? <Button title="Payments & UPI id" variant="secondary" onPress={() => navigation.navigate("WorkerPayments")} /> : null}
       {a ? (
         <Button title="My profile" variant="secondary" onPress={() => navigation.navigate("WorkerProfile")} />
       ) : null}

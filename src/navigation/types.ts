@@ -25,6 +25,7 @@ export type WorkerStackParamList = {
   MyPrices: undefined;
   JobHistory: undefined;
   WorkerProfile: undefined;
+  WorkerPayments: undefined;
   ServerSettings: undefined;
 };
 
@@ -50,5 +51,8 @@ export type AdminStackParamList = {
   AdminCategories: undefined;
   AdminFees: undefined;
   AdminAdmins: undefined;
+  AdminAreas: undefined;
+  AdminPayments: undefined;
+  AdminStrikes: undefined;
   ServerSettings: undefined;
 };

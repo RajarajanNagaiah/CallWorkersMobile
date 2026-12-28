@@ -72,6 +72,8 @@ export interface Category {
   categorySlug: string;
   description: string | null;
   displayOrder: number;
+  /** Fixed labour price (admin); null = workers send their own price. */
+  fixedPrice?: number | null;
 }
 
 export type LocationSource = "GPS" | "MAP" | "ADDRESS";
@@ -160,6 +162,52 @@ export interface BookingPrice {
   pendingChange?: PendingPriceChange | null;
   /** Worker: "Change price" is possible now. */
   canChangePrice?: boolean;
+  // ── price lock (server works these out; the app only shows them)
+  /** The worker's labour part of the agreed price. */
+  labourAmount?: number | null;
+  /** km × rate (first km free, capped); fixed once the price is agreed. */
+  travelCharge?: number | null;
+  travelDistanceKm?: number | null;
+  /** The price is locked: no change until the job is completed. */
+  priceLocked?: boolean;
+  /** Sum of the material bills the customer approved (paid at cost). */
+  materialsApproved?: number;
+  /** What the customer pays: locked price (or travel only) + approved bills. */
+  totalToPay?: number | null;
+  /** Owed when the customer cancelled after the worker set off. */
+  cancellationCharge?: number | null;
+  materialBills?: MaterialBill[];
+  scopeReport?: ScopeReport | null;
+  /** Worker: "Add materials bill" is possible now. */
+  canAddMaterialBill?: boolean;
+  /** Worker: "Job is different" is possible now. */
+  canReportScope?: boolean;
+  materialsNote?: string;
+}
+
+export type MaterialBillStatus = "PENDING" | "APPROVED" | "REFUSED" | "CANCELLED";
+
+/** A shop bill the worker paid for materials; the customer approves it. */
+export interface MaterialBill {
+  billId: number;
+  amount: number;
+  note: string | null;
+  status: MaterialBillStatus | string;
+  attachmentId: number | null;
+  addedAt: string;
+}
+
+export type ScopeReason = "MORE_WORK" | "DIFFERENT_WORK" | "UNSAFE" | "OTHER";
+
+/** "Job is different": the worker found other work than described. The price stays; the customer chooses. */
+export interface ScopeReport {
+  reportId: number;
+  reason: ScopeReason | string;
+  note: string | null;
+  attachmentId: number | null;
+  /** OPEN · DESCRIBED_ONLY · ENDED · WITHDRAWN */
+  status: string;
+  reportedAt: string;
 }
 
 export interface PendingPriceChange {
@@ -199,6 +247,8 @@ export interface Booking {
   rating?: BookingRating | null;
   /** Voice transcript, photos and voice note (null = none). */
   jobDetails?: JobDetailsView | null;
+  /** Payment confirmation (money paid directly to the worker): JOB and / or CANCEL_CHARGE. */
+  payments?: PaymentView[];
 }
 
 /** Module 7: the customer's 1–5 star rating of the worker for one completed job. */
@@ -296,6 +346,16 @@ export interface WorkerInvitation {
   visitChargeEnabled?: boolean;
   /** How long the customer has to decide after the price is sent. */
   customerDecisionSeconds?: number;
+  /** Travel charge for this distance (added to the worker's labour price by the server). */
+  travelCharge?: number | null;
+  travelDistanceKm?: number;
+  /** Price mode 3: fixed labour price of the service; Accept takes the job at fixedLabour + travel. */
+  fixedLabour?: number | null;
+  /** "See first" (price at the place) is allowed. */
+  seeFirstEnabled?: boolean;
+  /** Seconds the worker has to answer a lower-price ask. */
+  counterAnswerSeconds?: number;
+  materialsNote?: string;
 }
 
 export interface AcceptInvitationResponse {
@@ -340,6 +400,9 @@ export interface WorkerJob {
   rating?: BookingRating | null;
   /** Voice transcript, photos and voice note (null = none). */
   jobDetails?: JobDetailsView | null;
+  /** After the location is shared: tap "On the way" by this time, or the job goes to another worker. */
+  startBy?: string | null;
+  startSecondsLeft?: number | null;
 }
 
 // SignalR worker events
@@ -832,7 +895,7 @@ export interface AdminSafetyDetail extends AdminSafetyItem {
 export interface DispatchSettingItem {
   key: string;
   /** DISPATCH or PRICING (the Job details & pricing screen). Older APIs send nothing = DISPATCH. */
-  group?: "DISPATCH" | "PRICING";
+  group?: "DISPATCH" | "PRICING" | "PRICE_LOCK" | "AREAS" | "PAYMENTS";
   description: string;
   unit: string;
   min: number;
@@ -1056,6 +1119,22 @@ export interface WorkerQuote {
   expiresAt: string;
   secondsLeft: number;
   distanceKm: number;
+  labourAmount?: number | null;
+  travelCharge?: number | null;
+  travelDistanceKm?: number | null;
+  messages?: QuoteMessage[];
+  /** Ready-made replies the worker may send (code → text). */
+  quickMessages?: Record<string, string>;
+}
+
+/** A ready-made message on a price (no free text, so no numbers or addresses). */
+export interface QuoteMessage {
+  messageId: number;
+  /** CUSTOMER or WORKER */
+  from: string;
+  code: string;
+  text: string;
+  sentAt: string;
 }
 
 /** A worker's price as the customer sees it. */
@@ -1077,7 +1156,12 @@ export interface CustomerQuote {
   secondsLeft: number;
   expiresAt: string;
   canCounter: boolean;
+  /** Lowest total the customer may ask (travel stays, only labour comes down). */
   minCounterAmount: number | null;
+  labourAmount?: number | null;
+  travelCharge?: number | null;
+  travelDistanceKm?: number | null;
+  messages?: QuoteMessage[];
 }
 
 export interface CustomerQuotes {
@@ -1087,6 +1171,9 @@ export interface CustomerQuotes {
   waitingWorkers: number;
   bargainEnabled: boolean;
   bargainMaxPercent: number;
+  /** Ready-made questions the customer may send (code → text). */
+  quickMessages?: Record<string, string>;
+  materialsNote?: string;
 }
 
 export interface QuoteActionResponse {
@@ -1115,4 +1202,244 @@ export interface AdminPerformance {
   totalRequests: number;
   slowMs: number;
   items: ApiTimingItem[];
+}
+
+// ───────────── Launch areas (Poonamallee first; admin turns each area on)
+export type AreaStatus = "HIDDEN" | "RECRUITING" | "LIVE" | "PAUSED";
+
+export interface AreaSummary {
+  localityId: number;
+  name: string;
+  nameTamil: string | null;
+  pincode: string | null;
+  status: AreaStatus | string;
+  latitude: number;
+  longitude: number;
+  radiusKm: number;
+}
+
+/** GET /api/areas/check. code: OK · NOT_LIVE_YET · PAUSED · OUTSIDE · CHECK_OFF (worker: NEAR_AREA · OUTSIDE_SERVICE_AREA). */
+export interface AreaCheck {
+  canBook: boolean;
+  code: string;
+  message: string;
+  area: AreaSummary | null;
+  nearestLive: AreaSummary | null;
+  nearestLiveKm: number | null;
+  liveAreas: AreaSummary[];
+}
+
+export interface JoinWaitlistRequest {
+  latitude: number;
+  longitude: number;
+  categoryId?: number | null;
+  pincode?: string | null;
+}
+
+export interface AdminArea {
+  localityId: number;
+  name: string;
+  nameTamil: string | null;
+  pincode: string | null;
+  latitude: number;
+  longitude: number;
+  radiusKm: number;
+  status: AreaStatus | string;
+  displayOrder: number;
+  launchedAt: string | null;
+  updatedAt: string | null;
+  /** Workers whose home area this is. */
+  workers: number;
+  /** Approved, subscribed, with this service. */
+  readyWorkers: number;
+  onlineNow: number;
+  onlineByService: { categoryName: string; count: number }[];
+  bookings30Days: number;
+  completed30Days: number;
+  noWorker30Days: number;
+  /** "Notify me" taps waiting for this area. */
+  waiting: number;
+}
+
+export interface SaveAreaRequest {
+  name: string;
+  nameTamil?: string | null;
+  pincode?: string | null;
+  latitude: number;
+  longitude: number;
+  radiusKm: number;
+  displayOrder: number;
+}
+
+export interface AreaHistoryItem {
+  oldStatus: string | null;
+  newStatus: string;
+  note: string | null;
+  changedAt: string;
+  changedBy: string | null;
+}
+
+/** Where customers / workers tapped "Notify me" (rounded to about 1 km). */
+export interface AreaDemandRow {
+  areaLat: number;
+  areaLng: number;
+  customers: number;
+  workers: number;
+  nearestArea: string | null;
+  nearestKm: number | null;
+  topService: string | null;
+  lastTappedAt: string;
+}
+
+// ───────────── Price lock: admin
+export interface WorkerStrike {
+  strikeId: number;
+  workerId: number;
+  workerName: string | null;
+  workerMobile: string | null;
+  bookingId: number | null;
+  /** LATE_START · ABANDONED · ADMIN */
+  reason: string;
+  note: string | null;
+  createdAt: string;
+  voided: boolean;
+  voidReason: string | null;
+}
+
+export interface StrikeAlert {
+  workerId: number;
+  workerName: string | null;
+  workerMobile: string | null;
+  strikes30Days: number;
+  lastStrikeAt: string;
+  isSuspended: boolean;
+}
+
+export interface AdminScopeReport {
+  reportId: number;
+  bookingId: number;
+  workerId: number;
+  workerName: string | null;
+  categoryName: string | null;
+  reason: string;
+  note: string | null;
+  attachmentId: number | null;
+  status: string;
+  reportedAt: string;
+  answeredAt: string | null;
+  adminNote: string | null;
+  adminReviewedAt: string | null;
+}
+
+/** GET /api/customers/price-guide: usual labour price nearby and how travel is charged. */
+export interface PriceGuide {
+  categoryId: number;
+  fixedPrice: number | null;
+  typicalFrom: number | null;
+  typicalTo: number | null;
+  pricesKnown: number;
+  travelChargeOn: boolean;
+  travelPerKm: number;
+  travelFreeKm: number;
+  travelMax: number;
+  materialsNote: string;
+}
+
+// ───────────── Payment confirmation (money goes directly to the worker; MaasilV only records both answers)
+export type JobPaymentStatus = "DUE" | "PAID" | "DISPUTED" | "NOT_PAID" | "WAIVED";
+export type PaymentMethod = "CASH" | "UPI";
+
+export interface PaymentView {
+  paymentId: number;
+  bookingId: number;
+  /** JOB or CANCEL_CHARGE (travel charge after a late cancel). */
+  kind: "JOB" | "CANCEL_CHARGE" | string;
+  categoryName: string | null;
+  /** Server-worked amount; null = price mode Off (the worker states it). */
+  amountDue: number | null;
+  status: JobPaymentStatus | string;
+  workerAnswer: "RECEIVED" | "NOT_RECEIVED" | null;
+  workerAmount: number | null;
+  workerMethod: PaymentMethod | null;
+  workerAnsweredAt: string | null;
+  customerAnswer: "PAID" | "NOT_PAID" | null;
+  customerAmount: number | null;
+  customerMethod: PaymentMethod | null;
+  customerAnsweredAt: string | null;
+  confirmedBy: "BOTH" | "AUTO_WORKER" | "AUTO_CUSTOMER" | "ADMIN" | null;
+  paidAmount: number | null;
+  paidMethod: PaymentMethod | null;
+  paidAt: string | null;
+  /** When a one-sided answer is taken. */
+  autoConfirmAt: string | null;
+  resolutionNote: string | null;
+  createdAt: string;
+  canAnswer: boolean;
+  /** CUSTOMER / WORKER: whose answer is awaited. */
+  waitingFor: "CUSTOMER" | "WORKER" | null;
+  /** Customer: the worker's name · worker: the customer's name. */
+  otherName: string | null;
+  /** Customer only: the worker's own UPI id + a ready upi:// link (null = cash only). */
+  upiId: string | null;
+  upiName: string | null;
+  upiUri: string | null;
+}
+
+export interface CustomerOpenPayments {
+  items: PaymentView[];
+  /** The payment that stops a new booking (null = can book). */
+  blocking: PaymentView | null;
+}
+
+export interface WorkerEarningsSummary {
+  days: number;
+  paidTotal: number;
+  paidCash: number;
+  paidUpi: number;
+  paidCount: number;
+  waitingCount: number;
+  waitingAmount: number;
+  disputedCount: number;
+  notPaidCount: number;
+}
+
+export interface WorkerUpi {
+  upiId: string | null;
+  upiName: string | null;
+  updatedAt: string | null;
+}
+
+export interface PaymentEventView {
+  eventType: string;
+  byRole: string;
+  byName: string | null;
+  amount: number | null;
+  method: PaymentMethod | null;
+  note: string | null;
+  at: string;
+}
+
+export interface AdminPaymentView {
+  payment: PaymentView;
+  workerId: number;
+  workerName: string | null;
+  workerMobile: string | null;
+  customerId: number;
+  customerName: string | null;
+  customerMobile: string | null;
+  events: PaymentEventView[];
+}
+
+export interface PaymentPage {
+  items: AdminPaymentView[];
+  page: number;
+  pageSize: number;
+  total: number;
+}
+
+export interface PaymentCounts {
+  due: number;
+  disputed: number;
+  notPaid: number;
+  paidToday: number;
 }

@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 
 import { acceptQuote, counterQuote, getQuotes, priceLabel, rejectQuote } from "../../api/bookings";
 import type { ApiError } from "../../api/client";
-import type { Booking, CustomerQuote, CustomerQuotes, QuoteActionResponse } from "../../api/types";
+import { sendCustomerQuoteMessage } from "../../api/priceLock";
+import type { Booking, CustomerQuote, CustomerQuotes, QuoteActionResponse, QuoteMessage } from "../../api/types";
+import { priceParts } from "../../components/PriceLock";
 import { Banner, Button, TextField } from "../../components/ui";
 import { pollEvery } from "../../realtime/useRealtime";
 import { fonts, makeStyles } from "../../theme";
@@ -54,6 +56,7 @@ export function QuotesPanel({ booking }: { booking: Booking }) {
       </Text>
       {error ? <Banner tone="error" text={error} /> : null}
       {list.error ? <Banner tone="warning" text={list.error.message} /> : null}
+      {quotes.length && data?.materialsNote ? <Text style={styles.small}>{data.materialsNote}</Text> : null}
       {quotes.length === 0 ? (
         <Text style={styles.wait}>
           {data && data.waitingWorkers > 0
@@ -67,6 +70,9 @@ export function QuotesPanel({ booking }: { booking: Booking }) {
             quote={q}
             fetchedAt={list.dataUpdatedAt}
             modeA={modeA}
+            bookingId={booking.bookingId}
+            quickMessages={data?.quickMessages}
+            onMessageSent={() => void queryClient.invalidateQueries({ queryKey: key })}
             busy={busyId === q.quoteId}
             disabled={accept.isPending || reject.isPending || counter.isPending}
             onAccept={() => accept.mutate(q.quoteId)}
@@ -82,10 +88,13 @@ export function QuotesPanel({ booking }: { booking: Booking }) {
   );
 }
 
-function QuoteCard({ quote: q, fetchedAt, modeA, busy, disabled, onAccept, onReject, onCounter }: {
+function QuoteCard({ quote: q, fetchedAt, modeA, bookingId, quickMessages, onMessageSent, busy, disabled, onAccept, onReject, onCounter }: {
   quote: CustomerQuote;
   fetchedAt: number;
   modeA: boolean;
+  bookingId: number;
+  quickMessages?: Record<string, string>;
+  onMessageSent: () => void;
   busy: boolean;
   disabled: boolean;
   onAccept: () => void;
@@ -134,13 +143,17 @@ function QuoteCard({ quote: q, fetchedAt, modeA, busy, disabled, onAccept, onRej
       <View>
         <Text style={styles.asking}>{q.quoteType === "INSPECT" ? "Will see the work first" : "Worker is asking"}</Text>
         <Text style={styles.price}>{q.quoteType === "INSPECT" ? "See first" : priceLabel(q)}</Text>
+        {priceParts(q) ? <Text style={styles.parts}>{priceParts(q)}</Text> : null}
         <Text style={styles.meta}>
-          {[q.visitCharge != null ? `Visit charge ${money(q.visitCharge)}` : null, q.note].filter(Boolean).join(" · ") || " "}
+          {[q.labourAmount == null && q.visitCharge != null ? `Visit charge ${money(q.visitCharge)}` : null, q.note].filter(Boolean).join(" · ") || " "}
         </Text>
         {q.quoteType === "INSPECT" ? (
-          <Text style={styles.small}>The worker tells the price at the place; you approve it there. If you say no, you pay only the visit charge.</Text>
+          <Text style={styles.small}>The worker tells the price once at the place; you approve it there and it is locked. If you say no, you pay only the {q.travelCharge != null ? "travel" : "visit"} charge.</Text>
         ) : null}
       </View>
+
+      <QuoteMessages messages={q.messages ?? []} quick={quickMessages} closed={closed}
+        send={(code) => sendCustomerQuoteMessage(bookingId, q.quoteId, code)} onSent={onMessageSent} />
 
       {waitingAnswer ? <Banner tone="info" text={`You asked ${money(q.counterAmount!)}. Waiting for the worker's answer…`} /> : null}
       {q.counterStatus === "REJECTED" ? <Banner tone="info" text="The worker kept the price. You can still accept it." /> : null}
@@ -148,7 +161,9 @@ function QuoteCard({ quote: q, fetchedAt, modeA, busy, disabled, onAccept, onRej
       {asking ? (
         <View style={styles.askBox}>
           <TextField label="Your price (₹)" value={ask} onChangeText={setAsk} keyboardType="number-pad" maxLength={6}
-            hint={q.minCounterAmount != null ? `You can ask down to ${money(q.minCounterAmount)} (one time only).` : undefined} />
+            hint={q.minCounterAmount != null
+              ? `Total with travel. You can ask down to ${money(q.minCounterAmount)} (one time only)${q.travelCharge ? `; travel ${money(q.travelCharge)} stays` : ""}.`
+              : undefined} />
           {askError ? <Banner tone="error" text={askError} /> : null}
           <View style={styles.row}>
             <Button title="Cancel" variant="secondary" onPress={() => setAsking(false)} style={styles.flex} />
@@ -157,7 +172,7 @@ function QuoteCard({ quote: q, fetchedAt, modeA, busy, disabled, onAccept, onRej
         </View>
       ) : (
         <View style={styles.actions}>
-          <Button title={q.amount != null ? `Accept ${money(q.amount)}` : "Accept"} onPress={onAccept} loading={busy}
+          <Button title={q.amount != null ? `Accept ${money(q.amount)} · lock price` : "Accept"} onPress={onAccept} loading={busy}
             disabled={disabled || closed} />
           {q.canCounter ? (
             <Button title="Ask lower price" variant="secondary" onPress={() => { setAsk(""); setAskError(null); setAsking(true); }}
@@ -168,6 +183,45 @@ function QuoteCard({ quote: q, fetchedAt, modeA, busy, disabled, onAccept, onRej
       )}
       {modeA ? <Text style={styles.small}>“Find another worker” continues the search without {q.workerName.split(/\s+/)[0]}.</Text> : null}
     </Panel>
+  );
+}
+
+/**
+ * Ready-made messages on a price (no free text: no phone numbers or addresses before a worker is chosen).
+ * Shared by the customer and the worker screens.
+ */
+export function QuoteMessages({ messages, quick, closed, send, onSent, me = "CUSTOMER" }: {
+  messages: QuoteMessage[];
+  quick?: Record<string, string>;
+  closed: boolean;
+  send: (code: string) => Promise<void>;
+  onSent: () => void;
+  me?: "CUSTOMER" | "WORKER";
+}) {
+  const styles = useStyles();
+  const sending = useMutation<void, ApiError, string>({ mutationFn: send, onSuccess: onSent });
+  const sentCodes = new Set(messages.filter((m) => m.from === me).map((m) => m.code));
+  const choices = Object.entries(quick ?? {}).filter(([code]) => !sentCodes.has(code));
+  if (!messages.length && (closed || !choices.length)) return null;
+  return (
+    <View style={styles.msgs}>
+      {messages.map((m) => (
+        <View key={m.messageId} style={[styles.bubble, m.from === me ? styles.mine : styles.theirs]}>
+          <Text style={styles.bubbleText}>{m.text}</Text>
+        </View>
+      ))}
+      {!closed && choices.length ? (
+        <View style={styles.chips}>
+          {choices.map(([code, text]) => (
+            <Pressable key={code} accessibilityRole="button" accessibilityLabel={`Send: ${text}`} disabled={sending.isPending}
+              onPress={() => sending.mutate(code)} style={({ pressed }) => [styles.chip, (pressed || sending.isPending) && styles.dim]}>
+              <Text style={styles.chipText}>{text}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+      {sending.error ? <Banner tone="error" text={sending.error.message} /> : null}
+    </View>
   );
 }
 
@@ -195,5 +249,15 @@ const useStyles = makeStyles((c) => ({
   price: { fontFamily: fonts.extrabold, fontSize: 34, lineHeight: 40, color: c.text },
   small: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 17, color: c.muted },
   askBox: { gap: 10 },
+  parts: { fontFamily: fonts.semibold, fontSize: 13, color: c.text },
+  msgs: { gap: 6 },
+  bubble: { maxWidth: "85%", paddingHorizontal: 12, paddingVertical: 7, borderRadius: 14 },
+  mine: { alignSelf: "flex-end", backgroundColor: c.chipBg },
+  theirs: { alignSelf: "flex-start", backgroundColor: c.surfaceAlt },
+  bubbleText: { fontFamily: fonts.medium, fontSize: 13, color: c.text },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  chip: { minHeight: 36, justifyContent: "center", paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface },
+  chipText: { fontFamily: fonts.semibold, fontSize: 12, color: c.text },
+  dim: { opacity: 0.6 },
   actions: { gap: 8 }
 }));

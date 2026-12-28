@@ -64,6 +64,8 @@ export const isOnlineStatus = (a: WorkerAvailability | null | undefined) =>
 export const isBusyStatus = (a: WorkerAvailability | null | undefined) => a?.effectiveStatus === "BUSY";
 
 export function offlineErrorText(e: unknown) {
+  // Launch areas: online only within reach of an area (the message names the nearest live area).
+  if (e instanceof ApiError && e.code === "OUTSIDE_SERVICE_AREA") return e.message;
   if (e instanceof ApiError && e.status === 409) return `${e.message} Finish or cancel the current job first.`;
   return e instanceof Error ? e.message : "Something went wrong.";
 }

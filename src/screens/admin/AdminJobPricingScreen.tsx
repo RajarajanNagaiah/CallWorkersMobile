@@ -38,6 +38,36 @@ const PRICING: Row[] = [
   { key: "PriceChangeEnabled", title: "Price change at the place", sub: "Customer must approve", kind: "toggle" }
 ];
 
+const PRICE_LOCK: Row[] = [
+  { key: "TravelChargeEnabled", title: "Travel charge", sub: "km × rate, added to every price, shown apart", kind: "toggle" },
+  { key: "TravelChargePerKm", title: "Travel per km", kind: "number", unit: "₹" },
+  { key: "TravelFreeKm", title: "Free km", sub: "First km without travel charge", kind: "number", unit: "km" },
+  { key: "TravelChargeMax", title: "Highest travel charge", kind: "number", unit: "₹" },
+  { key: "SeeFirstEnabled", title: "“See first”", sub: "Price told once at the place, customer approves", kind: "toggle" },
+  { key: "CounterAnswerSeconds", title: "Worker answer time", sub: "For the customer's lower-price ask", kind: "number", unit: "s" },
+  { key: "QuickMessagesEnabled", title: "Ready-made messages", sub: "Buttons only, no phone numbers", kind: "toggle" },
+  { key: "FixedPriceEnabled", title: "Fixed-price services", sub: "Set the price in Service categories", kind: "toggle" },
+  { key: "StartMovingMinutes", title: "Tap “On the way” within", sub: "Late = next worker + strike (0 = off)", kind: "number", unit: "min" },
+  { key: "StrikeAlertCount", title: "Strike alert", sub: "Strikes in 30 days before a warning", kind: "number" },
+  { key: "LateCancelChargeEnabled", title: "Late cancel = travel charge", sub: "Customer cancels after “On the way”", kind: "toggle" },
+  { key: "MaterialBillsEnabled", title: "Material bills", sub: "Worker adds the shop bill, customer approves", kind: "toggle" },
+  { key: "MaterialBillPhotoRequired", title: "Bill photo required", kind: "toggle" },
+  { key: "ScopeReportEnabled", title: "“Job is different”", sub: "Price stays; customer chooses", kind: "toggle" }
+];
+
+const PAYMENTS: Row[] = [
+  { key: "PaymentConfirmEnabled", title: "Payment confirmation", sub: "Worker and customer confirm each payment", kind: "toggle" },
+  { key: "PaymentAutoConfirmHours", title: "Wait for the other side", sub: "Then a one-sided answer is taken", kind: "number", unit: "h" },
+  { key: "UnpaidBlocksBooking", title: "Unconfirmed payment blocks booking", sub: "Customer must confirm before booking again", kind: "toggle" },
+  { key: "DisputeBlocksBooking", title: "Dispute blocks booking", sub: "Until an admin decides", kind: "toggle" },
+  { key: "UpiPayEnabled", title: "“Pay by UPI” button", sub: "Opens the customer's UPI app to the worker's own id", kind: "toggle" }
+];
+
+const AREAS: Row[] = [
+  { key: "LocalityCheckEnabled", title: "Book only in LIVE areas", sub: "Off = anywhere (testing)", kind: "toggle" },
+  { key: "WorkerAreaMarginKm", title: "Worker online margin", sub: "Km outside an area a worker may go online", kind: "number", unit: "km" }
+];
+
 /**
  * Admin: job details & pricing settings with on/off switches. A switch saves at once (the change history records
  * who and when, with an automatic reason); numbers open a small sheet.
@@ -133,6 +163,21 @@ export function AdminJobPricingScreen() {
       </Text>
       {render(PRICING, pricingOn)}
       {!pricingOn ? <Text style={styles.hint}>These work when a price mode (A or B) is on.</Text> : null}
+
+      <SectionTitle title="Price lock & travel" />
+      {render(PRICE_LOCK, true)}
+      <Text style={styles.hint}>
+        The price locks when the customer accepts (or approves the “see first” price). No extra amount until the job is
+        completed; only material bills the customer approves are added at cost.
+      </Text>
+
+      <SectionTitle title="Payments" />
+      {render(PAYMENTS, true)}
+      <Text style={styles.hint}>Job money goes directly to the worker (cash / UPI). MaasilV only records both answers; income is the subscription.</Text>
+
+      <SectionTitle title="Launch areas" />
+      {render(AREAS, true)}
+      <Text style={styles.hint}>Turn each area on or off in More → Launch areas.</Text>
       <Text style={styles.hint}>Every change is kept in the dispatch settings history with your name.</Text>
 
       <Sheet visible={!!editing} onClose={() => setEditing(null)} title={editing?.row.title ?? ""}

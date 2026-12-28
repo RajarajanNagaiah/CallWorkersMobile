@@ -15,9 +15,12 @@ import { pollEvery, useRealtimeConnection, useServerEvent } from "../../realtime
 import { fonts, makeStyles, useTheme } from "../../theme";
 import { Avatar, Panel, ServiceChip } from "./customerUi";
 import { LocationConsentCard } from "./LocationConsentCard";
+import { PaymentCard } from "./PaymentCard";
 import { RatingCard } from "./RatingCard";
 import { PriceChangeCard } from "./PriceChangeCard";
 import { QuotesPanel } from "./QuotesPanel";
+import { FixedPriceSearching, MaterialBillsCard, ScopeReportCard } from "./PriceLockCards";
+import { money, PriceBreakdown } from "../../components/PriceLock";
 import { RetryCard } from "./RetryCard";
 import { SOS_AFTER_CLOSE_MS, SosButton } from "../../components/Sos";
 import { TrackingCard } from "./TrackingCard";
@@ -82,11 +85,17 @@ export function BookingProgressScreen({ route, navigation }: Props) {
 
   const b = booking.data;
   const canCancel = b.allowedActions.includes("CANCEL");
+  const lateCancel = (b.lifecycleStatus === "WORKER_ON_THE_WAY" || b.lifecycleStatus === "WORKER_ARRIVED")
+    && (b.price?.travelCharge ?? 0) > 0;
 
   const confirmCancel = () =>
     Alert.alert(
       "Cancel this booking?",
-      b.status === "SEARCHING" ? "The search for a worker will stop." : "The assigned worker will be released.",
+      b.status === "SEARCHING"
+        ? "The search for a worker will stop."
+        : lateCancel
+          ? `The worker is already on the way. The travel charge ${money(b.price!.travelCharge!)} is to be paid.`
+          : "The assigned worker will be released.",
       [
         { text: "Keep it", style: "cancel" },
         { text: "Cancel booking", style: "destructive", onPress: () => cancel.mutate() }
@@ -117,8 +126,10 @@ export function BookingProgressScreen({ route, navigation }: Props) {
       </View>
 
       {b.status === "SEARCHING" ? <Searching booking={b} updatedAt={booking.dataUpdatedAt} /> : null}
-      {b.status === "SEARCHING" && b.price ? <QuotesPanel booking={b} /> : null}
+      {b.status === "SEARCHING" && b.price ? (b.price.pricingMode === 3 ? <FixedPriceSearching booking={b} /> : <QuotesPanel booking={b} />) : null}
       {b.status === "ASSIGNED" && b.price?.pendingChange ? <PriceChangeCard booking={b} /> : null}
+      {b.status === "ASSIGNED" ? <ScopeReportCard booking={b} /> : null}
+      {b.status === "ASSIGNED" ? <MaterialBillsCard booking={b} /> : null}
       {b.status === "ASSIGNED" ? <Assigned booking={b} /> : null}
       {b.status === "NO_WORKER_AVAILABLE" ? (
         <StatusPanel icon="clock" tone="warning" title="No worker available"
@@ -130,14 +141,21 @@ export function BookingProgressScreen({ route, navigation }: Props) {
       {b.status === "CANCELLED" ? (
         <StatusPanel icon="close" tone="muted" title="Booking cancelled" text={lastReason(b) ?? "This booking was cancelled."}>
           {!b.worker ? <RetryCard booking={b} /> : null}
+          {b.price?.cancellationCharge && !b.payments?.length ? (
+            <Banner tone="warning" text={`You cancelled after the worker set off. Travel charge to pay: ${money(b.price.cancellationCharge)}.`} />
+          ) : null}
         </StatusPanel>
       ) : null}
       {b.status === "COMPLETED" ? (
         <StatusPanel icon="check" tone="success" title={b.price?.visitOnly ? "Visit completed" : "Service completed"}
           text={b.price?.visitOnly
-            ? `You refused the new price, so the work was not done. Pay the visit charge ₹${(b.price.finalAmount ?? b.price.visitCharge ?? 0).toLocaleString("en-IN")} to the worker.`
-            : `${b.worker?.fullName ? `${b.worker.fullName} has completed the work. ` : ""}${b.price?.finalAmount != null ? `Amount to pay the worker: ₹${b.price.finalAmount.toLocaleString("en-IN")}. ` : ""}Thank you for using MaasilV.`} />
+            ? `The work was not done. Pay only the ${b.price.travelCharge != null ? "travel" : "visit"} charge ${money(b.price.finalAmount ?? b.price.travelCharge ?? b.price.visitCharge ?? 0)} to the worker.`
+            : `${b.worker?.fullName ? `${b.worker.fullName} has completed the work. ` : ""}${(b.price?.totalToPay ?? b.price?.finalAmount) != null ? `Amount to pay the worker: ${money((b.price?.totalToPay ?? b.price?.finalAmount)!)}. ` : ""}Thank you for using MaasilV.`}>
+          {b.price && b.price.labourAmount != null ? <PriceBreakdown price={b.price} title="Bill" /> : null}
+        </StatusPanel>
       ) : null}
+      {(b.status === "COMPLETED" || b.status === "CANCELLED") && b.payments?.length
+        ? b.payments.map((p) => <PaymentCard key={p.paymentId} payment={p} />) : null}
       {b.status === "COMPLETED" ? <RatingCard booking={b} /> : null}
 
       {booking.error ? <Banner tone="warning" text={`Could not refresh: ${booking.error.message}`} /> : null}
@@ -298,12 +316,16 @@ function Assigned({ booking }: { booking: Booking }) {
           <Text style={styles.assignedSub}>{firstName} accepted your {booking.categoryName} job</Text>
           {booking.price && (booking.price.agreedAmount != null || booking.price.visitCharge != null) ? (
             <Text style={styles.assignedSub}>
-              {booking.price.agreedAmount != null ? `Agreed price ₹${booking.price.agreedAmount.toLocaleString("en-IN")}` : "Price at the place"}
-              {booking.price.visitCharge != null ? ` · visit ₹${booking.price.visitCharge.toLocaleString("en-IN")}` : ""}
+              {booking.price.agreedAmount != null
+                ? `${booking.price.priceLocked ? "Locked price" : "Agreed price"} ${money(booking.price.agreedAmount)}`
+                : "Price at the place"}
+              {booking.price.agreedAmount == null && booking.price.visitCharge != null
+                ? ` · ${booking.price.travelCharge != null ? "travel" : "visit"} ${money(booking.price.visitCharge)}` : ""}
             </Text>
           ) : null}
         </View>
       </View>
+      {booking.price && booking.price.labourAmount != null ? <PriceBreakdown price={booking.price} /> : null}
 
       {w ? (
         <Panel>

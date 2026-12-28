@@ -33,6 +33,10 @@ import { AdminDispatchSettingsScreen } from "../screens/admin/AdminDispatchSetti
 import { AdminJobPricingScreen } from "../screens/admin/AdminJobPricingScreen";
 import { AdminFeesScreen } from "../screens/admin/AdminFeesScreen";
 import { AdminUsersScreen } from "../screens/admin/AdminUsersScreen";
+import { AdminAreasScreen } from "../screens/admin/AdminAreasScreen";
+import { AdminPaymentsScreen } from "../screens/admin/AdminPaymentsScreen";
+import { WorkerPaymentsScreen } from "../screens/worker/WorkerPaymentsScreen";
+import { AdminStrikesScreen } from "../screens/admin/AdminStrikesScreen";
 import { WorkerProfileScreen } from "../screens/worker/WorkerProfileScreen";
 import { MyPricesScreen } from "../screens/worker/MyPricesScreen";
 import { MyServicesScreen } from "../screens/worker/MyServicesScreen";
@@ -140,6 +144,9 @@ export function RootNavigator() {
           <AdminStack.Screen name="AdminCategories" component={AdminCategoriesScreen} options={{ title: "Service categories" }} />
           <AdminStack.Screen name="AdminFees" component={AdminFeesScreen} options={{ title: "Fees" }} />
           <AdminStack.Screen name="AdminAdmins" component={AdminUsersScreen} options={{ title: "Admin users" }} />
+          <AdminStack.Screen name="AdminPayments" component={AdminPaymentsScreen} options={{ title: "Job payments" }} />
+          <AdminStack.Screen name="AdminAreas" component={AdminAreasScreen} options={{ title: "Launch areas" }} />
+          <AdminStack.Screen name="AdminStrikes" component={AdminStrikesScreen} options={{ title: "Strikes & reports" }} />
           <AdminStack.Screen name="ServerSettings" component={ServerSettingsScreen} options={{ title: "Server settings" }} />
         </AdminStack.Navigator>
       ) : (
@@ -149,6 +156,7 @@ export function RootNavigator() {
           <WorkerStack.Screen name="MyPrices" component={MyPricesScreen} options={{ title: "My prices" }} />
           <WorkerStack.Screen name="JobHistory" component={JobHistoryScreen} options={{ title: "Job history" }} />
           <WorkerStack.Screen name="WorkerProfile" component={WorkerProfileScreen} options={{ title: "My profile" }} />
+          <WorkerStack.Screen name="WorkerPayments" component={WorkerPaymentsScreen} options={{ title: "Payments & UPI" }} />
           <WorkerStack.Screen name="ServerSettings" component={ServerSettingsScreen} options={{ title: "Server settings" }} />
         </WorkerStack.Navigator>
       )}
