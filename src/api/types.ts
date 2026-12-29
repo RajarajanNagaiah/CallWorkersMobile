@@ -111,6 +111,13 @@ export interface TierResult {
   endedAt: string | null;
 }
 
+export interface SearchSupply {
+  /** FREE · ALL_BUSY · ALL_OFFLINE · NONE_JOINED */
+  state: string;
+  online: number;
+  busy: number;
+}
+
 export interface DispatchProgress {
   attemptNo: number;
   sessionStatus: string;
@@ -121,6 +128,12 @@ export interface DispatchProgress {
   searchToKm: number | null;
   tierEndsAt: string | null;
   secondsLeftInTier: number | null;
+  /** Seconds since the search started (while searching) or how long it lasted (after it ended). Older API: missing. */
+  secondsSearched?: number;
+  /** While searching: workers of this service near the place right now (counts only). */
+  supply?: SearchSupply | null;
+  /** After NO_WORKER_AVAILABLE: NONE_JOINED · ALL_OFFLINE · ALL_BUSY · NO_ANSWER (null for older searches). */
+  noWorkerReason?: string | null;
   startedAt: string;
   endedAt: string | null;
   tiers: TierResult[];
