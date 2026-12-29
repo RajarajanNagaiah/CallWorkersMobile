@@ -2,6 +2,7 @@ import { api } from "./client";
 import type {
   AdminArea,
   AdminScopeReport,
+  AdminLiveMap,
   AreaCheck,
   AreaDemandRow,
   AreaHistoryItem,
@@ -95,6 +96,7 @@ export const adminAreaHistory = async (localityId: number) =>
   (await api.get<AreaHistoryItem[]>(`/api/admin/areas/${localityId}/history`)).data;
 export const adminAreaDemand = async (take = 50) =>
   (await api.get<AreaDemandRow[]>("/api/admin/areas/demand", { params: { take } })).data;
+export const adminLiveMap = async () => (await api.get<AdminLiveMap>("/api/admin/areas/live")).data;
 export const adminCreateArea = async (area: SaveAreaRequest) => (await api.post<AdminArea>("/api/admin/areas", area)).data;
 export const adminUpdateArea = async (localityId: number, area: SaveAreaRequest) =>
   (await api.put<AdminArea>(`/api/admin/areas/${localityId}`, area)).data;

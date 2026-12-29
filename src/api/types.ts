@@ -1456,3 +1456,52 @@ export interface PaymentCounts {
   notPaid: number;
   paidToday: number;
 }
+
+/** GET /api/admin/areas/live – every area with today's counts, workers online now, live bookings. */
+export interface AdminLiveMap {
+  generatedAt: string;
+  areas: LiveArea[];
+  workers: LiveWorker[];
+  bookings: LiveBooking[];
+}
+
+export interface LiveArea {
+  localityId: number;
+  name: string;
+  status: AreaStatus;
+  latitude: number;
+  longitude: number;
+  radiusKm: number;
+  workersOnline: number;
+  workersFree: number;
+  workersOnJob: number;
+  customers30Days: number;
+  searchesToday: number;
+  noWorkerToday: number;
+  searchingNow: number;
+  waiting: number;
+}
+
+export interface LiveWorker {
+  workerId: number;
+  name: string;
+  latitude: number;
+  longitude: number;
+  state: "FREE" | "ON_JOB";
+  services: string[];
+  secondsAgo: number;
+  areaName?: string | null;
+}
+
+/** Place rounded to ~100 m by the server; no customer name or phone. */
+export interface LiveBooking {
+  bookingId: number;
+  status: "SEARCHING" | "ASSIGNED";
+  service: string;
+  latitude: number;
+  longitude: number;
+  tier: number;
+  minutesAgo: number;
+  workerName?: string | null;
+  areaName?: string | null;
+}

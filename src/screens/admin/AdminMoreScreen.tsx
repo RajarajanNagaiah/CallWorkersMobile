@@ -75,6 +75,7 @@ export function AdminMoreScreen({ navigation }: Props) {
 
       <View style={styles.box}>
         <Text style={styles.group}>SETTINGS</Text>
+        <MenuRow icon="pin" title="Live map" sub="Workers online, live bookings, searches and “No worker” by area" onPress={() => navigation.navigate("AdminLiveMap")} />
         <MenuRow icon="pin" title="Launch areas" sub="Poonamallee areas – Live / Recruiting / Paused, map" onPress={() => navigation.navigate("AdminAreas")} />
         <MenuRow icon="clock" title="Dispatch settings" sub="Tier time, rings, location rules" onPress={() => navigation.navigate("AdminDispatchSettings")} />
         <MenuRow icon="wrench" title="Job details & pricing" sub="Photos, voice, price modes, travel, price lock" onPress={() => navigation.navigate("AdminJobPricing")} />

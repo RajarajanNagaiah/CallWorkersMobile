@@ -34,6 +34,7 @@ import { AdminJobPricingScreen } from "../screens/admin/AdminJobPricingScreen";
 import { AdminFeesScreen } from "../screens/admin/AdminFeesScreen";
 import { AdminUsersScreen } from "../screens/admin/AdminUsersScreen";
 import { AdminAreasScreen } from "../screens/admin/AdminAreasScreen";
+import { AdminLiveMapScreen } from "../screens/admin/AdminLiveMapScreen";
 import { AdminPaymentsScreen } from "../screens/admin/AdminPaymentsScreen";
 import { WorkerPaymentsScreen } from "../screens/worker/WorkerPaymentsScreen";
 import { AdminStrikesScreen } from "../screens/admin/AdminStrikesScreen";
@@ -146,6 +147,7 @@ export function RootNavigator() {
           <AdminStack.Screen name="AdminAdmins" component={AdminUsersScreen} options={{ title: "Admin users" }} />
           <AdminStack.Screen name="AdminPayments" component={AdminPaymentsScreen} options={{ title: "Job payments" }} />
           <AdminStack.Screen name="AdminAreas" component={AdminAreasScreen} options={{ title: "Launch areas" }} />
+          <AdminStack.Screen name="AdminLiveMap" component={AdminLiveMapScreen} options={{ title: "Live map" }} />
           <AdminStack.Screen name="AdminStrikes" component={AdminStrikesScreen} options={{ title: "Strikes & reports" }} />
           <AdminStack.Screen name="ServerSettings" component={ServerSettingsScreen} options={{ title: "Server settings" }} />
         </AdminStack.Navigator>

@@ -52,6 +52,7 @@ export type AdminStackParamList = {
   AdminFees: undefined;
   AdminAdmins: undefined;
   AdminAreas: undefined;
+  AdminLiveMap: undefined;
   AdminPayments: undefined;
   AdminStrikes: undefined;
   ServerSettings: undefined;
