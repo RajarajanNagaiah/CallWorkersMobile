@@ -1,6 +1,7 @@
 import * as Location from "expo-location";
 
 import type { DraftLocation } from "../store/bookingDraftStore";
+import { turnOnGps } from "./locationAccess";
 
 /** The API refuses a GPS fix less accurate than this (Dispatch:CustomerMaxAccuracyMeters, default 100 m). */
 export const MAX_GPS_ACCURACY_M = 100;
@@ -29,7 +30,8 @@ export async function getCurrentGpsLocation(): Promise<DraftLocation> {
     );
   }
 
-  if (!(await Location.hasServicesEnabledAsync())) {
+  // GPS off: Android's own "Turn on location" box first (one tap on OK), only then the error.
+  if (!(await Location.hasServicesEnabledAsync()) && !(await turnOnGps())) {
     throw new LocationError("Phone location (GPS) is turned off. Turn it on and try again.", "services_off");
   }
 

@@ -6,7 +6,7 @@ import Svg, { Circle } from "react-native-svg";
 
 import { cancelBooking, getBooking, isFinalStatus } from "../../api/bookings";
 import type { ApiError } from "../../api/client";
-import type { Booking, BookingStatusEvent, DispatchProgressEvent, WorkerAssignedEvent } from "../../api/types";
+import type { Booking, BookingStatusEvent, DispatchProgressEvent, SearchSupply, WorkerAssignedEvent } from "../../api/types";
 import { Icon, type IconName } from "../../components/brand";
 import { Banner, Button, Loading } from "../../components/ui";
 import { Screen } from "../../components/Screen";
@@ -132,8 +132,7 @@ export function BookingProgressScreen({ route, navigation }: Props) {
       {b.status === "ASSIGNED" ? <MaterialBillsCard booking={b} /> : null}
       {b.status === "ASSIGNED" ? <Assigned booking={b} /> : null}
       {b.status === "NO_WORKER_AVAILABLE" ? (
-        <StatusPanel icon="clock" tone="warning" title="No worker available"
-          text={`No available worker within ${maxKm(b)} km accepted in time. Your request is saved – search again in a few minutes.`}>
+        <StatusPanel icon="clock" tone="warning" title={noWorkerText(b).title} text={`${searchedFor(b)}${noWorkerText(b).text}`}>
           <RetryCard booking={b} />
           <Button title="Start a new request" variant="link" onPress={() => navigation.navigate("SelectCategory")} />
         </StatusPanel>
@@ -210,22 +209,30 @@ function Searching({ booking, updatedAt }: { booking: Booking; updatedAt: number
   // Countdown from the server's "seconds left" (not the phone clock, which may be wrong).
   const deadline = d?.secondsLeftInTier != null ? updatedAt + d.secondsLeftInTier * 1000 : null;
   const seconds = useSecondsLeft(deadline);
+  const searched = useSecondsSince(d?.secondsSearched != null ? updatedAt - d.secondsSearched * 1000 : null);
   const total = d?.totalTiers || 3;
   const starting = !d || d.currentTier === 0;
   const service = booking.categoryName.toLowerCase();
+  // Nobody free yet: the server keeps looking (minimum search time) – say why, so it never looks like no search.
+  const waiting = starting && searched !== null && searched >= 3 ? waitingText(d?.supply, service) : null;
 
   return (
     <View style={styles.searching}>
       <PulseCountdown seconds={starting ? null : seconds} />
       <View style={styles.searchText}>
         <Text style={styles.searchTitle} accessibilityRole="header" accessibilityLiveRegion="polite">
-          {starting ? "Starting the search…" : `Asking ${service} workers ${fmtKm(d.searchFromKm)}–${fmtKm(d.searchToKm)} km away`}
+          {waiting ? waiting.title : starting ? "Starting the search…" : `Asking ${service} workers ${fmtKm(d.searchFromKm)}–${fmtKm(d.searchToKm)} km away`}
         </Text>
         <Text style={styles.searchSub}>
-          {starting ? "Looking near your location." : booking.price
+          {waiting ? waiting.sub : starting ? "Looking near your location." : booking.price
             ? `Step ${d.currentTier} of ${total} · workers send their price, you choose`
             : `Step ${d.currentTier} of ${total} · the first worker to accept gets your job`}
         </Text>
+        {searched !== null && (!starting || waiting) ? (
+          <Text style={styles.searchSub} accessibilityLabel={`Searching for ${searched} seconds. Workers coming online now can still get your job.`}>
+            Searching for {clock(searched)} · workers coming online now can still get your job
+          </Text>
+        ) : null}
       </View>
       <View style={styles.tiers} accessibilityRole="list">
         {Array.from({ length: total }, (_, i) => {
@@ -396,6 +403,19 @@ function Timeline({ booking }: { booking: Booking }) {
   );
 }
 
+/** Seconds since a moment taken from the server ("searched for N s" when the data arrived), ticking every second. */
+function useSecondsSince(start: number | null) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (start === null) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [start]);
+  return start === null ? null : Math.max(0, Math.floor((now - start) / 1000));
+}
+
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+
 function useSecondsLeft(deadline: number | null) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -406,6 +426,46 @@ function useSecondsLeft(deadline: number | null) {
   return deadline === null ? null : Math.max(0, Math.ceil((deadline - now) / 1000));
 }
 
+/** While nobody is free: busy, offline, or nobody has joined near the place yet (from the server's live count). */
+function waitingText(supply: SearchSupply | null | undefined, service: string) {
+  switch (supply?.state) {
+    case "ALL_BUSY":
+      return {
+        title: supply.online === 1 ? `The ${service} worker near you is busy` : `All ${supply.online} ${service} workers near you are busy`,
+        sub: "Waiting for one to be free – the first one who is gets your job."
+      };
+    case "ALL_OFFLINE":
+      return { title: `${cap(service)} workers near you are offline`, sub: "Still looking – anyone who comes online now gets your job." };
+    case "NONE_JOINED":
+      return { title: `No ${service} worker near you yet`, sub: "Still looking for a little longer." };
+    default:
+      return { title: `Looking for a free ${service} worker`, sub: "Still looking near your location." };
+  }
+}
+
+/** Title and text after a search without a worker, by the server's reason (older searches: the general text). */
+function noWorkerText(b: Booking) {
+  const service = b.categoryName.toLowerCase();
+  switch (b.dispatch?.noWorkerReason) {
+    case "ALL_BUSY":
+      return { title: "All workers are busy", text: `Every ${service} worker near you is busy with another job right now. Please try again in a few minutes.` };
+    case "ALL_OFFLINE":
+      return { title: "Workers are offline right now", text: `No ${service} worker within ${maxKm(b)} km is online at the moment. Please try again later.` };
+    case "NONE_JOINED":
+      return { title: "No worker in your area yet", text: `No ${service} worker has joined within ${maxKm(b)} km yet. We are adding workers in more areas.` };
+    default:
+      return { title: "No worker available", text: `No available worker within ${maxKm(b)} km accepted in time. Your request is saved – search again in a few minutes.` };
+  }
+}
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** "We searched for 1 min. " from the server's search length (nothing for an older API). */
+const searchedFor = (b: Booking) => {
+  const s = b.dispatch?.secondsSearched;
+  if (s == null || s < 5) return "";
+  return s < 60 ? `We searched for ${s} seconds. ` : `We searched for ${clock(s)} min. `;
+};
 const fmtKm = (km: number | null) => (km == null ? "?" : Number.isInteger(km) ? `${km}` : km.toFixed(1));
 const maxKm = (b: Booking) => fmtKm(b.dispatch?.tiers.at(-1)?.toKm ?? 10);
 const lastReason = (b: Booking) => [...(b.timeline ?? [])].reverse().find((t) => t.reason)?.reason ?? null;

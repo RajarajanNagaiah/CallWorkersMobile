@@ -2,7 +2,7 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as Crypto from "expo-crypto";
 import { useEffect, useRef, useState } from "react";
-import { Linking, Pressable, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 
 import { createBooking, runningBookingId } from "../../api/bookings";
 import { ApiError } from "../../api/client";
@@ -16,6 +16,7 @@ import type { CustomerStackParamList } from "../../navigation/types";
 import { useBookingDraft, type DraftLocation } from "../../store/bookingDraftStore";
 import { fonts, makeStyles, useTheme } from "../../theme";
 import { getCurrentGpsLocation, LocationError, MAX_GPS_ACCURACY_M, MAX_GPS_AGE_MS } from "../../utils/location";
+import { LocationAccessCard } from "../../components/LocationAccessCard";
 import { ChoiceButton, MapArt, ServiceChip } from "./customerUi";
 import { AreaClosedCard, PriceGuideLine, useAreaCheck } from "./PriceLockCards";
 
@@ -145,10 +146,10 @@ export function ConfirmLocationScreen({ navigation }: Props) {
         />
       ) : null}
       {gpsTooOld ? <Banner tone="warning" text="This GPS location is old. Refresh it before finding a worker." /> : null}
-      {gpsError ? <Banner tone="error" text={gpsError.message} /> : null}
-      {gpsError?.kind === "denied" ? (
-        <Button title="Open app settings" variant="link" onPress={() => void Linking.openSettings()} />
-      ) : null}
+      {gpsError && (gpsError.kind === "denied" || gpsError.kind === "services_off") ? (
+        <LocationAccessCard purpose="to find workers near you" onReady={() => void readGps()}
+          onChooseMap={mapsEnabled ? () => navigation.navigate("MapPicker") : undefined} />
+      ) : gpsError ? <Banner tone="error" text={gpsError.message} /> : null}
 
       <View style={styles.choices}>
         <ChoiceButton

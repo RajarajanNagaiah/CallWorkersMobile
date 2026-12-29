@@ -2,7 +2,7 @@ import { useFocusEffect } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, Linking, Pressable, Text, Vibration, View } from "react-native";
+import { Alert, Pressable, Text, Vibration, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 
 import { ApiError } from "../../api/client";
@@ -33,6 +33,7 @@ import {
   listJobs,
   sendQuote
 } from "../../api/worker";
+import { LocationAccessCard } from "../../components/LocationAccessCard";
 import { PushStatusBanner } from "../../components/PushStatusBanner";
 import { SosButton } from "../../components/Sos";
 import { Icon, ProgressSteps } from "../../components/brand";
@@ -55,6 +56,7 @@ import {
   isOnlineStatus,
   offlineErrorText
 } from "../../worker/goOnline";
+import { LocationError } from "../../utils/location";
 import { isOnlineTracking, setTrackingMode, stopOnlineTracking, useTrackingStatus } from "../../worker/onlineTracking";
 import { InvitationCard } from "./InvitationCard";
 import { WorkerQuoteCard } from "./WorkerQuoteCard";
@@ -347,14 +349,14 @@ export function WorkerHomeScreen({ navigation }: Props) {
             {tracking.stoppedReason ? <Banner tone="error" text={tracking.stoppedReason} /> : null}
             {online && tracking.lastError && !tracking.lastUploadAt ? (
               <View>
+                <LocationAccessCard purpose="so customers near you can find you" onReady={() => void ensureOnlineTracking()} />
                 <Button title="Retry location sharing" variant="secondary" onPress={() => void ensureOnlineTracking()} />
-                <Button title="Open app settings" variant="link" onPress={() => void Linking.openSettings()} />
               </View>
             ) : null}
             {availability.error ? <Banner tone="warning" text={availability.error.message} /> : null}
             {toggle.error ? <Banner tone="error" text={offlineErrorText(toggle.error)} /> : null}
-            {toggle.error?.message.includes("Settings") ? (
-              <Button title="Open app settings" variant="link" onPress={() => void Linking.openSettings()} />
+            {toggle.error instanceof LocationError && (toggle.error.kind === "denied" || toggle.error.kind === "services_off") ? (
+              <LocationAccessCard purpose="so customers near you can find you" onReady={() => toggle.mutate("online")} />
             ) : null}
             {invitations.error ? <Banner tone="warning" text={invitations.error.message} /> : null}
             {paymentCards}
@@ -450,14 +452,14 @@ export function WorkerHomeScreen({ navigation }: Props) {
           {tracking.stoppedReason ? <Banner tone="error" text={tracking.stoppedReason} /> : null}
           {online && tracking.lastError && !tracking.lastUploadAt ? (
             <View>
+              <LocationAccessCard purpose="so customers near you can find you" onReady={() => void ensureOnlineTracking()} />
               <Button title="Retry location sharing" variant="secondary" onPress={() => void ensureOnlineTracking()} />
-              <Button title="Open app settings" variant="link" onPress={() => void Linking.openSettings()} />
             </View>
           ) : null}
           {availability.error ? <Banner tone="warning" text={availability.error.message} /> : null}
           {toggle.error ? <Banner tone="error" text={offlineErrorText(toggle.error)} /> : null}
-          {toggle.error?.message.includes("Settings") ? (
-            <Button title="Open app settings" variant="link" onPress={() => void Linking.openSettings()} />
+          {toggle.error instanceof LocationError && (toggle.error.kind === "denied" || toggle.error.kind === "services_off") ? (
+            <LocationAccessCard purpose="so customers near you can find you" onReady={() => toggle.mutate("online")} />
           ) : null}
         </>
       ) : null}

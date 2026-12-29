@@ -6,6 +6,7 @@ import type { WorkerAvailability } from "../api/types";
 import * as Location from "expo-location";
 
 import { getCurrentGpsLocation } from "../utils/location";
+import { turnOnGps } from "../utils/locationAccess";
 import { isOnlineTracking, startOnlineTracking, stopOnlineTracking, useTrackingStatus } from "./onlineTracking";
 
 /**
@@ -85,7 +86,7 @@ export async function ensureOnlineTracking(): Promise<boolean> {
       });
       return false;
     }
-    if (!(await Location.hasServicesEnabledAsync())) {
+    if (!(await Location.hasServicesEnabledAsync()) && !(await turnOnGps())) {
       useTrackingStatus.setState({ lastError: "Phone location (GPS) is off – customers cannot find you. Turn it on." });
       return false;
     }

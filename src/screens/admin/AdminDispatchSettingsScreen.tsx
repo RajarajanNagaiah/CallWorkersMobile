@@ -14,6 +14,7 @@ import { fmtTime, ListBox, ListRow, SectionTitle, Sheet } from "./adminKit";
 /** Plain names for the admin-editable dispatch settings (keys from DispatchSettingsProvider). */
 const LABELS: Record<string, { title: string; unit: string; keyboard: "numeric" | "default"; hint?: string }> = {
   TierTimeoutSeconds: { title: "Time per tier", unit: "s", keyboard: "numeric" },
+  MinSearchSeconds: { title: "Shortest search", unit: "s", keyboard: "numeric", hint: "\"No worker\" is never shown sooner. 0 = off" },
   TierRadiusKm: { title: "Tier rings", unit: "km", keyboard: "default", hint: "Comma separated and increasing, e.g. 3,5,10" },
   LocationFreshSeconds: { title: "Location freshness", unit: "s", keyboard: "numeric" },
   MaxInvitationsPerTier: { title: "Invitations per tier", unit: "workers", keyboard: "numeric" },
