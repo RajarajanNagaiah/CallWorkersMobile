@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
-import { Platform, Pressable, Text, View } from "react-native";
+import { useRef, useState } from "react";
+import { ActivityIndicator, Platform, Pressable, Text, View } from "react-native";
+import * as Location from "expo-location";
 import MapView, { Circle, Marker, PROVIDER_GOOGLE, type MapPressEvent } from "react-native-maps";
 
 import type { ApiError } from "../../api/client";
@@ -9,6 +10,8 @@ import type { AdminArea, AreaDemandRow, AreaHistoryItem, AreaStatus, SaveAreaReq
 import { Screen } from "../../components/Screen";
 import { Banner, Button, Loading, TextField } from "../../components/ui";
 import { mapsEnabled } from "../../config/env";
+import { Icon } from "../../components/brand";
+import { getCurrentGpsLocation } from "../../utils/location";
 import { fonts, makeStyles, useTheme } from "../../theme";
 import { FilterTabs, ListBox, ListRow, SectionTitle, Sheet } from "./adminKit";
 import { Chip, confirm } from "./adminUi";
@@ -184,11 +187,17 @@ function AreaEditor({ area, onClose, onSaved }: { area: AdminArea | "new" | null
   const [form, setForm] = useState<Record<string, string>>({});
   const [openedFor, setOpenedFor] = useState<AdminArea | "new" | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const mapRef = useRef<MapView>(null);
+  const [query, setQuery] = useState("");
+  const [finding, setFinding] = useState<"search" | "gps" | null>(null);
+  const [placeName, setPlaceName] = useState<string | null>(null);
 
   // Fill the form each time the sheet opens for another area.
   if (area !== openedFor) {
     setOpenedFor(area);
     setProblem(null);
+    setQuery("");
+    setPlaceName(null);
     setForm(a ? {
       name: a.name, nameTamil: a.nameTamil ?? "", pincode: a.pincode ?? "", latitude: String(a.latitude), longitude: String(a.longitude),
       radiusKm: String(a.radiusKm), displayOrder: String(a.displayOrder)
@@ -223,27 +232,113 @@ function AreaEditor({ area, onClose, onSaved }: { area: AdminArea | "new" | null
     });
   };
 
-  const movePin = (e: MapPressEvent) => {
-    const c = e.nativeEvent.coordinate;
-    setForm((f) => ({ ...f, latitude: c.latitude.toFixed(6), longitude: c.longitude.toFixed(6) }));
+  /** Puts the centre at a point; with recentre the map also moves there (search, my location). Fills an empty pincode. */
+  const placePin = (latitude: number, longitude: number, recentre: boolean) => {
+    setForm((f) => ({ ...f, latitude: latitude.toFixed(6), longitude: longitude.toFixed(6) }));
+    if (recentre) {
+      const d = Math.max(0.02, (Number.isFinite(radius) ? radius : 2) * 0.03);
+      mapRef.current?.animateToRegion({ latitude, longitude, latitudeDelta: d, longitudeDelta: d }, 400);
+    }
+    // The phone's own geocoder (no Google API cost): the place name under the map, and the pincode if none was typed.
+    Location.reverseGeocodeAsync({ latitude, longitude }).then((r) => {
+      const p = r[0];
+      if (!p) return;
+      setPlaceName([p.district ?? p.name, p.city ?? p.subregion, p.postalCode].filter(Boolean).join(", ") || null);
+      if (p.postalCode && /^[1-9][0-9]{5}$/.test(p.postalCode)) setForm((f) => (f.pincode ? f : { ...f, pincode: p.postalCode! }));
+    }, () => setPlaceName(null));
   };
+
+  const movePin = (e: MapPressEvent) => placePin(e.nativeEvent.coordinate.latitude, e.nativeEvent.coordinate.longitude, false);
+
+  /** "Poonamallee bus stand" → the first match the phone's geocoder finds (India added when the name alone finds nothing). */
+  const findPlace = async () => {
+    const text = query.trim();
+    if (text.length < 3) return setProblem("Type at least 3 letters of a place or landmark.");
+    setProblem(null);
+    setFinding("search");
+    try {
+      let hits = await Location.geocodeAsync(text);
+      if (!hits.length && !/india/i.test(text)) hits = await Location.geocodeAsync(`${text}, Tamil Nadu, India`);
+      const hit = hits.find((h) => h.latitude >= 6 && h.latitude <= 38 && h.longitude >= 68 && h.longitude <= 98);
+      if (!hit) setProblem(`No place found for “${text}”. Try a nearby landmark or the pincode.`);
+      else placePin(hit.latitude, hit.longitude, true);
+    } catch {
+      setProblem("Place search is not available on this phone. Move the pin on the map instead.");
+    } finally {
+      setFinding(null);
+    }
+  };
+
+  const goToMyLocation = async () => {
+    setProblem(null);
+    setFinding("gps");
+    try {
+      const fix = await getCurrentGpsLocation();
+      placePin(fix.latitude, fix.longitude, true);
+    } catch (e) {
+      setProblem(e instanceof Error ? e.message : "Could not read your location.");
+    } finally {
+      setFinding(null);
+    }
+  };
+
+  const stepRadius = (delta: number) =>
+    setForm((f) => {
+      const next = Math.min(15, Math.max(0.5, Math.round(((Number(f.radiusKm) || 2) + delta) * 2) / 2));
+      return { ...f, radiusKm: String(next) };
+    });
 
   return (
     <Sheet visible={!!area} onClose={onClose} title={isNew ? "Add an area" : `Edit ${a?.name ?? ""}`}
-      sub="Tap the map to move the centre. Customers inside the circle can book once the area is LIVE.">
+      sub="Search a place, use your location, or tap / drag the pin. Customers inside the circle can book once the area is LIVE.">
+      <View style={styles.searchRow}>
+        <View style={styles.flex}>
+          <TextField label="Search a place or landmark" value={query} onChangeText={setQuery} placeholder="e.g. Poonamallee bus stand"
+            returnKeyType="search" onSubmitEditing={() => void findPlace()} maxLength={120} />
+        </View>
+        <Pressable accessibilityRole="button" accessibilityLabel="Find this place" onPress={() => void findPlace()} disabled={finding !== null}
+          style={({ pressed }) => [styles.iconBtn, pressed && styles.pressed]}>
+          {finding === "search" ? <ActivityIndicator color={colors.text} /> : <Icon name="search" size={20} color={colors.text} />}
+        </Pressable>
+      </View>
       {mapsEnabled && pointOk ? (
         <View style={styles.editMap}>
-          <MapView style={styles.map} provider={Platform.OS === "android" ? PROVIDER_GOOGLE : undefined}
-            region={{ latitude: lat, longitude: lng, latitudeDelta: Math.max(0.02, radius * 0.03), longitudeDelta: Math.max(0.02, radius * 0.03) }}
+          <MapView ref={mapRef} style={styles.map} provider={Platform.OS === "android" ? PROVIDER_GOOGLE : undefined}
+            initialRegion={{ latitude: lat, longitude: lng, latitudeDelta: Math.max(0.02, radius * 0.03), longitudeDelta: Math.max(0.02, radius * 0.03) }}
             onPress={movePin} toolbarEnabled={false} rotateEnabled={false}>
             {Number.isFinite(radius) && radius > 0 ? (
               <Circle center={{ latitude: lat, longitude: lng }} radius={radius * 1000} strokeColor={colors.accent} fillColor={`${colors.accent}33`} strokeWidth={2} />
             ) : null}
             <Marker coordinate={{ latitude: lat, longitude: lng }} draggable
-              onDragEnd={(e) => setForm((f) => ({ ...f, latitude: e.nativeEvent.coordinate.latitude.toFixed(6), longitude: e.nativeEvent.coordinate.longitude.toFixed(6) }))} />
+              onDragEnd={(e) => placePin(e.nativeEvent.coordinate.latitude, e.nativeEvent.coordinate.longitude, false)} />
           </MapView>
+          <Pressable accessibilityRole="button" accessibilityLabel="Use my current location" onPress={() => void goToMyLocation()} disabled={finding !== null}
+            style={({ pressed }) => [styles.myLoc, pressed && styles.pressed]}>
+            {finding === "gps" ? <ActivityIndicator color={colors.text} /> : <Icon name="crosshair" size={20} color={colors.text} />}
+          </Pressable>
+          <View style={styles.mapCaption} pointerEvents="none">
+            <Text style={styles.mapCaptionText} numberOfLines={2}>
+              {placeName ? `${placeName} · ` : ""}{lat.toFixed(6)}, {lng.toFixed(6)}
+            </Text>
+          </View>
         </View>
-      ) : null}
+      ) : mapsEnabled ? null : (
+        <View>
+          <Banner tone="warning" text="The map is not in this build (no Google Maps key). Search a place or use your location – or type the centre below." />
+          <Button title="Use my current location" variant="secondary" loading={finding === "gps"} onPress={() => void goToMyLocation()} />
+          {placeName ? <Text style={styles.hint}>{placeName}</Text> : null}
+        </View>
+      )}
+      <View style={styles.radiusBox}>
+        <Text style={styles.radiusLabel}>Radius</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Smaller radius" onPress={() => stepRadius(-0.5)} style={({ pressed }) => [styles.stepBtn, pressed && styles.pressed]}>
+          <Text style={styles.stepText}>−</Text>
+        </Pressable>
+        <Text style={styles.radiusValue} accessibilityLiveRegion="polite">{Number.isFinite(radius) ? `${radius} km` : "—"}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Bigger radius" onPress={() => stepRadius(0.5)} style={({ pressed }) => [styles.stepBtn, pressed && styles.pressed]}>
+          <Text style={styles.stepText}>+</Text>
+        </Pressable>
+      </View>
       <TextField label="Name" value={form.name ?? ""} onChangeText={set("name")} maxLength={80} />
       <TextField label="Tamil name (optional)" value={form.nameTamil ?? ""} onChangeText={set("nameTamil")} maxLength={80} />
       <View style={styles.row}>
@@ -251,7 +346,6 @@ function AreaEditor({ area, onClose, onSaved }: { area: AdminArea | "new" | null
         <View style={styles.flex}><TextField label="Longitude" value={form.longitude ?? ""} onChangeText={set("longitude")} keyboardType="numeric" maxLength={11} /></View>
       </View>
       <View style={styles.row}>
-        <View style={styles.flex}><TextField label="Radius (km)" value={form.radiusKm ?? ""} onChangeText={set("radiusKm")} keyboardType="numeric" maxLength={4} /></View>
         <View style={styles.flex}><TextField label="Pincode" value={form.pincode ?? ""} onChangeText={set("pincode")} keyboardType="number-pad" maxLength={6} /></View>
         <View style={styles.flex}><TextField label="Order" value={form.displayOrder ?? ""} onChangeText={set("displayOrder")} keyboardType="number-pad" maxLength={4} /></View>
       </View>
@@ -314,5 +408,16 @@ const useStyles = makeStyles((c) => ({
   map: { flex: 1 },
   mapHint: { fontFamily: fonts.regular, fontSize: 11, color: c.muted },
   mapBox: { height: 260, borderRadius: 18, overflow: "hidden", borderWidth: 1, borderColor: c.border },
-  editMap: { height: 220, borderRadius: 16, overflow: "hidden" }
+  editMap: { height: 330, borderRadius: 16, overflow: "hidden" },
+  searchRow: { flexDirection: "row", alignItems: "flex-end", gap: 8 },
+  iconBtn: { width: 48, height: 48, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: c.surfaceAlt, borderWidth: 1, borderColor: c.border, marginBottom: 2 },
+  pressed: { opacity: 0.7 },
+  myLoc: { position: "absolute", right: 10, top: 10, width: 46, height: 46, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: c.surface, borderWidth: 1, borderColor: c.border },
+  mapCaption: { position: "absolute", left: 10, right: 66, bottom: 10, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12, backgroundColor: c.surface },
+  mapCaptionText: { fontFamily: fonts.semibold, fontSize: 12, color: c.muted },
+  radiusBox: { flexDirection: "row", alignItems: "center", gap: 12, padding: 10, borderRadius: 16, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border },
+  radiusLabel: { flex: 1, fontFamily: fonts.extrabold, fontSize: 15, color: c.text },
+  radiusValue: { minWidth: 64, textAlign: "center", fontFamily: fonts.extrabold, fontSize: 16, color: c.text },
+  stepBtn: { width: 44, height: 44, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: c.surfaceAlt, borderWidth: 1, borderColor: c.border },
+  stepText: { fontFamily: fonts.extrabold, fontSize: 22, color: c.text }
 }));
