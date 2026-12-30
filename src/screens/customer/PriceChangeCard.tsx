@@ -7,6 +7,7 @@ import type { Booking } from "../../api/types";
 import { Banner, Button } from "../../components/ui";
 import { fonts, makeStyles } from "../../theme";
 import { Panel } from "./customerUi";
+import { tr } from "../../i18n";
 
 const money = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 
@@ -39,21 +40,21 @@ export function PriceChangeCard({ booking }: { booking: Booking }) {
   return (
     <Panel highlight>
       <Text style={styles.title} accessibilityRole="header">
-        {change.oldAmount == null ? "Worker's price after seeing the work" : "Worker asks a new price"}
+        {change.oldAmount == null ? tr("Worker's price after seeing the work") : tr("Worker asks a new price")}
       </Text>
       <View style={styles.row}>
         {change.oldAmount != null ? <Text style={styles.old}>{money(change.oldAmount)}</Text> : null}
         <Text style={styles.amount}>{money(change.newAmount)}</Text>
       </View>
       {travel != null ? (
-        <Text style={styles.small}>Labour {money(change.newAmount)} + travel {money(travel)} = {money(total)}. After you approve, the price is locked.</Text>
+        <Text style={styles.small}>{tr("Labour")}{" "}{money(change.newAmount)} {tr("+ travel")}{" "}{money(travel)} = {money(total)}{tr(". After you approve, the price is locked.")}</Text>
       ) : null}
       <Text style={styles.reason}>“{change.reason}”</Text>
       {answer.error ? <Banner tone="error" text={answer.error.message} /> : null}
       <Button title={`Approve ${money(travel != null ? total : change.newAmount)}`} loading={answer.isPending && answer.variables === true} onPress={() => answer.mutate(true)} />
-      <Button title={visit != null ? `Refuse – pay ${travel != null ? "travel" : "visit"} charge ${money(visit)} only` : "Refuse"} variant="secondary"
+      <Button title={visit != null ? `Refuse – pay ${travel != null ? tr("travel") : tr("visit")} charge ${money(visit)} only` : tr("Refuse")} variant="secondary"
         loading={answer.isPending && answer.variables === false} disabled={answer.isPending} onPress={refuse} />
-      <Text style={styles.small}>You pay the worker directly, as before.</Text>
+      <Text style={styles.small}>{tr("You pay the worker directly, as before.")}</Text>
     </Panel>
   );
 }

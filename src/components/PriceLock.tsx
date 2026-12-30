@@ -8,6 +8,7 @@ import type { BookingPrice, MaterialBill } from "../api/types";
 import { fonts, makeStyles, useTheme } from "../theme";
 import { Icon } from "./brand";
 import { PhotoViewer, preparePhoto } from "./JobDetails";
+import { tr } from "../i18n";
 
 export const money = (n: number) => `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 
@@ -54,32 +55,32 @@ export function PriceBreakdown({ price, title = "Price" }: { price: BookingPrice
         {price.priceLocked ? (
           <View style={styles.lock}>
             <Icon name="lock" size={13} color={colors.success} strokeWidth={2.4} />
-            <Text style={styles.lockText}>Locked</Text>
+            <Text style={styles.lockText}>{tr("Locked")}</Text>
           </View>
         ) : null}
       </View>
       {price.visitOnly ? (
-        <Row label="Travel / visit only" value={money(price.finalAmount ?? travel ?? price.visitCharge ?? 0)} />
+        <Row label={tr("Travel / visit only")} value={money(price.finalAmount ?? travel ?? price.visitCharge ?? 0)} />
       ) : (
         <>
-          {labour != null ? <Row label="Labour" value={money(labour)} /> : null}
+          {labour != null ? <Row label={tr("Labour")} value={money(labour)} /> : null}
           {travel != null ? (
             <Row label={`Travel${price.travelDistanceKm != null ? ` · ${price.travelDistanceKm.toFixed(1)} km` : ""}`}
               value={travel > 0 ? money(travel) : "Free"} />
           ) : null}
         </>
       )}
-      {materials > 0 ? <Row label="Materials (bills approved)" value={money(materials)} /> : null}
+      {materials > 0 ? <Row label={tr("Materials (bills approved)")} value={money(materials)} /> : null}
       {total != null ? (
         <View style={styles.totalRow}>
-          <Text style={styles.totalLabel}>{price.finalAmount != null ? "Total to pay" : "Total"}</Text>
+          <Text style={styles.totalLabel}>{price.finalAmount != null ? tr("Total to pay") : tr("Total")}</Text>
           <Text style={styles.total}>{money(total)}</Text>
         </View>
       ) : null}
       {price.cancellationCharge != null && price.cancellationCharge > 0 ? (
-        <Text style={styles.note}>Cancelled after the worker set off: travel charge {money(price.cancellationCharge)}.</Text>
+        <Text style={styles.note}>{tr("Cancelled after the worker set off: travel charge")}{" "}{money(price.cancellationCharge)}.</Text>
       ) : null}
-      <Text style={styles.note}>{price.materialsNote || "Materials are not included – the customer buys them."}</Text>
+      <Text style={styles.note}>{price.materialsNote || tr("Materials are not included – the customer buys them.")}</Text>
     </View>
   );
 }

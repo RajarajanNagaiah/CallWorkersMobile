@@ -79,8 +79,9 @@ const config: ExpoConfig = {
       {
         icon: "./assets/notification-icon.png",
         color: "#FF8A3D",
-        // Job invitations: channel "job_invitations" plays this sound (server sends sound "job_alert").
-        sounds: ["./assets/sounds/job_alert.wav"],
+        // Job invitations: channel "job_invitations" plays job_alert (2 s); channel "job_alerts_v2" plays
+        // job_alert_long (15 s, rings while the 20-second offer is open). The server picks the channel.
+        sounds: ["./assets/sounds/job_alert.wav", "./assets/sounds/job_alert_long.wav"],
         defaultChannel: "booking_updates"
       }
     ],

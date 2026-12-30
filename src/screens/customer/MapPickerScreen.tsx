@@ -9,6 +9,7 @@ import type { CustomerStackParamList } from "../../navigation/types";
 import { useBookingDraft } from "../../store/bookingDraftStore";
 import { makeStyles, radius, spacing } from "../../theme";
 import { getLastKnownPosition, round } from "../../utils/location";
+import { tr } from "../../i18n";
 
 type Props = NativeStackScreenProps<CustomerStackParamList, "MapPicker">;
 
@@ -47,7 +48,7 @@ export function MapPickerScreen({ navigation }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  if (!initial) return <Loading text="Opening the map…" />;
+  if (!initial) return <Loading text={tr("Opening the map…")} />;
 
   const confirm = () => {
     if (!center) return;
@@ -84,14 +85,14 @@ export function MapPickerScreen({ navigation }: Props) {
 
       <SafeAreaView edges={["bottom"]} style={styles.panel}>
         <Text style={styles.help}>
-          {zoomedIn ? "Move the map so the pin is on the place where you need the service." : "Zoom in to your street, then place the pin."}
+          {zoomedIn ? tr("Move the map so the pin is on the place where you need the service.") : tr("Zoom in to your street, then place the pin.")}
         </Text>
         {center ? (
           <Text style={styles.coords}>
             {center.latitude.toFixed(5)}, {center.longitude.toFixed(5)}
           </Text>
         ) : null}
-        <Button title="Use this place" onPress={confirm} disabled={!center || !zoomedIn} />
+        <Button title={tr("Use this place")} onPress={confirm} disabled={!center || !zoomedIn} />
       </SafeAreaView>
     </View>
   );

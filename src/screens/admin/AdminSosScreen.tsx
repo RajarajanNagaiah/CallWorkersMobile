@@ -16,6 +16,7 @@ import { useServerEvent } from "../../realtime/useRealtime";
 import { fonts, makeStyles, useTheme } from "../../theme";
 import { fmtTime, SectionTitle } from "./adminKit";
 import { statusChip } from "./AdminSafetyScreen";
+import { tr } from "../../i18n";
 
 type Props = NativeStackScreenProps<AdminStackParamList, "AdminSos">;
 
@@ -51,8 +52,8 @@ export function AdminSosScreen({ route, navigation }: Props) {
     }
   });
 
-  if (detail.isPending) return <Loading text="Loading SOS…" />;
-  if (detail.error || !detail.data) return <Screen><Banner tone="error" text={detail.error?.message ?? "Not found."} /></Screen>;
+  if (detail.isPending) return <Loading text={tr("Loading SOS…")} />;
+  if (detail.error || !detail.data) return <Screen><Banner tone="error" text={detail.error?.message ?? tr("Not found.")} /></Screen>;
   const d = detail.data;
   const pin = d.latitude != null && d.longitude != null ? { latitude: d.latitude, longitude: d.longitude } : null;
   const service = { latitude: d.serviceLatitude, longitude: d.serviceLongitude };
@@ -67,9 +68,9 @@ export function AdminSosScreen({ route, navigation }: Props) {
         <Text style={styles.bannerSos}>SOS</Text>
         <View style={styles.flex}>
           <Text style={styles.bannerTitle}>
-            {d.raisedByRole === "WORKER" ? "Worker" : "Customer"} pressed SOS{d.pressCount > 1 ? ` · ${d.pressCount} times` : ""}
+            {d.raisedByRole === "WORKER" ? tr("Worker") : tr("Customer")} {tr("pressed SOS")}{d.pressCount > 1 ? ` · ${d.pressCount} times` : ""}
           </Text>
-          <Text style={styles.bannerText}>{fmtTime(new Date(d.createdAt))} · booking #{d.bookingId} · {d.categoryName}</Text>
+          <Text style={styles.bannerText}>{fmtTime(new Date(d.createdAt))} {tr("· booking #")}{d.bookingId} · {d.categoryName}</Text>
         </View>
         {statusChip(d.status)}
       </View>
@@ -77,11 +78,11 @@ export function AdminSosScreen({ route, navigation }: Props) {
       {error ? <Banner tone="error" text={error} /> : null}
 
       <View style={styles.box}>
-        <PersonRow label={`${d.raisedByRole === "CUSTOMER" ? "Pressed by · " : ""}Customer`} p={d.customer} first />
-        {d.worker ? <PersonRow label={`${d.raisedByRole === "WORKER" ? "Pressed by · " : ""}Worker`} p={d.worker} /> : null}
+        <PersonRow label={`${d.raisedByRole === "CUSTOMER" ? tr("Pressed by · ") : ""}Customer`} p={d.customer} first />
+        {d.worker ? <PersonRow label={`${d.raisedByRole === "WORKER" ? tr("Pressed by · ") : ""}Worker`} p={d.worker} /> : null}
       </View>
 
-      <SectionTitle title={pin ? "Position at SOS" : "Service location"} />
+      <SectionTitle title={pin ? tr("Position at SOS") : tr("Service location")} />
       {mapsEnabled ? (
         <View style={styles.mapBox}>
           <MapView
@@ -90,57 +91,57 @@ export function AdminSosScreen({ route, navigation }: Props) {
             initialRegion={{ ...center, latitudeDelta: 0.01, longitudeDelta: 0.01 }}
             toolbarEnabled={false}
           >
-            {pin ? <Marker coordinate={pin} title="Position at SOS" pinColor="#D62828" /> : null}
-            <Marker coordinate={service} title="Service location" pinColor="#FF8A3D" />
+            {pin ? <Marker coordinate={pin} title={tr("Position at SOS")} pinColor="#D62828" /> : null}
+            <Marker coordinate={service} title={tr("Service location")} pinColor="#FF8A3D" />
           </MapView>
         </View>
       ) : null}
       <Text style={styles.small}>
         {pin
           ? `Taken at the press${d.accuracyMeters ? ` · ±${Math.round(d.accuracyMeters)} m` : ""}${d.locationCapturedAt ? ` · ${fmtTime(new Date(d.locationCapturedAt))}` : ""}. Orange pin: service location.`
-          : "The phone could not share a position. Orange pin: service location."}
+          : tr("The phone could not share a position. Orange pin: service location.")}
       </Text>
       <View style={styles.row2}>
-        {pin ? <Button title="SOS position in Maps" variant="secondary" onPress={() => openMaps(pin)} style={styles.flex} /> : null}
-        <Button title="Service location in Maps" variant="secondary" onPress={() => openMaps(service)} style={styles.flex} />
+        {pin ? <Button title={tr("SOS position in Maps")} variant="secondary" onPress={() => openMaps(pin)} style={styles.flex} /> : null}
+        <Button title={tr("Service location in Maps")} variant="secondary" onPress={() => openMaps(service)} style={styles.flex} />
       </View>
 
-      {d.acknowledgedAt ? <Text style={styles.small}>Handling: {d.acknowledgedBy ?? "admin"} · {fmtTime(new Date(d.acknowledgedAt))}</Text> : null}
+      {d.acknowledgedAt ? <Text style={styles.small}>{tr("Handling:")}{" "}{d.acknowledgedBy ?? tr("admin")} · {fmtTime(new Date(d.acknowledgedAt))}</Text> : null}
       {d.resolvedAt ? (
-        <Text style={styles.small}>Resolved by {d.resolvedBy ?? "admin"} · {fmtTime(new Date(d.resolvedAt))}{d.resolutionNote ? ` – ${d.resolutionNote}` : ""}</Text>
+        <Text style={styles.small}>{tr("Resolved by")}{" "}{d.resolvedBy ?? tr("admin")} · {fmtTime(new Date(d.resolvedAt))}{d.resolutionNote ? ` – ${d.resolutionNote}` : ""}</Text>
       ) : null}
 
       {d.status !== "RESOLVED" ? (
         <View style={styles.row2}>
           {d.status === "OPEN" ? (
             <Pressable accessibilityRole="button" disabled={ack.isPending} onPress={() => ack.mutate()} style={({ pressed }) => [styles.primary, pressed && styles.pressed]}>
-              <Text style={styles.primaryText}>{ack.isPending ? "…" : "I’m handling it"}</Text>
+              <Text style={styles.primaryText}>{ack.isPending ? "…" : tr("I’m handling it")}</Text>
             </Pressable>
           ) : null}
           <Pressable accessibilityRole="button" onPress={() => setSheet(true)} style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}>
-            <Text style={styles.secondaryText}>Resolve…</Text>
+            <Text style={styles.secondaryText}>{tr("Resolve…")}</Text>
           </Pressable>
         </View>
       ) : null}
-      <Button title="Open the booking’s dispatch log" variant="link" onPress={() => navigation.navigate("AdminDispatch", { bookingId: d.bookingId })} />
+      <Button title={tr("Open the booking’s dispatch log")} variant="link" onPress={() => navigation.navigate("AdminDispatch", { bookingId: d.bookingId })} />
 
       <Modal visible={sheet} transparent animationType="slide" onRequestClose={() => setSheet(false)}>
         <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.backdrop}>
           <View style={styles.sheet} accessibilityViewIsModal>
-            <Text style={styles.sheetTitle} accessibilityRole="header">Resolve SOS #{d.incidentId}</Text>
-            <Text style={styles.small}>What happened and what was done? Kept with the incident.</Text>
+            <Text style={styles.sheetTitle} accessibilityRole="header">{tr("Resolve SOS #")}{d.incidentId}</Text>
+            <Text style={styles.small}>{tr("What happened and what was done? Kept with the incident.")}</Text>
             <TextInput
-              accessibilityLabel="Resolution note"
+              accessibilityLabel={tr("Resolution note")}
               style={styles.input}
-              placeholder="e.g. Called both, customer safe, worker left"
+              placeholder={tr("e.g. Called both, customer safe, worker left")}
               placeholderTextColor={colors.muted}
               value={note}
               onChangeText={setNote}
               multiline
               maxLength={1000}
             />
-            <Button title="Resolve" loading={resolve.isPending} disabled={note.trim().length < 3} onPress={() => resolve.mutate()} />
-            <Button title="Cancel" variant="link" onPress={() => setSheet(false)} />
+            <Button title={tr("Resolve")} loading={resolve.isPending} disabled={note.trim().length < 3} onPress={() => resolve.mutate()} />
+            <Button title={tr("Cancel")} variant="link" onPress={() => setSheet(false)} />
           </View>
         </KeyboardAvoidingView>
       </Modal>
@@ -155,7 +156,7 @@ function PersonRow({ label, p, first }: { label: string; p: SafetyPerson; first?
     <View style={[styles.person, !first && styles.personBorder]}>
       <View style={styles.flex}>
         <Text style={styles.small}>{label}</Text>
-        <Text style={styles.name}>{p.fullName || "(no name)"}</Text>
+        <Text style={styles.name}>{p.fullName || tr("(no name)")}</Text>
         <Text style={styles.small}>+91 {p.mobileNumber}</Text>
       </View>
       <Pressable
@@ -165,7 +166,7 @@ function PersonRow({ label, p, first }: { label: string; p: SafetyPerson; first?
         style={({ pressed }) => [styles.callBtn, pressed && styles.pressed]}
       >
         <Icon name="phone" size={18} color={colors.onInverse} />
-        <Text style={styles.callText}>Call</Text>
+        <Text style={styles.callText}>{tr("Call")}</Text>
       </Pressable>
     </View>
   );

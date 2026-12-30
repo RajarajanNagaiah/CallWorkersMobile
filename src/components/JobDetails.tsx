@@ -19,6 +19,7 @@ import { attachmentSource, deleteAttachment, getJobSettings, uploadAttachment } 
 import type { JobDetailsView, JobSettings } from "../api/types";
 import { fonts, makeStyles, useTheme } from "../theme";
 import { Icon } from "./brand";
+import { tr } from "../i18n";
 
 /* ------------------------------------------------------------------ settings */
 
@@ -64,7 +65,11 @@ export async function preparePhoto(uri: string) {
  * Photos + voice note of "Describe the job". Each file is uploaded as soon as it is added, so "Find worker" only
  * sends the ids. What is shown follows the admin settings.
  */
-export function JobDetailsEditor({ settings, draft, setDraft }: { settings: JobSettings; draft: JobDraft; setDraft: Dispatch<SetStateAction<JobDraft>> }) {
+export function JobDetailsEditor({ settings, draft, setDraft, compact = false }: {
+  settings: JobSettings; draft: JobDraft; setDraft: Dispatch<SetStateAction<JobDraft>>;
+  /** One row of small tiles (photos, camera, gallery, voice) – no labels, no notes. */
+  compact?: boolean;
+}) {
   const styles = useStyles();
   const { colors } = useTheme();
   const [error, setError] = useState<string | null>(null);
@@ -115,6 +120,46 @@ export function JobDetailsEditor({ settings, draft, setDraft }: { settings: JobS
     void uploadPhoto(p.key, p.localUri);
   };
 
+  if (compact) {
+    return (
+      <View style={styles.wrap}>
+        <View style={styles.photos}>
+          {draft.photos.map((p) => (
+            <View key={p.key} style={styles.thumbWrap}>
+              <Pressable accessibilityRole="imagebutton" accessibilityLabel={tr("Open photo")} onPress={() => setViewing(p.localUri)}>
+                <Image source={{ uri: p.localUri }} style={styles.thumb} />
+              </Pressable>
+              {p.status === "uploading" ? <View style={styles.thumbOverlay} pointerEvents="none"><ActivityIndicator color="#FFFFFF" /></View> : null}
+              {p.status === "error" ? (
+                <Pressable accessibilityRole="button" accessibilityLabel={`Upload failed: ${p.error}. Try again`} onPress={() => retry(p)} style={styles.thumbOverlay}>
+                  <Text style={styles.retry}>{tr("Retry")}</Text>
+                </Pressable>
+              ) : null}
+              <Pressable accessibilityRole="button" accessibilityLabel={tr("Remove photo")} hitSlop={8} onPress={() => removePhoto(p)} style={styles.remove}>
+                <Icon name="close" size={14} color="#FFFFFF" strokeWidth={2.6} />
+              </Pressable>
+            </View>
+          ))}
+          {left > 0 ? (
+            <>
+              <AddTile icon="camera" label={tr("Photo")} onPress={() => void addPhotos("camera")} />
+              <AddTile icon="image" label={tr("Gallery")} onPress={() => void addPhotos("library")} />
+            </>
+          ) : null}
+          {settings.voiceNoteEnabled ? (
+            <VoiceNoteRecorder tile maxSeconds={settings.voiceNoteMaxSeconds} voice={draft.voice} onChange={(voice) => setDraft((d) => ({ ...d, voice }))} />
+          ) : null}
+        </View>
+        {settings.photosRequired && draft.photos.length < settings.minPhotos ? (
+          <Text style={styles.hint}>📷 {tr("Add at least")} {settings.minPhotos} {settings.minPhotos === 1 ? tr("photo") : tr("photos")}</Text>
+        ) : null}
+        {draft.photos.some((p) => p.status === "error") ? <Text style={styles.errorText}>{tr("A photo did not upload. Tap it to try again.")}</Text> : null}
+        {error ? <Text style={styles.errorText}>{error}</Text> : null}
+        <PhotoViewer uri={viewing} onClose={() => setViewing(null)} />
+      </View>
+    );
+  }
+
   const photoLabel = settings.photosRequired
     ? `Photos of the work · at least ${settings.minPhotos}, up to ${settings.maxPhotos}`
     : `Photos of the work (optional, up to ${settings.maxPhotos})`;
@@ -123,7 +168,7 @@ export function JobDetailsEditor({ settings, draft, setDraft }: { settings: JobS
     <View style={styles.wrap}>
       {settings.voiceNoteEnabled ? (
         <>
-          <Text style={styles.label}>Voice note{settings.descriptionRequired ? "" : " (optional)"}</Text>
+          <Text style={styles.label}>{tr("Voice note")}{settings.descriptionRequired ? "" : tr(" (optional)")}</Text>
           <VoiceNoteRecorder maxSeconds={settings.voiceNoteMaxSeconds} voice={draft.voice}
             onChange={(voice) => setDraft((d) => ({ ...d, voice }))} />
         </>
@@ -133,7 +178,7 @@ export function JobDetailsEditor({ settings, draft, setDraft }: { settings: JobS
       <View style={styles.photos}>
         {draft.photos.map((p) => (
           <View key={p.key} style={styles.thumbWrap}>
-            <Pressable accessibilityRole="imagebutton" accessibilityLabel="Open photo" onPress={() => setViewing(p.localUri)}>
+            <Pressable accessibilityRole="imagebutton" accessibilityLabel={tr("Open photo")} onPress={() => setViewing(p.localUri)}>
               <Image source={{ uri: p.localUri }} style={styles.thumb} />
             </Pressable>
             {p.status === "uploading" ? (
@@ -141,26 +186,26 @@ export function JobDetailsEditor({ settings, draft, setDraft }: { settings: JobS
             ) : null}
             {p.status === "error" ? (
               <Pressable accessibilityRole="button" accessibilityLabel={`Upload failed: ${p.error}. Try again`} onPress={() => retry(p)} style={styles.thumbOverlay}>
-                <Text style={styles.retry}>Retry</Text>
+                <Text style={styles.retry}>{tr("Retry")}</Text>
               </Pressable>
             ) : null}
-            <Pressable accessibilityRole="button" accessibilityLabel="Remove photo" hitSlop={8} onPress={() => removePhoto(p)} style={styles.remove}>
+            <Pressable accessibilityRole="button" accessibilityLabel={tr("Remove photo")} hitSlop={8} onPress={() => removePhoto(p)} style={styles.remove}>
               <Icon name="close" size={14} color="#FFFFFF" strokeWidth={2.6} />
             </Pressable>
           </View>
         ))}
         {left > 0 ? (
           <>
-            <AddTile icon="camera" label="Camera" onPress={() => void addPhotos("camera")} />
-            <AddTile icon="image" label="Gallery" onPress={() => void addPhotos("library")} />
+            <AddTile icon="camera" label={tr("Camera")} onPress={() => void addPhotos("camera")} />
+            <AddTile icon="image" label={tr("Gallery")} onPress={() => void addPhotos("library")} />
           </>
         ) : null}
       </View>
-      {draft.photos.some((p) => p.status === "error") ? <Text style={styles.errorText}>A photo did not upload. Tap it to try again.</Text> : null}
+      {draft.photos.some((p) => p.status === "error") ? <Text style={styles.errorText}>{tr("A photo did not upload. Tap it to try again.")}</Text> : null}
       {error ? <Text style={styles.errorText}>{error}</Text> : null}
       <View style={styles.privacy}>
         <Icon name="shieldCheck" size={16} color={colors.success} />
-        <Text style={styles.hint}>Photos go to nearby workers. The location inside the photo is removed. Avoid faces and house numbers.</Text>
+        <Text style={styles.hint}>{tr("Photos go to nearby workers. The location inside the photo is removed. Avoid faces and house numbers.")}</Text>
       </View>
 
       <PhotoViewer uri={viewing} onClose={() => setViewing(null)} />
@@ -182,7 +227,7 @@ function AddTile({ icon, label, onPress }: { icon: "camera" | "image"; label: st
 
 /* ------------------------------------------------------------------ voice note */
 
-function VoiceNoteRecorder({ maxSeconds, voice, onChange }: { maxSeconds: number; voice: DraftFile | null; onChange: (v: DraftFile | null) => void }) {
+function VoiceNoteRecorder({ maxSeconds, voice, onChange, tile = false }: { maxSeconds: number; voice: DraftFile | null; onChange: (v: DraftFile | null) => void; tile?: boolean }) {
   const styles = useStyles();
   const { colors } = useTheme();
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
@@ -247,39 +292,52 @@ function VoiceNoteRecorder({ maxSeconds, voice, onChange }: { maxSeconds: number
 
   if (state.isRecording) {
     return (
-      <View style={styles.voiceRow}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Stop recording" onPress={() => void stop()}
+      <View style={[styles.voiceRow, tile && styles.voiceWide]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr("Stop recording")} onPress={() => void stop()}
           style={[styles.roundBtn, { backgroundColor: colors.danger }]}>
           <Icon name="stop" size={18} color="#FFFFFF" />
         </Pressable>
-        <Text style={styles.voiceText} accessibilityLiveRegion="polite">Recording… {fmtSecs(seconds)} / {fmtSecs(maxSeconds)}</Text>
+        <Text style={styles.voiceText} accessibilityLiveRegion="polite">{tr("Recording…")}{" "}{fmtSecs(seconds)} / {fmtSecs(maxSeconds)}</Text>
       </View>
     );
   }
 
   if (voice) {
     return (
-      <View>
+      <View style={tile ? styles.voiceWide : undefined}>
         <View style={styles.voiceRow}>
           <VoicePlayer source={{ uri: voice.localUri }} durationSeconds={voice.durationSeconds ?? null} />
           {voice.status === "uploading" ? <ActivityIndicator color={colors.muted} /> : null}
-          <Pressable accessibilityRole="button" accessibilityLabel="Delete voice note" hitSlop={8} onPress={remove} style={styles.iconBtn}>
+          <Pressable accessibilityRole="button" accessibilityLabel={tr("Delete voice note")} hitSlop={8} onPress={remove} style={styles.iconBtn}>
             <Icon name="trash" size={18} color={colors.danger} />
           </Pressable>
         </View>
-        {voice.status === "error" ? <Text style={styles.errorText}>{voice.error} Delete it and record again.</Text> : null}
+        {voice.status === "error" ? <Text style={styles.errorText}>{voice.error} {tr("Delete it and record again.")}</Text> : null}
       </View>
+    );
+  }
+
+  if (tile) {
+    return (
+      <>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr("Record a voice note")} onPress={() => void start()}
+          style={({ pressed }) => [styles.addTile, pressed && { opacity: 0.7 }]}>
+          <Icon name="mic" size={22} color={colors.muted} />
+          <Text style={styles.addText}>{tr("Voice")}</Text>
+        </Pressable>
+        {error ? <Text style={[styles.errorText, styles.voiceWide]}>{error}</Text> : null}
+      </>
     );
   }
 
   return (
     <View>
-      <Pressable accessibilityRole="button" accessibilityLabel="Record a voice note" onPress={() => void start()}
+      <Pressable accessibilityRole="button" accessibilityLabel={tr("Record a voice note")} onPress={() => void start()}
         style={({ pressed }) => [styles.voiceRow, styles.voiceIdle, pressed && { opacity: 0.8 }]}>
         <View style={[styles.roundBtn, { backgroundColor: colors.accent }]}>
           <Icon name="mic" size={18} color={colors.onAccent} />
         </View>
-        <Text style={styles.voiceText}>Tap to record (up to {maxSeconds} s)</Text>
+        <Text style={styles.voiceText}>{tr("Tap to record (up to")}{" "}{maxSeconds} s)</Text>
       </Pressable>
       {error ? <Text style={styles.errorText}>{error}</Text> : null}
     </View>
@@ -303,7 +361,7 @@ export function VoicePlayer({ source, durationSeconds }: { source: { uri: string
   };
   const total = durationSeconds ?? Math.round(status.duration || 0);
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={status.playing ? "Pause voice note" : "Play voice note"} onPress={toggle}
+    <Pressable accessibilityRole="button" accessibilityLabel={status.playing ? tr("Pause voice note") : tr("Play voice note")} onPress={toggle}
       style={styles.player}>
       <View style={[styles.roundBtn, { backgroundColor: colors.inverse }]}>
         <Icon name={status.playing ? "pause" : "play"} size={16} color={colors.onInverse} />
@@ -324,7 +382,7 @@ const fmtSecs = (s: number) => `${Math.floor(s / 60)}:${String(Math.max(0, Math.
  * Mic button that writes speech as text (Tamil or English) using the phone's own speech service.
  * The text is added to the description; the customer can correct it.
  */
-export function SpeakToText({ onText }: { onText: (text: string) => void }) {
+export function SpeakToText({ onText, compact = false }: { onText: (text: string) => void; compact?: boolean }) {
   const styles = useStyles();
   const { colors } = useTheme();
   const [lang, setLang] = useState<"ta-IN" | "en-IN">("ta-IN");
@@ -369,22 +427,49 @@ export function SpeakToText({ onText }: { onText: (text: string) => void }) {
     ExpoSpeechRecognitionModule.start({ lang, interimResults: true, continuous: false, addsPunctuation: true });
   };
 
+  if (compact) {
+    // One small row under the description box: த | EN and a "🎤 Speak" pill.
+    return (
+      <View style={styles.speakCompact}>
+        {listening || error ? (
+          <Text style={[styles.flex, error ? styles.errorText : styles.hint]} numberOfLines={2} accessibilityLiveRegion="polite">
+            {error ?? (partial || tr("Listening… speak now"))}
+          </Text>
+        ) : <View style={styles.flex} />}
+        <View style={styles.langSeg}>
+          {(["ta-IN", "en-IN"] as const).map((l) => (
+            <Pressable key={l} accessibilityRole="radio" accessibilityState={{ checked: lang === l, disabled: listening }} disabled={listening} onPress={() => setLang(l)}
+              style={[styles.langSegBtn, lang === l && { backgroundColor: colors.inverse }]}>
+              <Text style={[styles.langText, lang === l && { color: colors.onInverse }]}>{l === "ta-IN" ? "த" : "EN"}</Text>
+            </Pressable>
+          ))}
+        </View>
+        <Pressable accessibilityRole="button" accessibilityLabel={listening ? tr("Stop voice typing") : tr("Speak to type")}
+          onPress={() => (listening ? ExpoSpeechRecognitionModule.stop() : void start())}
+          style={[styles.speakPill, { backgroundColor: listening ? colors.danger : colors.accent }]}>
+          <Icon name={listening ? "stop" : "mic"} size={16} color={listening ? "#FFFFFF" : colors.onAccent} />
+          <Text style={[styles.speakPillText, { color: listening ? "#FFFFFF" : colors.onAccent }]}>{listening ? tr("Stop") : tr("Speak")}</Text>
+        </Pressable>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.speak}>
       <View style={styles.voiceRow}>
-        <Pressable accessibilityRole="button" accessibilityLabel={listening ? "Stop voice typing" : "Speak to type"}
+        <Pressable accessibilityRole="button" accessibilityLabel={listening ? tr("Stop voice typing") : tr("Speak to type")}
           onPress={() => (listening ? ExpoSpeechRecognitionModule.stop() : void start())}
           style={[styles.roundBtn, { backgroundColor: listening ? colors.danger : colors.accent }]}>
           <Icon name={listening ? "stop" : "mic"} size={18} color={listening ? "#FFFFFF" : colors.onAccent} />
         </Pressable>
         <Text style={[styles.voiceText, styles.flex]} accessibilityLiveRegion="polite" numberOfLines={2}>
-          {listening ? partial || "Listening… speak now" : "Speak instead of typing"}
+          {listening ? partial || tr("Listening… speak now") : tr("Speak instead of typing")}
         </Text>
         {(["ta-IN", "en-IN"] as const).map((l) => (
           <Pressable key={l} accessibilityRole="radio" accessibilityState={{ checked: lang === l, disabled: listening }}
             disabled={listening} onPress={() => setLang(l)}
             style={[styles.langChip, lang === l && { backgroundColor: colors.inverse, borderColor: colors.inverse }]}>
-            <Text style={[styles.langText, lang === l && { color: colors.onInverse }]}>{l === "ta-IN" ? "தமிழ்" : "English"}</Text>
+            <Text style={[styles.langText, lang === l && { color: colors.onInverse }]}>{l === "ta-IN" ? "தமிழ்" : tr("English")}</Text>
           </Pressable>
         ))}
       </View>
@@ -433,8 +518,8 @@ export function PhotoViewer({ uri, onClose }: { uri: string | null; onClose: () 
   return (
     <Modal visible={!!uri} transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.full}>
-        {source ? <Image source={source} style={styles.fullImage} resizeMode="contain" accessibilityLabel="Photo of the work" /> : null}
-        <Pressable accessibilityRole="button" accessibilityLabel="Close photo" onPress={onClose} style={styles.fullClose}>
+        {source ? <Image source={source} style={styles.fullImage} resizeMode="contain" accessibilityLabel={tr("Photo of the work")} /> : null}
+        <Pressable accessibilityRole="button" accessibilityLabel={tr("Close photo")} onPress={onClose} style={styles.fullClose}>
           <Icon name="close" size={22} color="#FFFFFF" />
         </Pressable>
       </View>
@@ -468,6 +553,12 @@ const useStyles = makeStyles((c) => ({
   barFill: { height: 6, backgroundColor: c.accent },
   time: { fontFamily: fonts.bold, fontSize: 12, color: c.text, minWidth: 34, textAlign: "right" },
   speak: { gap: 6, marginTop: -6, marginBottom: 14 },
+  speakCompact: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: -6, marginBottom: 12 },
+  langSeg: { flexDirection: "row", padding: 2, borderRadius: 999, borderWidth: 1, borderColor: c.border },
+  langSegBtn: { minWidth: 36, height: 30, paddingHorizontal: 8, borderRadius: 999, alignItems: "center", justifyContent: "center" },
+  speakPill: { flexDirection: "row", alignItems: "center", gap: 6, height: 38, paddingHorizontal: 14, borderRadius: 999 },
+  speakPillText: { fontFamily: fonts.extrabold, fontSize: 13.5 },
+  voiceWide: { width: "100%" },
   langChip: { height: 32, paddingHorizontal: 10, borderRadius: 999, justifyContent: "center", borderWidth: 1, borderColor: c.border },
   langText: { fontFamily: fonts.bold, fontSize: 12, color: c.muted },
   viewer: { gap: 8 },

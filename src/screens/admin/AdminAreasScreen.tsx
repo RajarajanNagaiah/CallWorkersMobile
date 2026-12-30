@@ -5,6 +5,7 @@ import * as Location from "expo-location";
 import MapView, { Circle, Marker, PROVIDER_GOOGLE, type MapPressEvent } from "react-native-maps";
 
 import type { ApiError } from "../../api/client";
+import { describeNextChange, isCancelledChange } from "../../admin/changeGuard";
 import { adminAreaDemand, adminAreaHistory, adminCreateArea, adminListAreas, adminSetAreaStatus, adminUpdateArea } from "../../api/priceLock";
 import type { AdminArea, AreaDemandRow, AreaHistoryItem, AreaStatus, SaveAreaRequest } from "../../api/types";
 import { Screen } from "../../components/Screen";
@@ -14,7 +15,8 @@ import { Icon } from "../../components/brand";
 import { getCurrentGpsLocation } from "../../utils/location";
 import { fonts, makeStyles, useTheme } from "../../theme";
 import { FilterTabs, ListBox, ListRow, SectionTitle, Sheet } from "./adminKit";
-import { Chip, confirm } from "./adminUi";
+import { Chip } from "./adminUi";
+import { tr } from "../../i18n";
 
 const KEY = ["admin", "areas"] as const;
 
@@ -42,25 +44,29 @@ export function AdminAreasScreen() {
   const areas = useQuery<AdminArea[], ApiError>({ queryKey: KEY, queryFn: adminListAreas, refetchInterval: 30_000 });
   const demand = useQuery<AreaDemandRow[], ApiError>({ queryKey: [...KEY, "demand"], queryFn: () => adminAreaDemand(50), enabled: tab === "demand" });
 
-  const status = useMutation<AdminArea, ApiError, { area: AdminArea; to: AreaStatus }>({
-    mutationFn: ({ area, to }) => adminSetAreaStatus(area.localityId, to, `Set to ${to} in the admin app`),
+  const status = useMutation<AdminArea, ApiError, { area: AdminArea; to: AreaStatus; warn: string }>({
+    mutationFn: ({ area, to, warn }) => {
+      describeNextChange({ setting: `${area.name} status`, screen: "Launch areas", from: STATUS[area.status as AreaStatus]?.label ?? area.status,
+        to: STATUS[to].label, impact: warn, destructive: to === "PAUSED" || to === "HIDDEN" });
+      return adminSetAreaStatus(area.localityId, to);
+    },
     onMutate: () => setNotice(null),
     onSuccess: (a) => {
       setNotice({ tone: "success", text: `${a.name} is now ${STATUS[a.status as AreaStatus]?.label ?? a.status}.${a.status === "LIVE" && a.waiting ? ` ${a.waiting} people who tapped “Notify me” get a message.` : ""}` });
       void queryClient.invalidateQueries({ queryKey: KEY });
     },
-    onError: (e) => setNotice({ tone: "error", text: e.message })
+    onError: (e) => setNotice(isCancelledChange(e) ? null : { tone: "error", text: e.message })
   });
 
-  const change = async (area: AdminArea, to: AreaStatus) => {
+  const change = (area: AdminArea, to: AreaStatus) => {
     if (to === area.status) return;
     const warn = to === "LIVE"
       ? `Customers in ${area.name} can book from now. Online now: ${area.onlineNow} worker${area.onlineNow === 1 ? "" : "s"}.${area.onlineNow < 3 ? " That is few – bookings may find no worker." : ""}`
       : to === "PAUSED" ? `New bookings in ${area.name} stop. Running jobs continue.` : STATUS[to].help;
-    if (await confirm(`${STATUS[to].label}: ${area.name}?`, warn, STATUS[to].label, to === "PAUSED" || to === "HIDDEN")) status.mutate({ area, to });
+    status.mutate({ area, to, warn });
   };
 
-  if (areas.isPending) return <Loading text="Loading areas…" />;
+  if (areas.isPending) return <Loading text={tr("Loading areas…")} />;
   const list = [...(areas.data ?? [])].sort((a, b) => ORDER.indexOf(a.status as AreaStatus) - ORDER.indexOf(b.status as AreaStatus) || a.displayOrder - b.displayOrder);
   const live = list.filter((a) => a.status === "LIVE").length;
 
@@ -68,7 +74,7 @@ export function AdminAreasScreen() {
     <Screen refreshing={areas.isRefetching} onRefresh={() => { void areas.refetch(); if (tab === "demand") void demand.refetch(); }}>
       {areas.error ? <Banner tone="error" text={areas.error.message} /> : null}
       {notice ? <Banner tone={notice.tone} text={notice.text} /> : null}
-      <Text style={styles.hint}>{live} of {list.length} areas live. Recruit workers first, then turn an area LIVE when enough are online.</Text>
+      <Text style={styles.hint}>{live} {tr("of")}{" "}{list.length} {tr("areas live. Recruit workers first, then turn an area LIVE when enough are online.")}</Text>
 
       <FilterTabs<Tab> items={[{ key: "areas", label: "Areas" }, { key: "demand", label: "Notify me demand" }]} value={tab} onChange={setTab} />
 
@@ -77,9 +83,9 @@ export function AdminAreasScreen() {
           {mapsEnabled && list.length ? <AreasMap areas={list} onPick={(a) => setEditing(a)} /> : null}
           {list.map((a) => (
             <AreaCard key={a.localityId} area={a} busy={status.isPending && status.variables?.area.localityId === a.localityId}
-              onStatus={(to) => void change(a, to)} onEdit={() => setEditing(a)} />
+              onStatus={(to) => change(a, to)} onEdit={() => setEditing(a)} />
           ))}
-          <Button title="Add an area" variant="secondary" onPress={() => setEditing("new")} />
+          <Button title={tr("Add an area")} variant="secondary" onPress={() => setEditing("new")} />
         </>
       ) : (
         <DemandList query={demand} />
@@ -101,18 +107,18 @@ function AreaCard({ area: a, busy, onStatus, onEdit }: { area: AdminArea; busy: 
       <View style={styles.cardHead}>
         <View style={styles.flex}>
           <Text style={styles.name}>{a.name}{a.nameTamil ? ` · ${a.nameTamil}` : ""}</Text>
-          <Text style={styles.sub}>{a.pincode ? `${a.pincode} · ` : ""}radius {a.radiusKm} km{a.launchedAt ? ` · live since ${new Date(a.launchedAt).toLocaleDateString("en-IN")}` : ""}</Text>
+          <Text style={styles.sub}>{a.pincode ? `${a.pincode} · ` : ""}{tr("radius")}{" "}{a.radiusKm} {tr("km")}{a.launchedAt ? ` · live since ${new Date(a.launchedAt).toLocaleDateString("en-IN")}` : ""}</Text>
         </View>
         <Chip text={st.label} tone={st.tone} />
       </View>
       <View style={styles.stats}>
-        <Stat value={a.onlineNow} label="Online now" strong />
-        <Stat value={a.readyWorkers} label="Ready" />
-        <Stat value={a.workers} label="Home workers" />
-        <Stat value={a.waiting} label="Notify me" />
+        <Stat value={a.onlineNow} label={tr("Online now")} strong />
+        <Stat value={a.readyWorkers} label={tr("Ready")} />
+        <Stat value={a.workers} label={tr("Home workers")} />
+        <Stat value={a.waiting} label={tr("Notify me")} />
       </View>
-      {services ? <Text style={styles.sub}>Online by service: {services}</Text> : null}
-      <Text style={styles.sub}>Last 30 days: {a.bookings30Days} bookings · {a.completed30Days} done · {a.noWorker30Days} no worker</Text>
+      {services ? <Text style={styles.sub}>{tr("Online by service:")}{" "}{services}</Text> : null}
+      <Text style={styles.sub}>{tr("Last 30 days:")}{" "}{a.bookings30Days} {tr("bookings ·")}{" "}{a.completed30Days} {tr("done ·")}{" "}{a.noWorker30Days} {tr("no worker")}</Text>
       <View style={styles.segment} accessibilityRole="radiogroup" accessibilityLabel={`${a.name} status`}>
         {ORDER.map((s) => {
           const on = a.status === s;
@@ -124,7 +130,7 @@ function AreaCard({ area: a, busy, onStatus, onEdit }: { area: AdminArea; busy: 
           );
         })}
       </View>
-      <Button title="Edit centre, radius, name" variant="link" onPress={onEdit} />
+      <Button title={tr("Edit centre, radius, name")} variant="link" onPress={onEdit} />
     </View>
   );
 }
@@ -174,7 +180,7 @@ function AreasMap({ areas, onPick }: { areas: AdminArea[]; onPick: (a: AdminArea
         ))}
       </MapView>
       </View>
-      <Text style={styles.mapHint}>Green = live, blue = recruiting, orange = paused. Tap a pin, then its name, to edit.</Text>
+      <Text style={styles.mapHint}>{tr("Green = live, blue = recruiting, orange = paused. Tap a pin, then its name, to edit.")}</Text>
     </View>
   );
 }
@@ -209,7 +215,13 @@ function AreaEditor({ area, onClose, onSaved }: { area: AdminArea | "new" | null
   });
 
   const save = useMutation<AdminArea, ApiError, SaveAreaRequest>({
-    mutationFn: (r) => (a ? adminUpdateArea(a.localityId, r) : adminCreateArea(r)),
+    mutationFn: (r) => {
+      const text = (x: { name?: string | null; latitude: number; longitude: number; radiusKm: number }) =>
+        `${x.name ?? ""} · ${Number(x.latitude).toFixed(5)}, ${Number(x.longitude).toFixed(5)} · ${x.radiusKm} km`;
+      describeNextChange({ setting: a ? `Area ${a.name}` : `New area ${r.name}`, screen: "Launch areas", from: a ? text(a) : null, to: text(r),
+        impact: "Who counts as inside the area (booking, worker counts, Notify me) changes at once." });
+      return a ? adminUpdateArea(a.localityId, r) : adminCreateArea(r);
+    },
     onSuccess: (saved) => onSaved(saved.name)
   });
 
@@ -289,14 +301,14 @@ function AreaEditor({ area, onClose, onSaved }: { area: AdminArea | "new" | null
     });
 
   return (
-    <Sheet visible={!!area} onClose={onClose} title={isNew ? "Add an area" : `Edit ${a?.name ?? ""}`}
-      sub="Search a place, use your location, or tap / drag the pin. Customers inside the circle can book once the area is LIVE.">
+    <Sheet visible={!!area} onClose={onClose} title={isNew ? tr("Add an area") : `Edit ${a?.name ?? ""}`}
+      sub={tr("Search a place, use your location, or tap / drag the pin. Customers inside the circle can book once the area is LIVE.")}>
       <View style={styles.searchRow}>
         <View style={styles.flex}>
-          <TextField label="Search a place or landmark" value={query} onChangeText={setQuery} placeholder="e.g. Poonamallee bus stand"
+          <TextField label={tr("Search a place or landmark")} value={query} onChangeText={setQuery} placeholder={tr("e.g. Poonamallee bus stand")}
             returnKeyType="search" onSubmitEditing={() => void findPlace()} maxLength={120} />
         </View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Find this place" onPress={() => void findPlace()} disabled={finding !== null}
+        <Pressable accessibilityRole="button" accessibilityLabel={tr("Find this place")} onPress={() => void findPlace()} disabled={finding !== null}
           style={({ pressed }) => [styles.iconBtn, pressed && styles.pressed]}>
           {finding === "search" ? <ActivityIndicator color={colors.text} /> : <Icon name="search" size={20} color={colors.text} />}
         </Pressable>
@@ -312,7 +324,7 @@ function AreaEditor({ area, onClose, onSaved }: { area: AdminArea | "new" | null
             <Marker coordinate={{ latitude: lat, longitude: lng }} draggable
               onDragEnd={(e) => placePin(e.nativeEvent.coordinate.latitude, e.nativeEvent.coordinate.longitude, false)} />
           </MapView>
-          <Pressable accessibilityRole="button" accessibilityLabel="Use my current location" onPress={() => void goToMyLocation()} disabled={finding !== null}
+          <Pressable accessibilityRole="button" accessibilityLabel={tr("Use my current location")} onPress={() => void goToMyLocation()} disabled={finding !== null}
             style={({ pressed }) => [styles.myLoc, pressed && styles.pressed]}>
             {finding === "gps" ? <ActivityIndicator color={colors.text} /> : <Icon name="crosshair" size={20} color={colors.text} />}
           </Pressable>
@@ -324,38 +336,38 @@ function AreaEditor({ area, onClose, onSaved }: { area: AdminArea | "new" | null
         </View>
       ) : mapsEnabled ? null : (
         <View>
-          <Banner tone="warning" text="The map is not in this build (no Google Maps key). Search a place or use your location – or type the centre below." />
-          <Button title="Use my current location" variant="secondary" loading={finding === "gps"} onPress={() => void goToMyLocation()} />
+          <Banner tone="warning" text={tr("The map is not in this build (no Google Maps key). Search a place or use your location – or type the centre below.")} />
+          <Button title={tr("Use my current location")} variant="secondary" loading={finding === "gps"} onPress={() => void goToMyLocation()} />
           {placeName ? <Text style={styles.hint}>{placeName}</Text> : null}
         </View>
       )}
       <View style={styles.radiusBox}>
-        <Text style={styles.radiusLabel}>Radius</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Smaller radius" onPress={() => stepRadius(-0.5)} style={({ pressed }) => [styles.stepBtn, pressed && styles.pressed]}>
+        <Text style={styles.radiusLabel}>{tr("Radius")}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr("Smaller radius")} onPress={() => stepRadius(-0.5)} style={({ pressed }) => [styles.stepBtn, pressed && styles.pressed]}>
           <Text style={styles.stepText}>−</Text>
         </Pressable>
         <Text style={styles.radiusValue} accessibilityLiveRegion="polite">{Number.isFinite(radius) ? `${radius} km` : "—"}</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Bigger radius" onPress={() => stepRadius(0.5)} style={({ pressed }) => [styles.stepBtn, pressed && styles.pressed]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr("Bigger radius")} onPress={() => stepRadius(0.5)} style={({ pressed }) => [styles.stepBtn, pressed && styles.pressed]}>
           <Text style={styles.stepText}>+</Text>
         </Pressable>
       </View>
-      <TextField label="Name" value={form.name ?? ""} onChangeText={set("name")} maxLength={80} />
-      <TextField label="Tamil name (optional)" value={form.nameTamil ?? ""} onChangeText={set("nameTamil")} maxLength={80} />
+      <TextField label={tr("Name")} value={form.name ?? ""} onChangeText={set("name")} maxLength={80} />
+      <TextField label={tr("Tamil name (optional)")} value={form.nameTamil ?? ""} onChangeText={set("nameTamil")} maxLength={80} />
       <View style={styles.row}>
-        <View style={styles.flex}><TextField label="Latitude" value={form.latitude ?? ""} onChangeText={set("latitude")} keyboardType="numeric" maxLength={11} /></View>
-        <View style={styles.flex}><TextField label="Longitude" value={form.longitude ?? ""} onChangeText={set("longitude")} keyboardType="numeric" maxLength={11} /></View>
+        <View style={styles.flex}><TextField label={tr("Latitude")} value={form.latitude ?? ""} onChangeText={set("latitude")} keyboardType="numeric" maxLength={11} /></View>
+        <View style={styles.flex}><TextField label={tr("Longitude")} value={form.longitude ?? ""} onChangeText={set("longitude")} keyboardType="numeric" maxLength={11} /></View>
       </View>
       <View style={styles.row}>
-        <View style={styles.flex}><TextField label="Pincode" value={form.pincode ?? ""} onChangeText={set("pincode")} keyboardType="number-pad" maxLength={6} /></View>
-        <View style={styles.flex}><TextField label="Order" value={form.displayOrder ?? ""} onChangeText={set("displayOrder")} keyboardType="number-pad" maxLength={4} /></View>
+        <View style={styles.flex}><TextField label={tr("Pincode")} value={form.pincode ?? ""} onChangeText={set("pincode")} keyboardType="number-pad" maxLength={6} /></View>
+        <View style={styles.flex}><TextField label={tr("Order")} value={form.displayOrder ?? ""} onChangeText={set("displayOrder")} keyboardType="number-pad" maxLength={4} /></View>
       </View>
       {problem ? <Banner tone="error" text={problem} /> : null}
-      {save.error ? <Banner tone="error" text={save.error.message} /> : null}
-      <Button title={isNew ? "Add area (Recruiting)" : "Save"} onPress={submit} loading={save.isPending} />
-      <Button title="Cancel" variant="link" onPress={onClose} />
+      {save.error && !isCancelledChange(save.error) ? <Banner tone="error" text={save.error.message} /> : null}
+      <Button title={isNew ? tr("Add area (Recruiting)") : tr("Save")} onPress={submit} loading={save.isPending} />
+      <Button title={tr("Cancel")} variant="link" onPress={onClose} />
       {a && history.data?.length ? (
         <>
-          <SectionTitle title="Status history" />
+          <SectionTitle title={tr("Status history")} />
           <ListBox>
             {history.data.slice(0, 10).map((h, i) => (
               <ListRow key={`${h.changedAt}-${i}`} first={i === 0} title={`${h.oldStatus ?? "—"} → ${h.newStatus}`}
@@ -370,13 +382,13 @@ function AreaEditor({ area, onClose, onSaved }: { area: AdminArea | "new" | null
 
 function DemandList({ query }: { query: { data?: AreaDemandRow[]; isPending: boolean; error: ApiError | null } }) {
   const styles = useStyles();
-  if (query.isPending) return <Loading text="Loading…" />;
+  if (query.isPending) return <Loading text={tr("Loading…")} />;
   if (query.error) return <Banner tone="error" text={query.error.message} />;
   const rows = query.data ?? [];
-  if (!rows.length) return <Text style={styles.hint}>No “Notify me” taps yet.</Text>;
+  if (!rows.length) return <Text style={styles.hint}>{tr("No “Notify me” taps yet.")}</Text>;
   return (
     <>
-      <Text style={styles.hint}>Places (about 1 km) where people tapped “Notify me”. Many taps near an area = a good next area to open.</Text>
+      <Text style={styles.hint}>{tr("Places (about 1 km) where people tapped “Notify me”. Many taps near an area = a good next area to open.")}</Text>
       <ListBox>
         {rows.map((r, i) => (
           <ListRow key={`${r.areaLat},${r.areaLng}`} first={i === 0}

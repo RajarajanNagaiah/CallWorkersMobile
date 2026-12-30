@@ -16,6 +16,7 @@ import { useAuthStore } from "../../store/authStore";
 import { fonts, makeStyles, useTheme } from "../../theme";
 import { otpFormSchema, type OtpForm } from "../../utils/validation";
 import { AuthLayout } from "./AuthLayout";
+import { tr } from "../../i18n";
 
 type Props = NativeStackScreenProps<AuthStackParamList, "Otp">;
 
@@ -84,19 +85,19 @@ export function OtpScreen({ navigation, route }: Props) {
             />
           ) : null}
           {resend.error ? <Banner text={resend.error.message} tone="error" /> : null}
-          <Button title="Verify & continue" loading={verify.isPending} onPress={() => void submit()} />
+          <Button title={tr("Verify & continue")} loading={verify.isPending} onPress={() => void submit()} />
         </>
       }
     >
       <View style={styles.intro}>
         <StepBars step={2} total={2} />
-        <Text style={styles.h1} accessibilityRole="header">Enter the{"\n"}6-digit OTP</Text>
+        <Text style={styles.h1} accessibilityRole="header">{tr("Enter the")}{"\n"}{tr("6-digit OTP")}</Text>
         <View style={styles.sentRow}>
           <Text style={styles.lead}>
-            Sent to <Text style={styles.strong}>+91 {formatMobile(mobileNumber)}</Text>
+            {tr("Sent to")}{" "}<Text style={styles.strong}>+91 {formatMobile(mobileNumber)}</Text>
           </Text>
           <Pressable accessibilityRole="button" onPress={() => navigation.goBack()} hitSlop={8} style={styles.changeBtn}>
-            <Text style={styles.change}>Change</Text>
+            <Text style={styles.change}>{tr("Change")}</Text>
           </Pressable>
         </View>
       </View>
@@ -129,7 +130,7 @@ export function OtpScreen({ navigation, route }: Props) {
               </Pressable>
               <TextInput
                 ref={inputRef}
-                accessibilityLabel="6-digit OTP"
+                accessibilityLabel={tr("6-digit OTP")}
                 style={styles.hiddenInput}
                 keyboardType="number-pad"
                 maxLength={OTP_LENGTH}
@@ -153,12 +154,12 @@ export function OtpScreen({ navigation, route }: Props) {
         <Icon name="clock" size={20} color={colors.muted} />
         {secondsLeft > 0 ? (
           <Text style={styles.resendText}>
-            Didn’t get it? Resend in <Text style={styles.strong}>{formatSeconds(secondsLeft)}</Text>
+            {tr("Didn’t get it? Resend in")}{" "}<Text style={styles.strong}>{formatSeconds(secondsLeft)}</Text>
           </Text>
         ) : (
           <View style={styles.resendNow}>
-            <Text style={styles.resendText}>Didn’t get it?</Text>
-            <Button title="Resend OTP" variant="link" loading={resend.isPending} onPress={() => resend.mutate()} style={styles.resendBtn} />
+            <Text style={styles.resendText}>{tr("Didn’t get it?")}</Text>
+            <Button title={tr("Resend OTP")} variant="link" loading={resend.isPending} onPress={() => resend.mutate()} style={styles.resendBtn} />
           </View>
         )}
       </View>

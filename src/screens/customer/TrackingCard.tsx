@@ -12,6 +12,7 @@ import { mapsEnabled } from "../../config/env";
 import { useServerEvent } from "../../realtime/useRealtime";
 import { fonts, makeStyles, useTheme } from "../../theme";
 import { Panel } from "./customerUi";
+import { tr } from "../../i18n";
 
 interface Props {
   booking: Booking;
@@ -33,22 +34,31 @@ const STEPS: { status: string; label: string }[] = [
  * (WorkerLocationUpdated) and the screen re-reads GET …/worker-location (the server stays the truth).
  * Polling every 15 s covers a dropped live connection.
  */
-export function TrackingCard({ booking, sharedPoint }: Props) {
-  const styles = useStyles();
+/** The assigned worker's live position (SignalR nudge + slow polling). */
+export function useWorkerLocation(booking: Booking) {
   const queryClient = useQueryClient();
   const key = ["booking", booking.bookingId, "worker-location"] as const;
   const status = booking.lifecycleStatus;
   const travelling = status !== "IN_PROGRESS" && status !== "COMPLETED";
-
   const location = useQuery<BookingWorkerLocation | null, ApiError>({
     queryKey: key,
     queryFn: () => getWorkerLocation(booking.bookingId),
     refetchInterval: travelling ? 15_000 : 60_000
   });
-
   useServerEvent<WorkerLocationEvent>("WorkerLocationUpdated", (e) => {
     if (e.bookingId === booking.bookingId) void queryClient.invalidateQueries({ queryKey: key });
   });
+  return { location, travelling };
+}
+
+export function headlineFor(status: string, name: string) {
+  return headline(status, name);
+}
+
+export function TrackingCard({ booking, sharedPoint }: Props) {
+  const styles = useStyles();
+  const status = booking.lifecycleStatus;
+  const { location, travelling } = useWorkerLocation(booking);
 
   const w = location.data;
   const target = sharedPoint ?? { latitude: booking.location.latitude, longitude: booking.location.longitude };
@@ -63,18 +73,18 @@ export function TrackingCard({ booking, sharedPoint }: Props) {
       {w && travelling ? (
         <View style={styles.etaRow}>
           <View style={styles.etaBox}>
-            <Text style={styles.etaValue}>{w.etaMinutes != null ? `~${w.etaMinutes} min` : "Here"}</Text>
-            <Text style={styles.etaLabel}>arrival (estimate)</Text>
+            <Text style={styles.etaValue}>{w.etaMinutes != null ? `~${w.etaMinutes} min` : tr("Here")}</Text>
+            <Text style={styles.etaLabel}>{tr("arrival (estimate)")}</Text>
           </View>
           <View style={styles.etaBox}>
-            <Text style={styles.etaValue}>{w.estimatedRoadKm.toFixed(1)} km</Text>
-            <Text style={styles.etaLabel}>away by road (approx.)</Text>
+            <Text style={styles.etaValue}>{w.estimatedRoadKm.toFixed(1)} {tr("km")}</Text>
+            <Text style={styles.etaLabel}>{tr("away by road (approx.)")}</Text>
           </View>
         </View>
       ) : null}
       {w ? <Text style={styles.updated}>{freshness(w.ageSeconds)}</Text> : null}
       {!w && !location.isPending && travelling ? (
-        <Banner text="The worker's live position will appear here as soon as their phone sends it." />
+        <Banner text={tr("The worker's live position will appear here as soon as their phone sends it.")} />
       ) : null}
 
       {mapsEnabled && travelling ? <TrackingMap target={target} worker={w ?? null} /> : null}
@@ -83,7 +93,7 @@ export function TrackingCard({ booking, sharedPoint }: Props) {
 
       {w && travelling && !mapsEnabled ? (
         <Button
-          title="See the worker on Google Maps"
+          title={tr("See the worker on Google Maps")}
           variant="link"
           onPress={() => void Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${w.latitude},${w.longitude}`)}
         />
@@ -92,12 +102,18 @@ export function TrackingCard({ booking, sharedPoint }: Props) {
   );
 }
 
-function TrackingMap({
+export function TrackingMap({
   target,
-  worker
+  worker,
+  full = false,
+  bottomPadding = 60
 }: {
   target: { latitude: number; longitude: number };
   worker: BookingWorkerLocation | null;
+  /** Fill the parent (trip screen) instead of a 240 px card. */
+  full?: boolean;
+  /** Space kept free at the bottom when fitting both points (the trip sheet covers it). */
+  bottomPadding?: number;
 }) {
   const styles = useStyles();
   const { colors } = useTheme();
@@ -111,13 +127,13 @@ function TrackingMap({
     if (k === lastFit.current) return;
     lastFit.current = k;
     mapRef.current?.fitToCoordinates([target, { latitude: worker.latitude, longitude: worker.longitude }], {
-      edgePadding: { top: 60, right: 60, bottom: 60, left: 60 },
+      edgePadding: { top: 90, right: 60, bottom: bottomPadding, left: 60 },
       animated: true
     });
-  }, [worker, target]);
+  }, [worker, target, bottomPadding]);
 
   return (
-    <View style={styles.mapWrap}>
+    <View style={full ? styles.mapFull : styles.mapWrap}>
       <MapView
         ref={mapRef}
         style={styles.map}
@@ -126,11 +142,11 @@ function TrackingMap({
         toolbarEnabled={false}
         rotateEnabled={false}
       >
-        <Marker coordinate={target} title="Your location" pinColor={colors.accent} />
+        <Marker coordinate={target} title={tr("Your location")} pinColor={colors.accent} />
         {worker ? (
           <Marker
             coordinate={{ latitude: worker.latitude, longitude: worker.longitude }}
-            title="Worker"
+            title={tr("Worker")}
             anchor={{ x: 0.5, y: 0.5 }}
             tracksViewChanges={false}
           >
@@ -182,6 +198,8 @@ function freshness(ageSeconds: number) {
   return "Position is old – the worker's phone may be offline";
 }
 
+const StyleSheetFill = { position: "absolute" as const, top: 0, left: 0, right: 0, bottom: 0 };
+
 const useStyles = makeStyles((c) => ({
   headline: { fontFamily: fonts.extrabold, fontSize: 19, letterSpacing: -0.3, color: c.text },
   etaRow: { flexDirection: "row", gap: 10 },
@@ -189,6 +207,7 @@ const useStyles = makeStyles((c) => ({
   etaValue: { fontFamily: fonts.extrabold, fontSize: 24, letterSpacing: -0.6, color: c.text },
   etaLabel: { fontFamily: fonts.regular, fontSize: 12, color: c.muted },
   updated: { fontFamily: fonts.regular, fontSize: 12, color: c.muted },
+  mapFull: { ...StyleSheetFill },
   mapWrap: { height: 240, borderRadius: 24, overflow: "hidden", borderWidth: 1, borderColor: c.border },
   map: { flex: 1 },
   workerPin: {

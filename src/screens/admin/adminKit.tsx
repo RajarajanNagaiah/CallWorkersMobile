@@ -8,14 +8,16 @@ import type { AdminStackParamList } from "../../navigation/types";
 import { useRealtimeConnection, useServerEvent } from "../../realtime/useRealtime";
 import { fonts, makeStyles, useTheme } from "../../theme";
 import { Chip } from "./adminUi";
+import { tr } from "../../i18n";
 
-/** The five admin sections (bottom tab bar). Each is a stack screen opened without animation. */
-type TabKey = "AdminDash" | "AdminHome" | "AdminCustomers" | "AdminMoney" | "AdminMore";
+/** The six admin sections (bottom tab bar). Each is a stack screen opened without animation. */
+type TabKey = "AdminDash" | "AdminHome" | "AdminCustomers" | "AdminMoney" | "AdminReports" | "AdminMore";
 const TABS: { key: TabKey; label: string; icon: IconName }[] = [
   { key: "AdminDash", label: "Dashboard", icon: "dashboard" },
   { key: "AdminHome", label: "Workers", icon: "wrench" },
   { key: "AdminCustomers", label: "Customers", icon: "users" },
   { key: "AdminMoney", label: "Money", icon: "rupee" },
+  { key: "AdminReports", label: "Reports", icon: "chart" },
   { key: "AdminMore", label: "More", icon: "more" }
 ];
 export const ADMIN_TABS = TABS.map((t) => t.key);
@@ -127,13 +129,28 @@ export function ListBox({ children }: { children: ReactNode }) {
   return <View style={styles.box}>{children}</View>;
 }
 
-export function ListRow({ title, sub, right, onPress, first }: { title: string; sub?: string | null; right?: ReactNode; onPress?: () => void; first?: boolean }) {
+export function ListRow({ title, titleRight, sub, right, onPress, first }: {
+  title: string;
+  /** Next to the title, e.g. an ⓘ button. */
+  titleRight?: ReactNode;
+  sub?: string | null;
+  right?: ReactNode;
+  onPress?: () => void;
+  first?: boolean;
+}) {
   const styles = useStyles();
   const { colors } = useTheme();
   const inner = (
     <>
       <View style={styles.rowMain}>
-        <Text style={styles.rowTitle} numberOfLines={1}>{title}</Text>
+        {titleRight ? (
+          <View style={styles.rowTitleLine}>
+            <Text style={[styles.rowTitle, styles.rowTitleShrink]} numberOfLines={1}>{title}</Text>
+            {titleRight}
+          </View>
+        ) : (
+          <Text style={styles.rowTitle} numberOfLines={1}>{title}</Text>
+        )}
         {sub ? <Text style={styles.rowSub} numberOfLines={2}>{sub}</Text> : null}
       </View>
       {right}
@@ -154,7 +171,7 @@ export function Sheet({ visible, title, sub, onClose, children }: { visible: boo
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.backdrop}>
-        <Pressable style={styles.backdropTap} accessibilityLabel="Close" onPress={onClose} />
+        <Pressable style={styles.backdropTap} accessibilityLabel={tr("Close")} onPress={onClose} />
         <View style={styles.sheet} accessibilityViewIsModal>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheetBody}>
             <Text style={styles.sheetTitle} accessibilityRole="header">{title}</Text>
@@ -191,11 +208,11 @@ export function FilterTabs<K extends string>({ items, value, onChange }: { items
 
 export function bookingChip(status: string) {
   switch (status) {
-    case "SEARCHING": return <Chip text="Searching" tone="info" />;
-    case "ASSIGNED": return <Chip text="In progress" tone="info" />;
-    case "COMPLETED": return <Chip text="Completed" tone="success" />;
-    case "NO_WORKER_AVAILABLE": return <Chip text="No worker" tone="warning" />;
-    case "CANCELLED": return <Chip text="Cancelled" tone="muted" />;
+    case "SEARCHING": return <Chip text={tr("Searching")} tone="info" />;
+    case "ASSIGNED": return <Chip text={tr("In progress")} tone="info" />;
+    case "COMPLETED": return <Chip text={tr("Completed")} tone="success" />;
+    case "NO_WORKER_AVAILABLE": return <Chip text={tr("No worker")} tone="warning" />;
+    case "CANCELLED": return <Chip text={tr("Cancelled")} tone="muted" />;
     default: return <Chip text={status} tone="muted" />;
   }
 }
@@ -232,6 +249,8 @@ export const rupees = (n: number) =>
   n >= 100000 ? `₹${(n / 100000).toFixed(1)}L` : n >= 10000 ? `₹${(n / 1000).toFixed(1)}k` : `₹${Math.round(n).toLocaleString("en-IN")}`;
 
 const useStyles = makeStyles((c) => ({
+  rowTitleLine: { flexDirection: "row", alignItems: "center", gap: 2 },
+  rowTitleShrink: { flexShrink: 1 },
   bar: {
     flexDirection: "row",
     paddingTop: 8,

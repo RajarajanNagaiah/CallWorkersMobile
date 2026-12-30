@@ -8,6 +8,7 @@ import type { ScopeReason, WorkerJob } from "../../api/types";
 import { BillLine, BookingPhoto, pickJobPhoto, SCOPE_REASON_TEXT } from "../../components/PriceLock";
 import { Banner, Button, TextField } from "../../components/ui";
 import { fonts, makeStyles, useTheme } from "../../theme";
+import { tr } from "../../i18n";
 
 const errorText = (e: unknown) => (e instanceof ApiError ? e.message : e instanceof Error ? e.message : "Something went wrong. Try again.");
 
@@ -26,12 +27,12 @@ export function StartDeadlineBanner({ job, fetchedAt }: { job: WorkerJob; fetche
   return (
     <View style={[styles.deadline, { backgroundColor: low ? colors.errorBg : colors.warningBg }]}
       accessible accessibilityRole="timer" accessibilityLiveRegion="polite"
-      accessibilityLabel={left > 0 ? `Tap I'm on my way within ${left} seconds` : "Time is over"}>
+      accessibilityLabel={left > 0 ? `Tap I'm on my way within ${left} seconds` : tr("Time is over")}>
       <Text style={[styles.deadlineTime, { color: low ? colors.danger : colors.warning }]}>{left > 0 ? time : "0:00"}</Text>
       <Text style={styles.deadlineText}>
         {left > 0
-          ? "Tap “I'm on my way” before this time ends, or the job goes to another worker and you get a strike."
-          : "Time is over. The job may be moving to another worker."}
+          ? tr("Tap “I'm on my way” before this time ends, or the job goes to another worker and you get a strike.")
+          : tr("Time is over. The job may be moving to another worker.")}
       </Text>
     </View>
   );
@@ -100,42 +101,42 @@ function BillsSection({ job, onDone }: { job: WorkerJob; onDone: (j: WorkerJob) 
 
   return (
     <View style={styles.box}>
-      <Text style={styles.title}>Materials</Text>
-      <Text style={styles.hint}>Not part of your price. If you bought materials for this job, add the shop bill: the customer approves it and pays it at cost.</Text>
+      <Text style={styles.title}>{tr("Materials")}</Text>
+      <Text style={styles.hint}>{tr("Not part of your price. If you bought materials for this job, add the shop bill: the customer approves it and pays it at cost.")}</Text>
       {bills.map((b) => (
         <BillLine key={b.billId} bookingId={job.bookingId} bill={b}>
           {b.status === "PENDING" ? (
-            <Button title="Withdraw" variant="link" onPress={() => withdraw.mutate(b.billId)}
+            <Button title={tr("Withdraw")} variant="link" onPress={() => withdraw.mutate(b.billId)}
               loading={withdraw.isPending && withdraw.variables === b.billId} />
           ) : null}
         </BillLine>
       ))}
       {bills.some((b) => b.status === "PENDING") ? (
-        <Text style={styles.hint}>You can complete the job after the customer answers the bill.</Text>
+        <Text style={styles.hint}>{tr("You can complete the job after the customer answers the bill.")}</Text>
       ) : null}
       {withdraw.error ? <Banner tone="error" text={withdraw.error.message} /> : null}
 
       {open ? (
         <View style={styles.form}>
-          <TextField label="Bill amount (₹)" value={amount} onChangeText={setAmount} keyboardType="number-pad" maxLength={6} />
-          <TextField label="What did you buy? (optional)" placeholder="e.g. Tap washer, PVC pipe" value={note} onChangeText={setNote} maxLength={200} />
+          <TextField label={tr("Bill amount (₹)")} value={amount} onChangeText={setAmount} keyboardType="number-pad" maxLength={6} />
+          <TextField label={tr("What did you buy? (optional)")} placeholder={tr("e.g. Tap washer, PVC pipe")} value={note} onChangeText={setNote} maxLength={200} />
           {photoId ? (
             <View style={styles.photoRow}>
-              <BookingPhoto bookingId={job.bookingId} attachmentId={photoId} label="Bill photo" />
-              <Button title="Change photo" variant="link" onPress={() => void takePhoto()} loading={photoBusy} />
+              <BookingPhoto bookingId={job.bookingId} attachmentId={photoId} label={tr("Bill photo")} />
+              <Button title={tr("Change photo")} variant="link" onPress={() => void takePhoto()} loading={photoBusy} />
             </View>
           ) : (
-            <Button title="Add bill photo" variant="secondary" onPress={() => void takePhoto()} loading={photoBusy} />
+            <Button title={tr("Add bill photo")} variant="secondary" onPress={() => void takePhoto()} loading={photoBusy} />
           )}
           {problem ? <Banner tone="error" text={problem} /> : null}
           {add.error ? <Banner tone="error" text={add.error.message} /> : null}
           <View style={styles.row}>
-            <Button title="Cancel" variant="secondary" onPress={() => setOpen(false)} style={styles.flex} />
-            <Button title="Send to customer" onPress={submit} loading={add.isPending} disabled={photoBusy} style={styles.flex} />
+            <Button title={tr("Cancel")} variant="secondary" onPress={() => setOpen(false)} style={styles.flex} />
+            <Button title={tr("Send to customer")} onPress={submit} loading={add.isPending} disabled={photoBusy} style={styles.flex} />
           </View>
         </View>
       ) : p.canAddMaterialBill ? (
-        <Button title="Add materials bill" variant="secondary" onPress={() => { setProblem(null); setOpen(true); }} />
+        <Button title={tr("Add materials bill")} variant="secondary" onPress={() => { setProblem(null); setOpen(true); }} />
       ) : null}
     </View>
   );
@@ -191,20 +192,19 @@ function ScopeSection({ job, onDone }: { job: WorkerJob; onDone: (j: WorkerJob) 
   if (report) {
     return (
       <View style={[styles.box, { borderColor: colors.warning, borderWidth: 1 }]}>
-        <Text style={styles.title}>Waiting for the customer</Text>
+        <Text style={styles.title}>{tr("Waiting for the customer")}</Text>
         <Text style={styles.hint}>
-          You said: {SCOPE_REASON_TEXT[report.reason] ?? report.reason}{report.note ? ` – “${report.note}”` : ""}. Start waits until the customer chooses.
-        </Text>
+          {tr("You said:")}{" "}{SCOPE_REASON_TEXT[report.reason] ?? report.reason}{report.note ? ` – “${report.note}”` : ""}{tr(". Start waits until the customer chooses.")}</Text>
         {withdraw.error ? <Banner tone="error" text={withdraw.error.message} /> : null}
-        <Button title="Withdraw – do the described work" variant="link" onPress={() => withdraw.mutate()} loading={withdraw.isPending} />
+        <Button title={tr("Withdraw – do the described work")} variant="link" onPress={() => withdraw.mutate()} loading={withdraw.isPending} />
       </View>
     );
   }
 
   return open ? (
     <View style={styles.box}>
-      <Text style={styles.title}>The job is different</Text>
-      <Text style={styles.hint}>The agreed price does not change. Tell the customer what you found:</Text>
+      <Text style={styles.title}>{tr("The job is different")}</Text>
+      <Text style={styles.hint}>{tr("The agreed price does not change. Tell the customer what you found:")}</Text>
       <View style={styles.chips}>
         {REASONS.map((r) => (
           <Pressable key={r} accessibilityRole="radio" accessibilityState={{ selected: reason === r }} onPress={() => setReason(r)}
@@ -213,24 +213,24 @@ function ScopeSection({ job, onDone }: { job: WorkerJob; onDone: (j: WorkerJob) 
           </Pressable>
         ))}
       </View>
-      <TextField label={reason === "OTHER" ? "What is different?" : "Details (optional)"} value={note} onChangeText={setNote} maxLength={500} multiline />
+      <TextField label={reason === "OTHER" ? tr("What is different?") : tr("Details (optional)")} value={note} onChangeText={setNote} maxLength={500} multiline tamil />
       {photoId ? (
         <View style={styles.photoRow}>
-          <BookingPhoto bookingId={job.bookingId} attachmentId={photoId} label="Photo of the work" />
-          <Button title="Change photo" variant="link" onPress={() => void takePhoto()} loading={photoBusy} />
+          <BookingPhoto bookingId={job.bookingId} attachmentId={photoId} label={tr("Photo of the work")} />
+          <Button title={tr("Change photo")} variant="link" onPress={() => void takePhoto()} loading={photoBusy} />
         </View>
       ) : (
-        <Button title="Add a photo (optional)" variant="link" onPress={() => void takePhoto()} loading={photoBusy} />
+        <Button title={tr("Add a photo (optional)")} variant="link" onPress={() => void takePhoto()} loading={photoBusy} />
       )}
       {problem ? <Banner tone="error" text={problem} /> : null}
       {send.error ? <Banner tone="error" text={send.error.message} /> : null}
       <View style={styles.row}>
-        <Button title="Cancel" variant="secondary" onPress={() => setOpen(false)} style={styles.flex} />
-        <Button title="Send" onPress={submit} loading={send.isPending} disabled={photoBusy} style={styles.flex} />
+        <Button title={tr("Cancel")} variant="secondary" onPress={() => setOpen(false)} style={styles.flex} />
+        <Button title={tr("Send")} onPress={submit} loading={send.isPending} disabled={photoBusy} style={styles.flex} />
       </View>
     </View>
   ) : (
-    <Button title="Job is different from the description" variant="link" onPress={() => { setProblem(null); setOpen(true); }} />
+    <Button title={tr("Job is different from the description")} variant="link" onPress={() => { setProblem(null); setOpen(true); }} />
   );
 }
 

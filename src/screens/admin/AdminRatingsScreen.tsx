@@ -12,6 +12,7 @@ import { Banner, Loading } from "../../components/ui";
 import type { AdminStackParamList } from "../../navigation/types";
 import { fonts, makeStyles } from "../../theme";
 import { FilterTabs, fmtTime } from "./adminKit";
+import { tr } from "../../i18n";
 
 type Props = NativeStackScreenProps<AdminStackParamList, "AdminRatings">;
 type Filter = "ALL" | "LOW" | "MID" | "HIGH";
@@ -29,7 +30,7 @@ export function AdminRatingsScreen({ navigation }: Props) {
   const f = FILTERS.find((x) => x.key === filter)!;
   const list = useQuery<AdminRatings, ApiError>({ queryKey: ["admin", "ratings", filter], queryFn: () => listRatings(f.q) });
 
-  if (list.isPending && !list.data) return <Loading text="Loading ratings…" />;
+  if (list.isPending && !list.data) return <Loading text={tr("Loading ratings…")} />;
   const s = list.data?.summary;
   const dist = s ? [s.fiveStar, s.fourStar, s.threeStar, s.twoStar, s.oneStar] : [];
 
@@ -41,7 +42,7 @@ export function AdminRatingsScreen({ navigation }: Props) {
           <View style={styles.avgBox}>
             <Text style={styles.avg}>{s.average != null ? s.average.toFixed(1) : "—"}</Text>
             <StarRow value={Math.round(s.average ?? 0)} size={14} />
-            <Text style={styles.muted}>{s.total} rating{s.total === 1 ? "" : "s"}</Text>
+            <Text style={styles.muted}>{s.total} {tr("rating")}{s.total === 1 ? "" : "s"}</Text>
           </View>
           <View style={styles.bars}>
             {dist.map((n, i) => (
@@ -57,7 +58,7 @@ export function AdminRatingsScreen({ navigation }: Props) {
 
       <FilterTabs items={FILTERS} value={filter} onChange={setFilter} />
 
-      {list.data?.items.length === 0 ? <Banner tone="info" text="No ratings here." /> : null}
+      {list.data?.items.length === 0 ? <Banner tone="info" text={tr("No ratings here.")} /> : null}
       {list.data?.items.map((r) => (
         <Pressable
           key={r.ratingId}
@@ -72,7 +73,7 @@ export function AdminRatingsScreen({ navigation }: Props) {
           </View>
           {r.comment ? <Text style={styles.comment}>{r.comment}</Text> : null}
           <Text style={styles.muted}>
-            {r.workerName || "Worker"} ({r.categoryName}) · rated by {r.customerName || "customer"}{r.bookingId ? ` · #${r.bookingId}` : ""}
+            {r.workerName || tr("Worker")} ({r.categoryName}{tr(") · rated by")}{" "}{r.customerName || tr("customer")}{r.bookingId ? ` · #${r.bookingId}` : ""}
           </Text>
         </Pressable>
       ))}

@@ -8,6 +8,7 @@ import { cancelPriceChange, requestPriceChange } from "../../api/worker";
 import { priceParts } from "../../components/PriceLock";
 import { Banner, Button, TextField } from "../../components/ui";
 import { fonts, makeStyles } from "../../theme";
+import { tr } from "../../i18n";
 
 const money = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 const REASONS = ["More work than shown", "Extra parts needed", "Bigger size / more items"];
@@ -54,41 +55,41 @@ export function JobPricePanel({ job, onDone }: { job: WorkerJob; onDone: (j: Wor
       <View style={styles.row}>
         <View style={styles.flex}>
           <Text style={styles.label}>
-            {p.visitOnly ? (travel != null ? "Travel charge only" : "Visit charge only") : seeFirst ? "Price" : p.priceLocked ? "Locked price" : "Agreed price"}
+            {p.visitOnly ? (travel != null ? tr("Travel charge only") : tr("Visit charge only")) : seeFirst ? tr("Price") : p.priceLocked ? tr("Locked price") : tr("Agreed price")}
           </Text>
           <Text style={styles.amount}>
             {p.visitOnly && (p.finalAmount ?? p.visitCharge) != null ? money((p.finalAmount ?? p.visitCharge)!)
-              : p.agreedAmount != null ? money(p.agreedAmount) : "Give it at the place"}
+              : p.agreedAmount != null ? money(p.agreedAmount) : tr("Give it at the place")}
           </Text>
           {parts && !p.visitOnly ? <Text style={styles.side}>{parts}</Text> : null}
         </View>
-        {p.visitCharge != null && !p.visitOnly && travel == null ? <Text style={styles.side}>Visit {money(p.visitCharge)}</Text> : null}
-        {seeFirst && travel != null ? <Text style={styles.side}>Travel {money(travel)}</Text> : null}
+        {p.visitCharge != null && !p.visitOnly && travel == null ? <Text style={styles.side}>{tr("Visit")}{" "}{money(p.visitCharge)}</Text> : null}
+        {seeFirst && travel != null ? <Text style={styles.side}>{tr("Travel")}{" "}{money(travel)}</Text> : null}
       </View>
       {p.priceLocked && !p.visitOnly ? (
         <Text style={styles.hint}>
-          Locked – no change until the job is completed.{(p.materialsApproved ?? 0) > 0 ? ` Approved materials ${money(p.materialsApproved!)}; customer pays ${money(p.totalToPay ?? 0)}.` : ""}
+          {tr("Locked – no change until the job is completed.")}{(p.materialsApproved ?? 0) > 0 ? ` Approved materials ${money(p.materialsApproved!)}; customer pays ${money(p.totalToPay ?? 0)}.` : ""}
         </Text>
       ) : null}
 
       {pending ? (
         <>
           <Banner tone="info" text={`Waiting for the customer to approve ${money(pending.newAmount)} – “${pending.reason}”.`} />
-          <Button title="Withdraw new price" variant="link" loading={withdraw.isPending} onPress={() => withdraw.mutate()} />
+          <Button title={tr("Withdraw new price")} variant="link" loading={withdraw.isPending} onPress={() => withdraw.mutate()} />
         </>
       ) : seeFirst && !open ? (
         <>
-          <Text style={styles.hint}>Look at the work, then tell the customer your price. You can start after they approve it.</Text>
-          <Button title="Tell your price" onPress={() => { setAmount(""); setReason("Price after seeing the work"); setOpen(true); }} />
+          <Text style={styles.hint}>{tr("Look at the work, then tell the customer your price. You can start after they approve it.")}</Text>
+          <Button title={tr("Tell your price")} onPress={() => { setAmount(""); setReason("Price after seeing the work"); setOpen(true); }} />
         </>
       ) : p.canChangePrice && !open ? (
-        <Button title="Change price" variant="secondary" onPress={() => { setAmount(""); setReason(""); setProblem(null); setOpen(true); }} />
+        <Button title={tr("Change price")} variant="secondary" onPress={() => { setAmount(""); setReason(""); setProblem(null); setOpen(true); }} />
       ) : null}
 
       {open ? (
         <View style={styles.form}>
-          <TextField label={seeFirst && travel != null ? "Your labour price (₹)" : "New price (₹)"} value={amount} onChangeText={setAmount} keyboardType="number-pad" maxLength={6} />
-          <TextField label="Reason (customer sees this)" value={reason} onChangeText={setReason} maxLength={500} />
+          <TextField label={seeFirst && travel != null ? tr("Your labour price (₹)") : tr("New price (₹)")} value={amount} onChangeText={setAmount} keyboardType="number-pad" maxLength={6} />
+          <TextField label={tr("Reason (customer sees this)")} value={reason} onChangeText={setReason} maxLength={500} />
           {!seeFirst ? (
             <View style={styles.chips}>
               {REASONS.map((r) => (
@@ -97,16 +98,16 @@ export function JobPricePanel({ job, onDone }: { job: WorkerJob; onDone: (j: Wor
             </View>
           ) : null}
           {seeFirst && travel != null ? (
-            <Text style={styles.hint}>Travel {money(travel)} is added by the app. Once the customer approves, the price is locked.</Text>
+            <Text style={styles.hint}>{tr("Travel")}{" "}{money(travel)} {tr("is added by the app. Once the customer approves, the price is locked.")}</Text>
           ) : null}
           {p.visitCharge != null ? (
-            <Text style={styles.hint}>If the customer refuses, the job ends and they pay only the {travel != null ? "travel" : "visit"} charge {money(p.visitCharge)}.</Text>
+            <Text style={styles.hint}>{tr("If the customer refuses, the job ends and they pay only the")}{" "}{travel != null ? tr("travel") : tr("visit")} {tr("charge")}{" "}{money(p.visitCharge)}.</Text>
           ) : null}
           {problem ? <Banner tone="error" text={problem} /> : null}
           {send.error ? <Banner tone="error" text={send.error.message} /> : null}
           <View style={styles.row}>
-            <Button title="Cancel" variant="secondary" onPress={() => setOpen(false)} style={styles.flex} />
-            <Button title="Send to customer" loading={send.isPending} onPress={submit} style={styles.flex} />
+            <Button title={tr("Cancel")} variant="secondary" onPress={() => setOpen(false)} style={styles.flex} />
+            <Button title={tr("Send to customer")} loading={send.isPending} onPress={submit} style={styles.flex} />
           </View>
         </View>
       ) : null}

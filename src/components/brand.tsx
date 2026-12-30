@@ -2,14 +2,16 @@ import { useNavigation } from "@react-navigation/native";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, Defs, G, LinearGradient, Path, Stop } from "react-native-svg";
 
-import { useSettingsStore } from "../store/settingsStore";
+import { SettingsMenuButton } from "./SettingsMenu";
 import { fonts, makeStyles, useTheme } from "../theme";
+import { tr } from "../i18n";
 
 /* ------------------------------------------------------------------ icons (stroke, 24×24) */
 
 const ICONS = {
   dashboard: ["M4 4h7v7H4z", "M13 4h7v7h-7z", "M4 13h7v7H4z", "M13 13h7v7h-7z"],
   users: ["M16 21a6 6 0 0 0-12 0", "M10 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8z", "M22 21a5 5 0 0 0-5-5", "M16 4.2a4 4 0 0 1 0 7.6"],
+  chart: ["M4 20V11", "M10 20V5", "M16 20v-8", "M3 20h18"],
   rupee: ["M7 4h11", "M7 9h11", "M7 4c5 0 7.5 1.6 7.5 5S12 14 7 14l8 7"],
   more: ["M5 12h.01", "M12 12h.01", "M19 12h.01"],
   star: ["M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"],
@@ -50,7 +52,9 @@ const ICONS = {
   pause: ["M7 4h3v16H7z", "M14 4h3v16h-3z"],
   stop: ["M6 6h12v12H6z"],
   trash: ["M4 7h16", "M10 11v6M14 11v6", "M6 7l1 13h10l1-13", "M9 7V4h6v3"],
-  plus: ["M12 5v14M5 12h14"]
+  plus: ["M12 5v14M5 12h14"],
+  info: ["M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z", "M12 16v-4", "M12 8h.01"],
+  gear: ["M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z", "M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"]
 } as const;
 
 export type IconName = keyof typeof ICONS;
@@ -94,7 +98,7 @@ export function ProgressSteps({ steps }: { steps: { label: string; state: "done"
   return (
     <View accessibilityRole="list">
       {steps.map((s) => (
-        <View key={s.label} style={styles.stepRow} accessible accessibilityLabel={`${s.label}: ${s.state === "done" ? "done" : s.state === "now" ? "now" : "next"}`}>
+        <View key={s.label} style={styles.stepRow} accessible accessibilityLabel={`${s.label}: ${s.state === "done" ? tr("done") : s.state === "now" ? tr("now") : tr("next")}`}>
           <View style={[styles.stepDot, s.state === "done" && styles.stepDotDone, s.state === "now" && styles.stepDotNow]}>
             {s.state === "done" ? <Icon name="check" size={12} color={colors.background} strokeWidth={3.4} /> : null}
           </View>
@@ -131,10 +135,10 @@ export function BrandMark({ size = 34 }: { size?: number }) {
 export function BrandLogo() {
   const styles = useStyles();
   return (
-    <View style={styles.logo} accessible accessibilityRole="header" accessibilityLabel="MaasilV">
+    <View style={styles.logo} accessible accessibilityRole="header" accessibilityLabel={tr("MaasilV")}>
       <BrandMark />
       <Text style={styles.wordmark}>
-        Maasil<Text style={styles.wordmarkV}>V</Text>
+        {tr("Maasil")}<Text style={styles.wordmarkV}>V</Text>
       </Text>
     </View>
   );
@@ -142,31 +146,9 @@ export function BrandLogo() {
 
 /* ------------------------------------------------------------------ light / dark toggle */
 
+/** Top-right ⚙: language, Day / Night, colours, text size, font (was the sun / moon toggle). */
 export function ThemeToggle() {
-  const styles = useStyles();
-  const { colors, dark } = useTheme();
-  const setThemeName = useSettingsStore((s) => s.setThemeName);
-  const option = (name: "light" | "dark", icon: IconName, label: string) => {
-    const selected = (name === "dark") === dark;
-    return (
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        accessibilityState={{ selected }}
-        onPress={() => setThemeName(name)}
-        style={[styles.toggleOption, selected && styles.toggleOptionOn]}
-        hitSlop={4}
-      >
-        <Icon name={icon} size={18} color={selected ? colors.link : colors.muted} />
-      </Pressable>
-    );
-  };
-  return (
-    <View style={styles.toggle} accessibilityLabel="Theme">
-      {option("light", "sun", "Light theme")}
-      {option("dark", "moon", "Dark theme")}
-    </View>
-  );
+  return <SettingsMenuButton />;
 }
 
 /* ------------------------------------------------------------------ header back button */
@@ -179,7 +161,7 @@ export function HeaderBackButton() {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Back"
+      accessibilityLabel={tr("Back")}
       onPress={() => navigation.goBack()}
       hitSlop={8}
       style={({ pressed }) => [styles.back, pressed && styles.backPressed]}
@@ -237,7 +219,7 @@ export function StepBars({ step, total }: { step: number; total: number }) {
       {Array.from({ length: total }, (_, i) => (
         <View key={i} style={[styles.stepBar, i < step && styles.stepBarOn]} />
       ))}
-      <Text style={styles.stepText}>Step {step} of {total}</Text>
+      <Text style={styles.stepText}>{tr("Step")}{" "}{step} {tr("of")}{" "}{total}</Text>
     </View>
   );
 }

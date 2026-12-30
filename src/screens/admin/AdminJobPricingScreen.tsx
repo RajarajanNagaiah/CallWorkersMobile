@@ -3,12 +3,15 @@ import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 
 import { getDispatchSettings, updateDispatchSetting } from "../../api/admin";
+import { describeNextChange, isCancelledChange } from "../../admin/changeGuard";
+import { InfoTip } from "../../admin/InfoTip";
 import type { ApiError } from "../../api/client";
 import type { DispatchSettingItem, DispatchSettingsResponse } from "../../api/types";
 import { Screen } from "../../components/Screen";
 import { Banner, Button, Loading, TextField } from "../../components/ui";
 import { fonts, makeStyles, useTheme } from "../../theme";
 import { SectionTitle, Sheet } from "./adminKit";
+import { tr } from "../../i18n";
 
 const KEY = ["admin", "dispatch-settings"];
 
@@ -82,17 +85,22 @@ export function AdminJobPricingScreen() {
   const settings = useQuery<DispatchSettingsResponse, ApiError>({ queryKey: KEY, queryFn: getDispatchSettings });
 
   const save = useMutation<DispatchSettingsResponse, ApiError, { key: string; value: string; label: string; reason: string }>({
-    mutationFn: (v) => updateDispatchSetting(v.key, v.value, v.reason),
+    mutationFn: (v) => {
+      const now = settings.data?.settings.find((s) => s.key === v.key)?.effectiveValue;
+      const text = (x: string | undefined) => (x === "1" ? "ON" : x === "0" && v.reason.startsWith("Turned") ? "OFF" : x ?? "—");
+      describeNextChange({ setting: v.label, screen: "Job details & pricing", from: text(now), to: text(v.value) });
+      return updateDispatchSetting(v.key, v.value, "");
+    },
     onMutate: () => setNotice(null),
     onSuccess: (data, v) => {
       queryClient.setQueryData(KEY, data);
       setNotice({ tone: "success", text: `${v.label} saved. The app uses it within a minute.` });
       setEditing(null);
     },
-    onError: (e) => setNotice({ tone: "error", text: e.message })
+    onError: (e) => setNotice(isCancelledChange(e) ? null : { tone: "error", text: e.message })
   });
 
-  if (settings.isPending) return <Loading text="Loading settings…" />;
+  if (settings.isPending) return <Loading text={tr("Loading settings…")} />;
   const items = new Map((settings.data?.settings ?? []).map((s) => [s.key, s]));
   const val = (k: string) => items.get(k)?.effectiveValue ?? "";
   const on = (k: string) => val(k) === "1";
@@ -120,7 +128,19 @@ export function AdminJobPricingScreen() {
         return (
           <View key={row.key} style={[styles.row, i > 0 && styles.rowLine, !enabled && styles.dim]}>
             <View style={styles.rowMain}>
-              <Text style={styles.rowTitle}>{row.title}</Text>
+              <View style={styles.titleLine}>
+                <Text style={styles.rowTitle}>{row.title}</Text>
+                <InfoTip tip={{
+                  title: row.title,
+                  what: item.description || row.sub || row.title,
+                  when: row.sub,
+                  facts: [
+                    { k: "Now", v: row.kind === "toggle" ? (item.effectiveValue === "1" ? "ON" : "OFF") : `${item.effectiveValue}${row.unit ? ` ${row.unit}` : ""}` },
+                    { k: "Default", v: row.kind === "toggle" ? (item.defaultValue === "1" ? "ON" : "OFF") : item.defaultValue },
+                    ...(row.kind === "number" ? [{ k: "Allowed", v: `${item.min}–${item.max}` }] : [])
+                  ]
+                }} onChange={row.kind === "toggle" ? () => flip(row) : () => openNumber(row)} />
+              </View>
               {row.sub ? <Text style={styles.rowSub}>{row.sub}</Text> : null}
             </View>
             {row.kind === "toggle" ? (
@@ -144,50 +164,48 @@ export function AdminJobPricingScreen() {
 
       <View style={[styles.box, styles.master]}>
         <View style={styles.rowMain}>
-          <Text style={styles.masterTitle}>Job details</Text>
-          <Text style={styles.rowSub}>Customer describes the job with text, voice and photos before “Find worker”.</Text>
+          <Text style={styles.masterTitle}>{tr("Job details")}</Text>
+          <Text style={styles.rowSub}>{tr("Customer describes the job with text, voice and photos before “Find worker”.")}</Text>
         </View>
-        <Toggle on={on("JobDetailsEnabled")} busy={busyKey === "JobDetailsEnabled"} label="Job details"
+        <Toggle on={on("JobDetailsEnabled")} busy={busyKey === "JobDetailsEnabled"} label={tr("Job details")}
           onPress={() => flip({ key: "JobDetailsEnabled", title: "Job details", kind: "toggle" })} />
       </View>
       {render(JOB_DETAILS, jobDetailsOn)}
-      {!jobDetailsOn ? <Text style={styles.hint}>These work when Job details is on.</Text> : null}
+      {!jobDetailsOn ? <Text style={styles.hint}>{tr("These work when Job details is on.")}</Text> : null}
 
-      <SectionTitle title="Price mode" />
+      <SectionTitle title={tr("Price mode")} />
       <PriceMode value={val("PriceMode")} busy={busyKey === "PriceMode"}
         onChange={(v) => save.mutate({ key: "PriceMode", value: v, label: "Price mode", reason: `Price mode set to ${v === "0" ? "Off" : v === "1" ? "A" : "B"}` })} />
       <Text style={styles.hint}>
         {PRICE_MODES_READY
-          ? "Off = first worker to accept gets the job. A = the first worker's price, the customer accepts or asks another. B = several prices, the customer chooses. A booking keeps the mode it started with."
-          : "Off = first worker to accept gets the job, no price. A and B start working in a coming update."}
+          ? tr("Off = first worker to accept gets the job. A = the first worker's price, the customer accepts or asks another. B = several prices, the customer chooses. A booking keeps the mode it started with.")
+          : tr("Off = first worker to accept gets the job, no price. A and B start working in a coming update.")}
       </Text>
       {render(PRICING, pricingOn)}
-      {!pricingOn ? <Text style={styles.hint}>These work when a price mode (A or B) is on.</Text> : null}
+      {!pricingOn ? <Text style={styles.hint}>{tr("These work when a price mode (A or B) is on.")}</Text> : null}
 
-      <SectionTitle title="Price lock & travel" />
+      <SectionTitle title={tr("Price lock & travel")} />
       {render(PRICE_LOCK, true)}
       <Text style={styles.hint}>
-        The price locks when the customer accepts (or approves the “see first” price). No extra amount until the job is
-        completed; only material bills the customer approves are added at cost.
-      </Text>
+        {tr("The price locks when the customer accepts (or approves the “see first” price). No extra amount until the job is completed; only material bills the customer approves are added at cost.")}</Text>
 
-      <SectionTitle title="Payments" />
+      <SectionTitle title={tr("Payments")} />
       {render(PAYMENTS, true)}
-      <Text style={styles.hint}>Job money goes directly to the worker (cash / UPI). MaasilV only records both answers; income is the subscription.</Text>
+      <Text style={styles.hint}>{tr("Job money goes directly to the worker (cash / UPI). MaasilV only records both answers; income is the subscription.")}</Text>
 
-      <SectionTitle title="Launch areas" />
+      <SectionTitle title={tr("Launch areas")} />
       {render(AREAS, true)}
-      <Text style={styles.hint}>Turn each area on or off in More → Launch areas.</Text>
-      <Text style={styles.hint}>Every change is kept in the dispatch settings history with your name.</Text>
+      <Text style={styles.hint}>{tr("Turn each area on or off in More → Launch areas.")}</Text>
+      <Text style={styles.hint}>{tr("Every change is kept in the dispatch settings history with your name.")}</Text>
 
       <Sheet visible={!!editing} onClose={() => setEditing(null)} title={editing?.row.title ?? ""}
         sub={editing ? `Allowed ${editing.item.min}–${editing.item.max}. Default ${editing.item.defaultValue}.` : undefined}>
         {save.error && editing ? <Banner tone="error" text={save.error.message} /> : null}
         <TextField label={`New value${editing?.row.unit ? ` (${editing.row.unit})` : ""}`} value={value}
           onChangeText={(t) => setValue(t.replace(/\D/g, ""))} keyboardType="number-pad" maxLength={4} />
-        <Button title="Save" loading={save.isPending} disabled={!value || save.isPending}
+        <Button title={tr("Save")} loading={save.isPending} disabled={!value || save.isPending}
           onPress={() => editing && save.mutate({ key: editing.row.key, value, label: editing.row.title, reason: `${editing.row.title} set to ${value} in Job details & pricing` })} />
-        <Button title="Cancel" variant="link" onPress={() => setEditing(null)} />
+        <Button title={tr("Cancel")} variant="link" onPress={() => setEditing(null)} />
       </Sheet>
     </Screen>
   );
@@ -231,6 +249,7 @@ function PriceMode({ value, busy, onChange }: { value: string; busy: boolean; on
 }
 
 const useStyles = makeStyles((c) => ({
+  titleLine: { flexDirection: "row", alignItems: "center", gap: 2, flexWrap: "wrap" },
   box: { paddingHorizontal: 14, borderRadius: 18, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border },
   master: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14 },
   masterTitle: { fontFamily: fonts.extrabold, fontSize: 17, color: c.text },

@@ -4,6 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { BrandLogo, CornerRings, Icon, ThemeToggle } from "../../components/brand";
 import { makeStyles, useTheme } from "../../theme";
+import { tr } from "../../i18n";
 
 /**
  * Login steps (approved "Nearby Pulse" mockups): own top bar – logo or back button on the left,
@@ -32,7 +33,7 @@ export function AuthLayout({
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.topBar}>
             {onBack ? (
-              <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} style={styles.back} hitSlop={6}>
+              <Pressable accessibilityRole="button" accessibilityLabel={tr("Back")} onPress={onBack} style={styles.back} hitSlop={6}>
                 <Icon name="arrowLeft" size={20} color={colors.text} strokeWidth={2.2} />
               </Pressable>
             ) : (

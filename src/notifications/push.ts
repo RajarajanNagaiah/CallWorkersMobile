@@ -18,6 +18,8 @@ import { useAuthStore } from "../store/authStore";
 /** Android channels – ids must match NotificationChannels on the server. */
 export const CHANNELS = {
   jobInvitations: "job_invitations",
+  /** Same, with a 15-second ringing sound. Android never lets an app change a channel's sound, hence a new id. */
+  jobAlerts: "job_alerts_v2",
   jobUpdates: "job_updates",
   bookingUpdates: "booking_updates",
   accountUpdates: "account_updates",
@@ -79,6 +81,17 @@ export function ensureChannels() {
       sound: "job_alert.wav",
       enableVibrate: true,
       vibrationPattern: [0, 400, 200, 400, 200, 400],
+      lockscreenVisibility: AndroidNotificationVisibility.PUBLIC
+    });
+    await Notifications.setNotificationChannelAsync(CHANNELS.jobAlerts, {
+      name: "New job alerts (ringing)",
+      description: "Rings for 15 seconds when a job near you is offered, also on a locked phone. Keep this loud.",
+      importance: AndroidImportance.MAX,
+      sound: "job_alert_long.wav",
+      enableVibrate: true,
+      vibrationPattern: [0, 700, 300, 700, 300, 700, 300, 700, 300, 700],
+      enableLights: true,
+      lightColor: "#FF8A3D",
       lockscreenVisibility: AndroidNotificationVisibility.PUBLIC
     });
     await Notifications.setNotificationChannelAsync(CHANNELS.jobUpdates, {

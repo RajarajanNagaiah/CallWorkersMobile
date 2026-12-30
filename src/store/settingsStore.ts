@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
 import { DEFAULT_API_URL } from "../config/env";
+import type { AccentName, FontStyleName, TextSize } from "../theme";
 import { secureStorage } from "../utils/secureStorage";
 
 interface SettingsState {
@@ -9,10 +10,24 @@ interface SettingsState {
   apiBaseUrlOverride: string | null;
   /** Light / Dark look chosen by the user (top-right sun / moon toggle). Saved on the phone. */
   themeName: "light" | "dark";
+  /** ⚙ menu: app language, colour, text size, font. Saved on the phone. */
+  language: "en" | "ta";
+  /** true once the person chose a language (first-open screen shown only before that). */
+  languageChosen: boolean;
+  accent: AccentName;
+  textSize: TextSize;
+  fontStyle: FontStyleName;
+  setLanguage: (l: "en" | "ta") => void;
+  setAccent: (a: AccentName) => void;
+  setTextSize: (t: TextSize) => void;
+  setFontStyle: (f: FontStyleName) => void;
+  /** Worker ticked "battery saver is off" on the job-alert check screen. */
+  alertBatteryChecked: boolean;
   /** true once the stored settings were read (screens wait for it). */
   hydrated: boolean;
   setApiBaseUrlOverride: (url: string | null) => void;
   setThemeName: (name: "light" | "dark") => void;
+  setAlertBatteryChecked: (v: boolean) => void;
 }
 
 export const useSettingsStore = create<SettingsState>()(
@@ -20,14 +35,28 @@ export const useSettingsStore = create<SettingsState>()(
     (set) => ({
       apiBaseUrlOverride: null,
       themeName: "light",
+      alertBatteryChecked: false,
+      language: "en",
+      languageChosen: false,
+      accent: "orange",
+      textSize: "m",
+      fontStyle: "jakarta",
+      setLanguage: (l) => set({ language: l, languageChosen: true }),
+      setAccent: (a) => set({ accent: a }),
+      setTextSize: (t) => set({ textSize: t }),
+      setFontStyle: (f) => set({ fontStyle: f }),
       hydrated: false,
       setApiBaseUrlOverride: (url) => set({ apiBaseUrlOverride: url }),
-      setThemeName: (name) => set({ themeName: name })
+      setThemeName: (name) => set({ themeName: name }),
+      setAlertBatteryChecked: (v) => set({ alertBatteryChecked: v })
     }),
     {
       name: "cw.settings",
       storage: createJSONStorage(() => secureStorage),
-      partialize: (s) => ({ apiBaseUrlOverride: s.apiBaseUrlOverride, themeName: s.themeName }),
+      partialize: (s) => ({
+        apiBaseUrlOverride: s.apiBaseUrlOverride, themeName: s.themeName, alertBatteryChecked: s.alertBatteryChecked,
+        language: s.language, languageChosen: s.languageChosen, accent: s.accent, textSize: s.textSize, fontStyle: s.fontStyle
+      }),
       // Reactive flag (persist.hasHydrated() alone does not re-render the navigator). Also set on read errors.
       onRehydrateStorage: () => () => useSettingsStore.setState({ hydrated: true })
     }

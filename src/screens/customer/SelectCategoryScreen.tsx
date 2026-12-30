@@ -12,6 +12,7 @@ import { Screen } from "../../components/Screen";
 import type { CustomerStackParamList } from "../../navigation/types";
 import { useBookingDraft } from "../../store/bookingDraftStore";
 import { fonts, makeStyles, useTheme } from "../../theme";
+import { tr } from "../../i18n";
 
 type Props = NativeStackScreenProps<CustomerStackParamList, "SelectCategory">;
 
@@ -37,7 +38,7 @@ export function SelectCategoryScreen({ navigation }: Props) {
 
   const groups = useMemo(() => buildGroups(categories.data ?? [], filter), [categories.data, filter]);
 
-  if (categories.isPending) return <Loading text="Loading services…" />;
+  if (categories.isPending) return <Loading text={tr("Loading services…")} />;
 
   const choose = (c: Category) => {
     setCategory({ categoryId: c.categoryId, categoryName: c.categoryName });
@@ -49,16 +50,16 @@ export function SelectCategoryScreen({ navigation }: Props) {
       {categories.error ? (
         <>
           <Banner tone="error" text={categories.error.message} />
-          <Button title="Try again" variant="secondary" onPress={() => categories.refetch()} />
+          <Button title={tr("Try again")} variant="secondary" onPress={() => categories.refetch()} />
         </>
       ) : null}
 
       <View style={styles.search}>
         <Icon name="search" size={20} color={colors.muted} />
         <TextInput
-          accessibilityLabel="Search services"
+          accessibilityLabel={tr("Search services")}
           style={styles.searchInput}
-          placeholder="Search e.g. plumber, electrician"
+          placeholder={tr("Search e.g. plumber, electrician")}
           placeholderTextColor={colors.muted}
           value={filter}
           onChangeText={setFilter}
@@ -68,7 +69,7 @@ export function SelectCategoryScreen({ navigation }: Props) {
       </View>
 
       {categories.data && groups.length === 0 ? (
-        <Banner text={filter ? "No service matches your search." : "No services are available right now."} />
+        <Banner text={filter ? tr("No service matches your search.") : tr("No services are available right now.")} />
       ) : null}
 
       {groups.map((g) => (

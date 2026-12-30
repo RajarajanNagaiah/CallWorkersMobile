@@ -1,9 +1,11 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View, type ViewStyle } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
+import { useInPopup } from "../../components/ActionPopup";
 
 import { Icon, IconTile, serviceIcon, type IconName } from "../../components/brand";
 import { fonts, makeStyles, useTheme } from "../../theme";
+import { tr } from "../../i18n";
 
 /** Drawn street-map background ("Nearby Pulse"): a picture only – never a real place. */
 export function MapArt({ width, height, pin = true }: { width: number; height: number; pin?: boolean }) {
@@ -43,6 +45,9 @@ export function ServiceChip({ name }: { name: string }) {
 /** Rounded panel used for cards on the redesigned customer screens. */
 export function Panel({ children, style, highlight }: { children: ReactNode; style?: ViewStyle; highlight?: boolean }) {
   const styles = useStyles();
+  // Inside a popup the popup is the card: no second border or background.
+  const inPopup = useInPopup();
+  if (inPopup) return <View style={[styles.panelBare, style]}>{children}</View>;
   return <View style={[styles.panel, highlight && styles.panelHighlight, style]}>{children}</View>;
 }
 
@@ -72,7 +77,7 @@ export function ChoiceButton({ icon, title, selected, loading, onPress }: {
       style={({ pressed }) => [styles.choice, selected && styles.choiceOn, pressed && styles.pressed, loading && styles.dim]}
     >
       <Icon name={icon} size={18} color={selected ? colors.chipInk : colors.text} strokeWidth={2.2} />
-      <Text style={[styles.choiceText, selected && styles.choiceTextOn]} numberOfLines={1}>{loading ? "Reading GPS…" : title}</Text>
+      <Text style={[styles.choiceText, selected && styles.choiceTextOn]} numberOfLines={1}>{loading ? tr("Reading GPS…") : title}</Text>
     </Pressable>
   );
 }
@@ -102,6 +107,7 @@ const useStyles = makeStyles((c) => ({
   chipText: { fontFamily: fonts.bold, fontSize: 13, color: c.chipInk },
   panel: { gap: 12, padding: 16, borderRadius: 22, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, marginBottom: 14 },
   panelHighlight: { borderWidth: 2, borderColor: c.accent },
+  panelBare: { gap: 12 },
   panelTitleRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   panelTitle: { flex: 1, fontFamily: fonts.extrabold, fontSize: 18, letterSpacing: -0.3, color: c.text },
   choice: {

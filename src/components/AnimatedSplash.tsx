@@ -1,6 +1,7 @@
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect, useState } from "react";
 import { AccessibilityInfo, Animated, Easing, Image, StyleSheet, View } from "react-native";
+import { tr } from "../i18n";
 
 /** Same colour as the native splash (app.config.ts → expo-splash-screen) so the hand-over is invisible. */
 export const SPLASH_BACKGROUND = "#FFFFFF";
@@ -87,7 +88,7 @@ export function AnimatedSplash({ ready }: { ready: boolean }) {
       // The JS splash is on screen → the native splash (same picture) can go.
       onLayout={() => SplashScreen.hide()}
       accessible
-      accessibilityLabel="MaasilV. One Tap. Right Worker."
+      accessibilityLabel={tr("MaasilV. One Tap. Right Worker.")}
     >
       <View style={styles.markBox}>
         <Animated.View style={[styles.ring, { opacity: ringOpacity, transform: [{ scale: ringScale }] }]} />

@@ -11,6 +11,7 @@ import { JobDetailsViewer } from "../../components/JobDetails";
 import { Banner, Button } from "../../components/ui";
 import type { CustomerStackParamList } from "../../navigation/types";
 import { fonts, makeStyles } from "../../theme";
+import { tr } from "../../i18n";
 
 /**
  * A request that found no worker keeps its details: service, place, description, voice note and photos.
@@ -49,19 +50,19 @@ export function RetryCard({ booking, showDetails = true }: { booking: Booking; s
     <View style={styles.wrap}>
       {showDetails && hasDetails ? (
         <View style={styles.details}>
-          <Text style={styles.label}>Your request</Text>
+          <Text style={styles.label}>{tr("Your request")}</Text>
           {booking.notes ? <Text style={styles.notes}>“{booking.notes}”</Text> : null}
           <JobDetailsViewer details={booking.jobDetails} compact />
         </View>
       ) : null}
       {retry.error && !running ? <Banner tone="error" text={retry.error.message} /> : null}
       {running ? (
-        <Button title="Open the running search" variant="secondary"
+        <Button title={tr("Open the running search")} variant="secondary"
           onPress={() => navigation.navigate("BookingProgress", { bookingId: running })} />
       ) : (
-        <Button title="Search again with the same details" loading={retry.isPending} onPress={() => retry.mutate()} />
+        <Button title={tr("Search again with the same details")} loading={retry.isPending} onPress={() => retry.mutate()} />
       )}
-      <Text style={styles.hint}>Same service, place, description, voice note and photos. Available for 24 hours.</Text>
+      <Text style={styles.hint}>{tr("Same service, place, description, voice note and photos. Available for 24 hours.")}</Text>
     </View>
   );
 }

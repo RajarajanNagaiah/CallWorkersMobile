@@ -80,6 +80,11 @@ export function usePushNotifications(role: Role | null, userId: number | null) {
     };
   }, [role]);
 
+  // Opened from a tapped notification before the sign-in was read: open it once the role is known.
+  useEffect(() => {
+    if (role && navigationRef.isReady()) launchTap.current();
+  }, [role]);
+
   /** Pass to NavigationContainer onReady. */
   return useCallback(() => launchTap.current(), []);
 }

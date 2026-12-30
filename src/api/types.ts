@@ -130,6 +130,8 @@ export interface DispatchProgress {
   secondsLeftInTier: number | null;
   /** Seconds since the search started (while searching) or how long it lasted (after it ended). Older API: missing. */
   secondsSearched?: number;
+  /** While nobody is free yet (tier 0): seconds the search still waits for someone to come online. */
+  waitSecondsLeft?: number | null;
   /** While searching: workers of this service near the place right now (counts only). */
   supply?: SearchSupply | null;
   /** After NO_WORKER_AVAILABLE: NONE_JOINED · ALL_OFFLINE · ALL_BUSY · NO_ANSWER (null for older searches). */
@@ -269,6 +271,8 @@ export interface BookingRating {
   stars: number;
   comment: string | null;
   createdAt: string;
+  /** Quick tags (ON_TIME, CLEAN_WORK, POLITE, FAIR_PRICE, EXPLAINED_WELL); missing on older servers. */
+  tags?: string[];
 }
 
 /** GET /api/customers/bookings (newest first). */
@@ -737,8 +741,11 @@ export interface AdminSessionLog {
   attemptNo: number;
   sessionStatus: string;
   currentTier: number;
+  assignedWorkerId?: number | null;
   assignedWorkerName: string | null;
   startedAt: string;
+  assignedAt?: string | null;
+  endedAt?: string | null;
   tiers: AdminTierLog[];
   invitations: AdminInvitationLog[];
 }
@@ -753,6 +760,8 @@ export interface AdminBookingLog {
   createdAt: string;
   closedAt: string | null;
   sessions: AdminSessionLog[];
+  /** Activity log rows of this booking, oldest first (at most 300). */
+  activities?: AdminActivityItem[];
   statusHistory: { historyId: number; fromStatus: string | null; toStatus: string; changedByRole: string; reason: string | null; at: string }[];
 }
 
@@ -845,15 +854,40 @@ export interface FeePolicy {
 export interface AdminActivityItem {
   activityId: number;
   occurredAt: string;
+  /** API / SYSTEM */
+  source: string;
   actorRole: string;
+  actorUserId: number | null;
   actorName: string | null;
+  actorMobile: string | null;
   action: string;
+  httpMethod: string | null;
+  path: string | null;
   statusCode: number | null;
   succeeded: boolean;
   resultCode: string | null;
   bookingId: number | null;
   workerId: number | null;
   customerId: number | null;
+  /** The JSON stored with the row (any shape). */
+  details: unknown;
+  durationMs: number | null;
+  traceId: string | null;
+  workerName: string | null;
+  workerMobile: string | null;
+  customerName: string | null;
+  customerMobile: string | null;
+}
+
+/** GET /api/admin/activity-logs/report */
+export interface AdminActivityReport {
+  from: string;
+  to: string;
+  events: number;
+  failed: number;
+  noWorker: number;
+  failures: { action: string; statusCode: number | null; resultCode: string | null; times: number }[];
+  failedChecks: { check: string; times: number }[];
 }
 
 // ───────────── SOS (safety)
@@ -1504,4 +1538,110 @@ export interface LiveBooking {
   minutesAgo: number;
   workerName?: string | null;
   areaName?: string | null;
+}
+
+/** GET /api/admin/admins/main */
+export interface AdminOwner {
+  userId: number;
+  fullName: string | null;
+  mobileNumber: string;
+}
+
+export interface AdminChangeLogItem {
+  changeId: number;
+  changedAt: string;
+  changedByUserId: number | null;
+  adminName: string | null;
+  mobileNumber: string | null;
+  wasOwner: boolean;
+  /** DISPATCH, PRICING, FEE, CATEGORIES, AREAS, ADMINS */
+  screen: string;
+  settingKey: string;
+  settingName: string;
+  targetId: string | null;
+  oldValue: string | null;
+  newValue: string | null;
+  reason: string;
+  confirmed: boolean;
+  /** APP, or IMPORTED (copied once from the older history). */
+  source: string;
+  platform: string | null;
+  deviceModel: string | null;
+  appVersion: string | null;
+  ipAddress: string | null;
+}
+
+/** GET /api/admin/change-log */
+export interface AdminChangeLogResponse {
+  /** false until the Settings Safety SQL script is run. */
+  ready: boolean;
+  owner: AdminOwner | null;
+  changes: { page: number; pageSize: number; totalCount: number; totalPages: number; items: AdminChangeLogItem[] };
+}
+
+/** GET /api/customers/bookings/{id}/worker – what a customer may see about the assigned worker. */
+export interface CustomerWorkerProfile {
+  workerId: number;
+  fullName: string;
+  profileImageUrl: string | null;
+  verified: boolean;
+  averageRating: number | null;
+  totalRatings: number;
+  jobsDone: number;
+  experienceYears: number | null;
+  about: string | null;
+  services: string[];
+  joinedYear: number;
+  recentReviews: { stars: number; by: string | null; comment: string | null; at: string }[];
+}
+
+/** Dashboard popups and admin reports (2026-12-30). */
+export interface AdminListRow {
+  key: string;
+  title: string;
+  tag: string | null;
+  /** ok · warn · bad · info · muted */
+  tone: string;
+  line1: string | null;
+  line2: string | null;
+  group: string | null;
+  bookingId: number | null;
+  workerId: number | null;
+}
+
+export interface AdminTable {
+  title: string;
+  subtitle: string | null;
+  columns: string[];
+  rows: (string | number | boolean | null)[][];
+  total: number;
+  truncated: boolean;
+}
+
+export interface AdminDashboardList {
+  kind: string;
+  generatedAt: string;
+  count: number;
+  groups: { name: string; count: number }[];
+  items: AdminListRow[];
+  table: AdminTable;
+}
+
+export interface AdminReportInfo {
+  key: string;
+  title: string;
+  description: string;
+  /** dates · area · service · status · worker · mobile */
+  criteria: string[];
+  statuses: string[];
+}
+
+export interface AdminReportQuery {
+  from?: string;
+  to?: string;
+  localityId?: number;
+  categoryId?: number;
+  status?: string;
+  workerId?: number;
+  mobile?: string;
 }

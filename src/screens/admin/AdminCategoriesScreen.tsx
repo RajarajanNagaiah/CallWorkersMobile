@@ -11,6 +11,7 @@ import { Banner, Button, Loading, TextField } from "../../components/ui";
 import { fonts, makeStyles, useTheme } from "../../theme";
 import { Chip, confirm } from "./adminUi";
 import { FilterTabs, ListBox, ListRow, Sheet } from "./adminKit";
+import { tr } from "../../i18n";
 
 type Filter = "ALL" | "ACTIVE" | "OFF";
 const FILTERS: { key: Filter; label: string }[] = [
@@ -73,7 +74,7 @@ export function AdminCategoriesScreen() {
     onSuccess: (_r, v) => done(v.price != null ? `“${v.name}” fixed price ₹${v.price} saved.` : `“${v.name}” fixed price removed.`)
   });
 
-  if (list.isPending) return <Loading text="Loading categories…" />;
+  if (list.isPending) return <Loading text={tr("Loading categories…")} />;
   const all = list.data ?? [];
   const parents = all.filter((c) => c.parentCategoryId == null).sort((a, b) => a.displayOrder - b.displayOrder || a.categoryName.localeCompare(b.categoryName));
   const children = (id: number) => all.filter((c) => c.parentCategoryId === id).sort((a, b) => a.displayOrder - b.displayOrder || a.categoryName.localeCompare(b.categoryName));
@@ -113,23 +114,23 @@ export function AdminCategoriesScreen() {
               key={c.categoryId}
               first={i === 0}
               title={`${child ? "↳ " : ""}${c.categoryName}`}
-              sub={`${child ? "Subcategory" : "Parent"} · order ${c.displayOrder}${c.fixedPrice != null ? ` · fixed ₹${c.fixedPrice}` : ""}${c.description ? ` · ${c.description}` : ""}`}
-              right={c.isActive ? <Chip text="Active" tone="success" /> : <Chip text="Off" tone="muted" />}
+              sub={`${child ? tr("Subcategory") : tr("Parent")} · order ${c.displayOrder}${c.fixedPrice != null ? ` · fixed ₹${c.fixedPrice}` : ""}${c.description ? ` · ${c.description}` : ""}`}
+              right={c.isActive ? <Chip text={tr("Active")} tone="success" /> : <Chip text={tr("Off")} tone="muted" />}
               onPress={() => edit(c)}
             />
           ))}
         </ListBox>
-      ) : <Banner tone="info" text="No categories here." />}
-      <Text style={styles.note}>Turning a category off hides it from customers. Its workers keep it on their profile.</Text>
-      <Button title="+ Add category" onPress={() => { save.reset(); setDraft({ ...empty }); }} />
+      ) : <Banner tone="info" text={tr("No categories here.")} />}
+      <Text style={styles.note}>{tr("Turning a category off hides it from customers. Its workers keep it on their profile.")}</Text>
+      <Button title={tr("+ Add category")} onPress={() => { save.reset(); setDraft({ ...empty }); }} />
 
-      <Sheet visible={!!draft} onClose={() => setDraft(null)} title={draft?.id ? "Edit category" : "Add category"}>
+      <Sheet visible={!!draft} onClose={() => setDraft(null)} title={draft?.id ? tr("Edit category") : tr("Add category")}>
         {err ? <Banner tone="error" text={err} /> : null}
         {draft ? (
           <>
-            <TextField label="Name" value={draft.name} maxLength={150}
+            <TextField label={tr("Name")} value={draft.name} maxLength={150}
               onChangeText={(name) => setDraft({ ...draft, name, slug: draft.id ? draft.slug : "" })} />
-            <Text style={styles.label}>Parent</Text>
+            <Text style={styles.label}>{tr("Parent")}</Text>
             <View style={styles.parents}>
               {[{ categoryId: 0, categoryName: "None (top level)" }, ...parents.filter((p) => p.isActive && p.categoryId !== draft.id)].map((p) => {
                 const on = (draft.parentId ?? 0) === p.categoryId;
@@ -142,27 +143,27 @@ export function AdminCategoriesScreen() {
                 );
               })}
             </View>
-            <TextField label="Description" value={draft.description} onChangeText={(description) => setDraft({ ...draft, description })} multiline maxLength={500} />
-            <TextField label="Order in the list" value={draft.order} onChangeText={(order) => setDraft({ ...draft, order: order.replace(/\D/g, "") })}
-              keyboardType="number-pad" hint="Smaller numbers show first." maxLength={4} />
-            <Button title="Save" loading={save.isPending} disabled={draft.name.trim().length < 2 || save.isPending} onPress={() => save.mutate(draft)} />
+            <TextField label={tr("Description")} value={draft.description} onChangeText={(description) => setDraft({ ...draft, description })} multiline maxLength={500} />
+            <TextField label={tr("Order in the list")} value={draft.order} onChangeText={(order) => setDraft({ ...draft, order: order.replace(/\D/g, "") })}
+              keyboardType="number-pad" hint={tr("Smaller numbers show first.")} maxLength={4} />
+            <Button title={tr("Save")} loading={save.isPending} disabled={draft.name.trim().length < 2 || save.isPending} onPress={() => save.mutate(draft)} />
             {draft.id ? (
               <>
-                <TextField label="Fixed labour price (₹) – empty = workers send their price" value={draft.fixedPrice}
+                <TextField label={tr("Fixed labour price (₹) – empty = workers send their price")} value={draft.fixedPrice}
                   onChangeText={(t) => setDraft({ ...draft, fixedPrice: t.replace(/\D/g, "") })} keyboardType="number-pad" maxLength={6}
-                  hint="Used when “Fixed-price services” is on in Job details & pricing. The customer pays this + travel; locked when a worker accepts." />
+                  hint={tr("Used when “Fixed-price services” is on in Job details & pricing. The customer pays this + travel; locked when a worker accepts.")} />
                 {fixedChanged ? (
-                  <Button title={fixedValue != null ? `Save fixed price ₹${fixedValue}` : "Remove fixed price"} variant="secondary"
+                  <Button title={fixedValue != null ? `Save fixed price ₹${fixedValue}` : tr("Remove fixed price")} variant="secondary"
                     loading={fixed.isPending} disabled={fixedValue != null && (fixedValue < 1 || fixedValue > 100000)}
                     onPress={() => fixed.mutate({ id: draft.id!, name: draft.name, price: fixedValue })} />
                 ) : null}
               </>
             ) : null}
             {draft.id ? (
-              <Button title={draft.isActive ? "Turn off this category" : "Turn on this category"} variant={draft.isActive ? "danger" : "secondary"}
+              <Button title={draft.isActive ? tr("Turn off this category") : tr("Turn on this category")} variant={draft.isActive ? "danger" : "secondary"}
                 loading={toggle.isPending} onPress={() => toggle.mutate(draft)} />
             ) : null}
-            <Button title="Cancel" variant="link" onPress={() => setDraft(null)} />
+            <Button title={tr("Cancel")} variant="link" onPress={() => setDraft(null)} />
           </>
         ) : null}
       </Sheet>

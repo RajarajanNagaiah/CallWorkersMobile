@@ -1,15 +1,21 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigation } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useState } from "react";
 import { Text, View } from "react-native";
 
 import { getDispatchSettingHistory, getDispatchSettings, resetDispatchSetting, updateDispatchSetting } from "../../api/admin";
 import type { ApiError } from "../../api/client";
+import { describeNextChange, isCancelledChange } from "../../admin/changeGuard";
+import { InfoTip, type TipText } from "../../admin/InfoTip";
 import type { DispatchSettingHistoryItem, DispatchSettingItem, DispatchSettingsResponse } from "../../api/types";
 import { Screen } from "../../components/Screen";
+import type { AdminStackParamList } from "../../navigation/types";
 import { Banner, Button, Loading, TextField } from "../../components/ui";
 import { fonts, makeStyles } from "../../theme";
 import { Chip } from "./adminUi";
 import { fmtTime, ListBox, ListRow, SectionTitle, Sheet } from "./adminKit";
+import { tr } from "../../i18n";
 
 /** Plain names for the admin-editable dispatch settings (keys from DispatchSettingsProvider). */
 const LABELS: Record<string, { title: string; unit: string; keyboard: "numeric" | "default"; hint?: string }> = {
@@ -24,13 +30,69 @@ const LABELS: Record<string, { title: string; unit: string; keyboard: "numeric" 
 const label = (s: DispatchSettingItem) => LABELS[s.key] ?? { title: s.key, unit: s.unit, keyboard: "default" as const };
 const show = (v: string, unit: string) => (unit === "km" && v.includes(",") ? `${v.split(",").join(" / ")} km` : `${v}${unit ? ` ${unit}` : ""}`);
 
+/** ⓘ text: what each setting does, when to change it and what people see. */
+const TIPS: Record<string, Omit<TipText, "title" | "facts">> = {
+  TierTimeoutSeconds: {
+    what: "How long each ring (3 km, 5 km, 10 km) waits for a worker to accept before the next, wider ring is asked.",
+    when: "Raise it if workers say the alert ends before they can answer. Lower it if customers wait too long.",
+    effect: "Worker: the countdown on a new job. Customer: how fast the search widens.",
+    example: "20 s → the whole 3-ring search takes about 1 minute."
+  },
+  MinSearchSeconds: {
+    what: "When no worker is free, the search keeps looking (every 5 s) this long before the customer sees “No worker”. A free worker is still asked at once.",
+    when: "Raise it when few workers are online and many searches end in “No worker”. 0 turns it off.",
+    effect: "Customer: “Searching for 0:45” with “all workers are busy” or “nobody joined yet”.",
+    example: "120 s → a customer waits up to 2 minutes before “No worker”."
+  },
+  TierRadiusKm: {
+    what: "The search rings, nearest first. Each ring searches the whole circle from the customer's place.",
+    when: "Make them wider in areas with few workers; never more than 10 km.",
+    effect: "Worker: jobs farther away may be offered.",
+    example: "3,5,10 → 3 km first, then 5 km, then 10 km."
+  },
+  LocationFreshSeconds: {
+    what: "A worker's GPS older than this is ignored (they are treated as not near).",
+    when: "Raise it if phones send location slowly and good workers are missed.",
+    effect: "Worker: must keep the app sharing location while online.",
+    example: "120 s → location must be less than 2 minutes old."
+  },
+  MaxInvitationsPerTier: {
+    what: "How many workers in one ring get the job alert at the same time. The first to accept gets it.",
+    when: "Raise it if jobs often go unanswered; lower it if many workers complain of lost jobs.",
+    effect: "Worker: “assigned to another worker” when someone else accepted first."
+  },
+  MaxConsentShiftKm: {
+    what: "How far the customer may move the map pin from the place they booked at, when sharing the exact place.",
+    when: "Keep small so a worker is not sent somewhere far from where the job was offered."
+  },
+  MaxLocationUpdates: {
+    what: "How many times the customer may correct the job place during one job.",
+    when: "Keep small to stop misuse."
+  }
+};
+const tipFor = (s: DispatchSettingItem): TipText => {
+  const l = label(s);
+  return {
+    title: l.title,
+    what: TIPS[s.key]?.what ?? s.description,
+    when: TIPS[s.key]?.when,
+    effect: TIPS[s.key]?.effect,
+    example: TIPS[s.key]?.example,
+    facts: [
+      { k: "Now", v: show(s.effectiveValue, l.unit) },
+      { k: "Default", v: show(s.defaultValue, l.unit) },
+      { k: "Allowed", v: `${s.min}–${s.max}` }
+    ]
+  };
+};
+
 /** Admin-editable dispatch settings (Phase 7): each change needs a reason and is kept in history. */
 export function AdminDispatchSettingsScreen() {
   const styles = useStyles();
+  const navigation = useNavigation<NativeStackNavigationProp<AdminStackParamList>>();
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState<DispatchSettingItem | null>(null);
   const [value, setValue] = useState("");
-  const [reason, setReason] = useState("");
   const [showHistory, setShowHistory] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -42,7 +104,17 @@ export function AdminDispatchSettingsScreen() {
   });
 
   const save = useMutation<unknown, ApiError, "save" | "reset">({
-    mutationFn: (kind) => (kind === "save" ? updateDispatchSetting(editing!.key, value, reason) : resetDispatchSetting(editing!.key, reason)),
+    mutationFn: (kind) => {
+      const l = label(editing!);
+      describeNextChange({
+        setting: l.title,
+        screen: "Dispatch settings",
+        from: show(editing!.effectiveValue, l.unit),
+        to: kind === "save" ? show(value.trim(), l.unit) : `${show(editing!.defaultValue, l.unit)} (default)`,
+        impact: TIPS[editing!.key]?.effect ?? "Applies to every new search within a minute."
+      });
+      return kind === "save" ? updateDispatchSetting(editing!.key, value, "") : resetDispatchSetting(editing!.key, "");
+    },
     onSuccess: (_d, kind) => {
       setNotice(`${label(editing!).title} ${kind === "save" ? "updated" : "reset to default"}. New searches use it within a minute.`);
       setEditing(null);
@@ -54,14 +126,13 @@ export function AdminDispatchSettingsScreen() {
     save.reset();
     setEditing(s);
     setValue(s.effectiveValue);
-    setReason("");
   };
 
-  if (settings.isPending) return <Loading text="Loading settings…" />;
+  if (settings.isPending) return <Loading text={tr("Loading settings…")} />;
 
   return (
     <Screen refreshing={settings.isRefetching} onRefresh={() => void settings.refetch()}>
-      <Text style={styles.intro}>Changes apply to new searches within a minute. Every change needs a reason and is kept in history.</Text>
+      <Text style={styles.intro}>{tr("Changes apply to new searches within a minute. Tap ⓘ to see what a setting does. Every change asks “Are you sure?” and a reason, and is kept in the Change log.")}</Text>
       {settings.error ? <Banner tone="error" text={settings.error.message} /> : null}
       {notice ? <Banner tone="success" text={notice} /> : null}
 
@@ -75,11 +146,12 @@ export function AdminDispatchSettingsScreen() {
                 key={s.key}
                 first={i === 0}
                 title={l.title}
+                titleRight={<InfoTip tip={tipFor(s)} onChange={() => open(s)} />}
                 sub={`${s.min}–${s.max}${l.unit && l.unit !== "workers" ? ` ${l.unit}` : ""} · default ${show(s.defaultValue, l.unit)}${changed && s.updatedByName ? ` · by ${s.updatedByName}` : ""}`}
                 right={
                   <View style={styles.right}>
                     <Text style={[styles.value, changed && styles.valueChanged]}>{show(s.effectiveValue, l.unit)}</Text>
-                    {changed ? <Chip text="Changed" tone="info" /> : null}
+                    {changed ? <Chip text={tr("Changed")} tone="info" /> : null}
                   </View>
                 }
                 onPress={() => open(s)}
@@ -89,23 +161,24 @@ export function AdminDispatchSettingsScreen() {
         </ListBox>
       ) : null}
 
-      <Button title={showHistory ? "Hide change history" : "Show change history"} variant="link" onPress={() => setShowHistory((v) => !v)} />
+      <Button title={tr("Settings change log (all screens)")} variant="secondary" onPress={() => navigation.navigate("AdminChangeLog")} />
+      <Button title={showHistory ? tr("Hide change history") : tr("Show change history")} variant="link" onPress={() => setShowHistory((v) => !v)} />
       {showHistory ? (
-        history.isPending ? <Loading text="Loading history…" /> : history.data?.length ? (
+        history.isPending ? <Loading text={tr("Loading history…")} /> : history.data?.length ? (
           <>
-            <SectionTitle title="Change history" />
+            <SectionTitle title={tr("Change history")} />
             <ListBox>
               {history.data.map((h, i) => (
                 <ListRow
                   key={h.historyId}
                   first={i === 0}
-                  title={`${LABELS[h.key]?.title ?? h.key}: ${h.oldValue ?? "default"} → ${h.newValue ?? "default"}`}
-                  sub={`${fmtTime(new Date(h.changedAt))} · ${h.changedByName ?? "admin"} · ${h.reason}`}
+                  title={`${LABELS[h.key]?.title ?? h.key}: ${h.oldValue ?? tr("default")} → ${h.newValue ?? tr("default")}`}
+                  sub={`${fmtTime(new Date(h.changedAt))} · ${h.changedByName ?? tr("admin")} · ${h.reason}`}
                 />
               ))}
             </ListBox>
           </>
-        ) : <Text style={styles.intro}>No changes yet.</Text>
+        ) : <Text style={styles.intro}>{tr("No changes yet.")}</Text>
       ) : null}
 
       <Sheet
@@ -114,7 +187,7 @@ export function AdminDispatchSettingsScreen() {
         title={editing ? label(editing).title : ""}
         sub={editing ? `${editing.description} Allowed ${editing.min}–${editing.max}. Default ${editing.defaultValue}.` : undefined}
       >
-        {save.error ? <Banner tone="error" text={save.error.message} /> : null}
+        {save.error && !isCancelledChange(save.error) ? <Banner tone="error" text={save.error.message} /> : null}
         {editing ? (
           <>
             <TextField
@@ -125,15 +198,13 @@ export function AdminDispatchSettingsScreen() {
               hint={label(editing).hint}
               maxLength={100}
             />
-            <TextField label="Reason (required)" value={reason} onChangeText={setReason} multiline maxLength={300}
-              hint="5–300 letters. Kept in the change history." />
-            <Button title="Save" loading={save.isPending && save.variables === "save"}
-              disabled={!value.trim() || reason.trim().length < 5 || save.isPending} onPress={() => save.mutate("save")} />
+            <Button title={tr("Save")} loading={save.isPending && save.variables === "save"}
+              disabled={!value.trim() || value.trim() === editing.effectiveValue || save.isPending} onPress={() => save.mutate("save")} />
             {editing.overrideValue != null ? (
-              <Button title="Reset to default" variant="secondary" loading={save.isPending && save.variables === "reset"}
-                disabled={reason.trim().length < 5 || save.isPending} onPress={() => save.mutate("reset")} />
+              <Button title={tr("Reset to default")} variant="secondary" loading={save.isPending && save.variables === "reset"}
+                disabled={save.isPending} onPress={() => save.mutate("reset")} />
             ) : null}
-            <Button title="Cancel" variant="link" onPress={() => setEditing(null)} />
+            <Button title={tr("Cancel")} variant="link" onPress={() => setEditing(null)} />
           </>
         ) : null}
       </Sheet>

@@ -7,6 +7,7 @@ import { Banner, Button, Subtitle, TextField, Title } from "../../components/ui"
 import { Screen } from "../../components/Screen";
 import { DEFAULT_API_URL, normaliseBaseUrl } from "../../config/env";
 import { getApiBaseUrl, useSettingsStore } from "../../store/settingsStore";
+import { tr } from "../../i18n";
 
 /**
  * DEVELOPMENT ONLY: which API the app talks to. The PC's Wi-Fi IP changes, so it can be edited here without a
@@ -22,14 +23,13 @@ export function ServerSettingsScreen() {
 
   return (
     <Screen>
-      <Title>Server settings</Title>
+      <Title>{tr("Server settings")}</Title>
       <Subtitle>
-        Development only. Use the Wi-Fi IP of your PC (ipconfig → IPv4 Address) and port 5058, e.g. http://192.168.1.10:5058.
-        Default from .env: {DEFAULT_API_URL}
+        {tr("Development only. Use the Wi-Fi IP of your PC (ipconfig → IPv4 Address) and port 5058, e.g. http://192.168.1.10:5058. Default from .env:")}{" "}{DEFAULT_API_URL}
       </Subtitle>
 
       <TextField
-        label="API address"
+        label={tr("API address")}
         autoCapitalize="none"
         autoCorrect={false}
         keyboardType="url"
@@ -38,15 +38,15 @@ export function ServerSettingsScreen() {
         error={normalised ? undefined : "Enter http://IP:port (no path)."}
       />
 
-      {test.isSuccess ? <Banner tone="success" text={`Connected: ${test.data?.message ?? "API is running"}`} /> : null}
+      {test.isSuccess ? <Banner tone="success" text={`Connected: ${test.data?.message ?? tr("API is running")}`} /> : null}
       {test.error ? <Banner tone="error" text={test.error.message} /> : null}
 
-      <Button title="Test connection" variant="secondary" disabled={!normalised} loading={test.isPending}
+      <Button title={tr("Test connection")} variant="secondary" disabled={!normalised} loading={test.isPending}
         onPress={() => normalised && test.mutate(normalised)} />
-      <Button title="Save" style={{ marginTop: 12 }} disabled={!normalised}
+      <Button title={tr("Save")} style={{ marginTop: 12 }} disabled={!normalised}
         onPress={() => setOverride(normalised === DEFAULT_API_URL ? null : normalised)} />
       {override ? (
-        <Button title="Use the .env default" variant="link" style={{ marginTop: 8 }}
+        <Button title={tr("Use the .env default")} variant="link" style={{ marginTop: 8 }}
           onPress={() => { setOverride(null); setUrl(DEFAULT_API_URL); }} />
       ) : null}
     </Screen>

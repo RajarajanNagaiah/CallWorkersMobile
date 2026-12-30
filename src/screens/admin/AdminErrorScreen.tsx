@@ -12,6 +12,7 @@ import type { AdminStackParamList } from "../../navigation/types";
 import { fonts, makeStyles } from "../../theme";
 import { errorChip, sourceLabel } from "./AdminErrorsScreen";
 import { fmtTime, ListBox, ListRow, SectionTitle, Sheet } from "./adminKit";
+import { tr } from "../../i18n";
 
 type Props = NativeStackScreenProps<AdminStackParamList, "AdminError">;
 
@@ -38,8 +39,8 @@ export function AdminErrorScreen({ route }: Props) {
     }
   });
 
-  if (detail.isPending) return <Loading text="Loading error…" />;
-  if (!detail.data) return <Screen><Banner tone="error" text={detail.error?.message ?? "Error not found."} /></Screen>;
+  if (detail.isPending) return <Loading text={tr("Loading error…")} />;
+  if (!detail.data) return <Screen><Banner tone="error" text={detail.error?.message ?? tr("Error not found.")} /></Screen>;
   const e = detail.data;
   const stack = e.lastStackTrace ?? "";
   const share = (o?: AdminErrorOccurrence) =>
@@ -55,22 +56,22 @@ export function AdminErrorScreen({ route }: Props) {
         <Text style={styles.message} selectable>{e.message}</Text>
       </View>
 
-      <SectionTitle title="Where" />
+      <SectionTitle title={tr("Where")} />
       <ListBox>
-        <ListRow first title={e.location ?? "Unknown code location"} sub={e.source === "MOBILE" ? "Screen in the app" : "Code (class.method, file:line)"} />
-        {e.endpoint ? <ListRow title={e.endpoint} sub="API endpoint" /> : null}
-        {e.category ? <ListRow title={e.category} sub={e.source === "MOBILE" ? "Platform" : "Logged by"} /> : null}
+        <ListRow first title={e.location ?? tr("Unknown code location")} sub={e.source === "MOBILE" ? tr("Screen in the app") : tr("Code (class.method, file:line)")} />
+        {e.endpoint ? <ListRow title={e.endpoint} sub={tr("API endpoint")} /> : null}
+        {e.category ? <ListRow title={e.category} sub={e.source === "MOBILE" ? tr("Platform") : tr("Logged by")} /> : null}
       </ListBox>
 
-      <SectionTitle title="How often" />
+      <SectionTitle title={tr("How often")} />
       <ListBox>
-        <ListRow first title={`${e.occurrenceCount} times · ${e.affectedUsers} ${e.affectedUsers === 1 ? "user" : "users"}`}
+        <ListRow first title={`${e.occurrenceCount} times · ${e.affectedUsers} ${e.affectedUsers === 1 ? tr("user") : tr("users")}`}
           sub={`First ${fmtTime(parseServerTime(e.firstSeenAt))} · last ${fmtTime(parseServerTime(e.lastSeenAt))}`} />
-        {e.reopenedCount > 0 ? <ListRow title={`Came back ${e.reopenedCount}× after being marked fixed`} sub="The earlier fix did not stop it" /> : null}
-        {e.lastAppVersion ? <ListRow title={`App ${e.lastAppVersion}`} sub="Latest app version that hit it" /> : null}
+        {e.reopenedCount > 0 ? <ListRow title={`Came back ${e.reopenedCount}× after being marked fixed`} sub={tr("The earlier fix did not stop it")} /> : null}
+        {e.lastAppVersion ? <ListRow title={`App ${e.lastAppVersion}`} sub={tr("Latest app version that hit it")} /> : null}
         {e.statusChangedAt ? (
           <ListRow
-            title={`${e.status === "RESOLVED" ? "Marked fixed" : e.status === "IGNORED" ? "Ignored" : "Opened again"}${e.statusChangedBy ? ` by ${e.statusChangedBy}` : ""}`}
+            title={`${e.status === "RESOLVED" ? tr("Marked fixed") : e.status === "IGNORED" ? tr("Ignored") : tr("Opened again")}${e.statusChangedBy ? ` by ${e.statusChangedBy}` : ""}`}
             sub={[fmtTime(parseServerTime(e.statusChangedAt)), e.resolutionNote].filter(Boolean).join(" · ")}
           />
         ) : null}
@@ -79,20 +80,20 @@ export function AdminErrorScreen({ route }: Props) {
       {change.error ? <Banner tone="error" text={change.error.message} /> : null}
       {e.status === "NEW" ? (
         <View style={styles.actions}>
-          <Button title="Mark as fixed" onPress={() => setSheet("RESOLVED")} style={styles.action} />
-          <Button title="Ignore" variant="secondary" onPress={() => setSheet("IGNORED")} style={styles.action} />
+          <Button title={tr("Mark as fixed")} onPress={() => setSheet("RESOLVED")} style={styles.action} />
+          <Button title={tr("Ignore")} variant="secondary" onPress={() => setSheet("IGNORED")} style={styles.action} />
         </View>
       ) : (
-        <Button title="Open again" variant="secondary" loading={change.isPending} onPress={() => change.mutate({ status: "NEW" })} />
+        <Button title={tr("Open again")} variant="secondary" loading={change.isPending} onPress={() => change.mutate({ status: "NEW" })} />
       )}
 
       {stack ? (
         <>
-          <SectionTitle title="Stack trace (latest)" right={<Pressable onPress={() => share()} hitSlop={10}><Text style={styles.link}>Share</Text></Pressable>} />
+          <SectionTitle title={tr("Stack trace (latest)")} right={<Pressable onPress={() => share()} hitSlop={10}><Text style={styles.link}>{tr("Share")}</Text></Pressable>} />
           <View style={styles.code}>
             <Text style={styles.codeText} selectable numberOfLines={fullStack ? undefined : 14}>{stack}</Text>
           </View>
-          <Button title={fullStack ? "Show less" : "Show the whole trace"} variant="link" onPress={() => setFullStack(!fullStack)} />
+          <Button title={fullStack ? tr("Show less") : tr("Show the whole trace")} variant="link" onPress={() => setFullStack(!fullStack)} />
         </>
       ) : null}
 
@@ -110,19 +111,19 @@ export function AdminErrorScreen({ route }: Props) {
             />
           ))}
         </ListBox>
-      ) : <Banner tone="info" text="Older occurrences have been cleaned up; the count above is complete." />}
+      ) : <Banner tone="info" text={tr("Older occurrences have been cleaned up; the count above is complete.")} />}
 
       <Sheet
         visible={sheet !== null}
-        title={sheet === "RESOLVED" ? "Mark as fixed" : "Ignore this error"}
+        title={sheet === "RESOLVED" ? tr("Mark as fixed") : tr("Ignore this error")}
         sub={sheet === "RESOLVED"
-          ? "Do this after the fix is live. If the error happens again it comes back as open and is marked “Came back”."
-          : "For errors that are not a real problem. It is still counted, but stays out of the open list."}
+          ? tr("Do this after the fix is live. If the error happens again it comes back as open and is marked “Came back”.")
+          : tr("For errors that are not a real problem. It is still counted, but stays out of the open list.")}
         onClose={() => setSheet(null)}
       >
-        <TextField label="Note (optional)" placeholder={sheet === "RESOLVED" ? "What was fixed, which version" : "Why it is not a problem"}
+        <TextField label={tr("Note (optional)")} placeholder={sheet === "RESOLVED" ? tr("What was fixed, which version") : tr("Why it is not a problem")}
           value={note} onChangeText={setNote} maxLength={500} multiline />
-        <Button title={sheet === "RESOLVED" ? "Mark as fixed" : "Ignore"} loading={change.isPending}
+        <Button title={sheet === "RESOLVED" ? tr("Mark as fixed") : tr("Ignore")} loading={change.isPending}
           onPress={() => sheet && change.mutate({ status: sheet, note: note.trim() || undefined })} />
       </Sheet>
 
@@ -131,13 +132,13 @@ export function AdminErrorScreen({ route }: Props) {
         onClose={() => setOccurrence(null)}>
         {occurrence ? (
           <>
-            {occurrence.traceId ? <Text style={styles.meta} selectable>Trace id: {occurrence.traceId}</Text> : null}
+            {occurrence.traceId ? <Text style={styles.meta} selectable>{tr("Trace id:")}{" "}{occurrence.traceId}</Text> : null}
             {occurrence.httpMethod && occurrence.path ? <Text style={styles.meta} selectable>{occurrence.httpMethod} {occurrence.path}</Text> : null}
             <Text style={styles.message} selectable>{occurrence.message}</Text>
             {occurrence.stackTrace ? (
               <View style={styles.code}><Text style={styles.codeText} selectable>{occurrence.stackTrace}</Text></View>
             ) : null}
-            <Button title="Share" variant="secondary" onPress={() => share(occurrence)} />
+            <Button title={tr("Share")} variant="secondary" onPress={() => share(occurrence)} />
           </>
         ) : null}
       </Sheet>

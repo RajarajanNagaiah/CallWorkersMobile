@@ -9,6 +9,9 @@ import {
   type ViewStyle
 } from "react-native";
 
+import { convertLastWord, thanglishOptions } from "../i18n/thanglish";
+import { useT , tr } from "../i18n";
+import { useSettingsStore } from "../store/settingsStore";
 import { fonts, makeStyles, radius, spacing, useTheme } from "../theme";
 
 export function Button({
@@ -56,23 +59,90 @@ export function Button({
   );
 }
 
-type FieldProps = TextInputProps & { label: string; error?: string; hint?: string };
+type FieldProps = TextInputProps & {
+  label: string;
+  error?: string;
+  hint?: string;
+  /** Free text people write (job, notes, reviews): offers Thanglish → Tamil typing with a த / A switch. */
+  tamil?: boolean;
+};
 
-export function TextField({ label, error, hint, style, onFocus, onBlur, ...rest }: FieldProps) {
+export function TextField({ label, error, hint, style, onFocus, onBlur, tamil, value, onChangeText, ...rest }: FieldProps) {
   const styles = useStyles();
   const { colors } = useTheme();
+  const t = useT();
+  const lang = useSettingsStore((st) => st.language);
   const [focused, setFocused] = useState(false);
+  const [mode, setMode] = useState<"ta" | "en" | null>(null);
+  const [last, setLast] = useState<{ latin: string; start: number; end: number; options: string[] } | null>(null);
+  const tamilOn = !!tamil && (mode ?? (lang === "ta" ? "ta" : "en")) === "ta";
+
+  const change = (text: string) => {
+    if (tamilOn) {
+      const c = convertLastWord(text);
+      if (c) {
+        setLast({ latin: c.latin, start: c.start, end: c.end, options: [...thanglishOptions(c.latin), c.latin] });
+        onChangeText?.(c.text);
+        return;
+      }
+    }
+    if (last && text.length < (value?.length ?? 0)) setLast(null);
+    onChangeText?.(text);
+  };
+  const pick = (option: string) => {
+    if (!last || value == null) return;
+    const before = value.slice(0, last.start);
+    const after = value.slice(last.end);
+    onChangeText?.(before + option + after);
+    setLast({ ...last, end: last.start + option.length });
+  };
+
   return (
     <View style={styles.field}>
-      <Text style={styles.label}>{label}</Text>
+      <View style={styles.labelRow}>
+        <Text style={[styles.label, styles.labelFlex]}>{label}</Text>
+        {tamil ? (
+          <View style={styles.modeGroup} accessibilityRole="radiogroup" accessibilityLabel={t("Typing language")}>
+            {(["ta", "en"] as const).map((m) => {
+              const on = (m === "ta") === tamilOn;
+              return (
+                <Pressable key={m} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => { setMode(m); setLast(null); }}
+                  style={[styles.modeBtn, on && { backgroundColor: colors.surface }]}>
+                  <Text style={[styles.modeText, { color: on ? colors.link : colors.muted }]}>{m === "ta" ? "த தமிழ்" : tr("A Eng")}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
+      </View>
       <TextInput
         placeholderTextColor={colors.muted}
         style={[styles.input, focused && styles.inputFocused, !!error && styles.inputError, style]}
         onFocus={(e) => { setFocused(true); onFocus?.(e); }}
         onBlur={(e) => { setFocused(false); onBlur?.(e); }}
+        value={value}
+        onChangeText={change}
         {...rest}
       />
-      {error ? <Text style={styles.error}>{error}</Text> : hint ? <Text style={styles.hint}>{hint}</Text> : null}
+      {tamilOn && last && last.options.length > 1 ? (
+        <View style={styles.sugRow}>
+          <Text style={styles.hint}>{t("You typed “{w}” – tap the right one", { w: last.latin })}</Text>
+          <View style={styles.sugChips}>
+            {last.options.map((o) => {
+              const on = value?.slice(last.start, last.end) === o;
+              return (
+                <Pressable key={o} accessibilityRole="button" onPress={() => pick(o)}
+                  style={[styles.sug, on && { backgroundColor: colors.inverse, borderColor: colors.inverse }]}>
+                  <Text style={[styles.sugText, on && { color: colors.onInverse }]}>{o}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      ) : null}
+      {error ? <Text style={styles.error}>{error}</Text> : hint ? <Text style={styles.hint}>{hint}</Text> : tamilOn ? (
+        <Text style={styles.hint}>{t("Type in English letters – each word turns Tamil after a space. vanakkam → வணக்கம்")}</Text>
+      ) : null}
     </View>
   );
 }
@@ -114,6 +184,15 @@ export function Loading({ text }: { text?: string }) {
 }
 
 const useStyles = makeStyles((c) => ({
+  labelRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  labelFlex: { flex: 1 },
+  modeGroup: { flexDirection: "row", padding: 3, gap: 2, borderRadius: 999, backgroundColor: c.surfaceAlt, borderWidth: 1, borderColor: c.border },
+  modeBtn: { minHeight: 30, paddingHorizontal: 10, borderRadius: 999, justifyContent: "center" },
+  modeText: { fontFamily: fonts.extrabold, fontSize: 12.5 },
+  sugRow: { gap: 6 },
+  sugChips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  sug: { minHeight: 38, paddingHorizontal: 12, borderRadius: 12, justifyContent: "center", backgroundColor: c.surface, borderWidth: 1.5, borderColor: c.border },
+  sugText: { fontFamily: fonts.bold, fontSize: 15, color: c.text },
   button: {
     backgroundColor: c.accent,
     borderRadius: 18,

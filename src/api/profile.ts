@@ -20,3 +20,8 @@ export const devMockPay = async () => (await api.post("/api/workers/subscription
 /** Anonymous health check used by Server settings. */
 export const pingApi = async (baseURL: string) =>
   (await api.get<{ status?: string; message?: string }>("/api/Health", { baseURL, timeout: 6_000 })).data;
+
+/** The app language for push notifications (the phone keeps it too). */
+export const saveLanguageOnServer = async (language: "en" | "ta") => {
+  await api.put("/api/me/language", { language });
+};

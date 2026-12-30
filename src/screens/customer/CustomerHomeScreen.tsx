@@ -8,6 +8,7 @@ import { Pressable, Text, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 
 import { getActiveBooking, getCategories, getRetryableBooking } from "../../api/bookings";
+import { ActivityCard } from "./ActivityCard";
 import type { ApiError } from "../../api/client";
 import { getCustomerOpenPayments } from "../../api/jobPayments";
 import { getCustomerProfile, updateCustomerName } from "../../api/profile";
@@ -25,6 +26,7 @@ import { fonts, makeStyles, useTheme } from "../../theme";
 import { nameFormSchema, type NameForm } from "../../utils/validation";
 import { Panel } from "./customerUi";
 import { RetryCard } from "./RetryCard";
+import { tr } from "../../i18n";
 
 type Props = NativeStackScreenProps<CustomerStackParamList, "CustomerHome">;
 
@@ -76,12 +78,12 @@ export function CustomerHomeScreen({ navigation }: Props) {
     navigation.navigate("ConfirmLocation");
   };
 
-  if (profile.isPending) return <Loading text="Loading your profile…" />;
+  if (profile.isPending) return <Loading text={tr("Loading your profile…")} />;
 
   const name = profile.data?.fullName;
   return (
     <HomeLayout
-      title={name ? `Hello, ${name}` : "Hello"}
+      title={name ? `Hello, ${name}` : tr("Hello")}
       subtitle={profile.data?.mobileNumber ? `+91 ${profile.data.mobileNumber}` : null}
       initial={name ?? "M"}
       refreshing={profile.isRefetching}
@@ -100,31 +102,26 @@ export function CustomerHomeScreen({ navigation }: Props) {
       {toConfirm ? (
         <Panel highlight>
           <Text style={styles.sectionTitle} accessibilityRole="header">
-            {toConfirm.kind === "CANCEL_CHARGE" ? "Travel charge to pay" : "Confirm your payment"}
+            {toConfirm.kind === "CANCEL_CHARGE" ? tr("Travel charge to pay") : tr("Confirm your payment")}
           </Text>
           <Text style={styles.pendingText}>
-            Booking #{toConfirm.bookingId}{toConfirm.categoryName ? ` · ${toConfirm.categoryName}` : ""}
+            {tr("Booking #")}{toConfirm.bookingId}{toConfirm.categoryName ? ` · ${toConfirm.categoryName}` : ""}
             {(toConfirm.amountDue ?? toConfirm.workerAmount) != null ? ` · ${money((toConfirm.amountDue ?? toConfirm.workerAmount)!)}` : ""}.
-            {payments.data?.blocking ? " Confirm it to book again." : ""}
+            {payments.data?.blocking ? tr(" Confirm it to book again.") : ""}
           </Text>
-          <Button title="Open and confirm" onPress={() => navigation.navigate("BookingProgress", { bookingId: toConfirm.bookingId })} />
+          <Button title={tr("Open and confirm")} onPress={() => navigation.navigate("BookingProgress", { bookingId: toConfirm.bookingId })} />
         </Panel>
       ) : null}
 
       {active.data ? (
-        <HeroCard
-          eyebrow={`Booking #${active.data.bookingId} · ${active.data.categoryName}`}
-          title={active.data.status === "SEARCHING" ? "Finding a\nworker…" : "Worker\nassigned"}
-          text={active.data.status === "SEARCHING" ? "We are asking the nearest available workers." : "Open the booking to see who is coming."}
-          button="Open booking"
-          onPress={() => navigation.navigate("BookingProgress", { bookingId: active.data!.bookingId })}
-        />
+        <ActivityCard booking={active.data} fetchedAt={active.dataUpdatedAt}
+          onOpen={() => navigation.navigate("BookingProgress", { bookingId: active.data!.bookingId })} />
       ) : (
         <HeroCard
-          eyebrow="Nearby help"
-          title={"Need a worker\ntoday?"}
-          text="Pick a service. We ask the nearest available workers first."
-          button="Find a worker"
+          eyebrow={tr("Nearby help")}
+          title={tr("Need a worker\ntoday?")}
+          text={tr("Pick a service. We ask the nearest available workers first.")}
+          button={tr("Find a worker")}
           loading={active.isPending}
           onPress={startFind}
         />
@@ -133,21 +130,20 @@ export function CustomerHomeScreen({ navigation }: Props) {
       {!active.data && retryable.data ? (
         <Panel>
           <Text style={styles.sectionTitle} accessibilityRole="header">
-            Pending: {retryable.data.categoryName}
+            {tr("Pending:")}{" "}{retryable.data.categoryName}
           </Text>
           <Text style={styles.pendingText}>
-            {retryable.data.status === "NO_WORKER_AVAILABLE" ? "No worker was free last time." : "You cancelled this search."} Your details are saved.
-          </Text>
+            {retryable.data.status === "NO_WORKER_AVAILABLE" ? tr("No worker was free last time.") : tr("You cancelled this search.")} {tr("Your details are saved.")}</Text>
           <RetryCard booking={retryable.data} />
         </Panel>
       ) : null}
-      <Button title="My bookings & ratings" variant="secondary" onPress={() => navigation.navigate("MyBookings")} />
+      <Button title={tr("My bookings & ratings")} variant="secondary" onPress={() => navigation.navigate("MyBookings")} />
 
       {!active.data && popular.length > 0 ? (
         <View style={styles.section}>
           <View style={styles.sectionHead}>
-            <Text style={styles.sectionTitle} accessibilityRole="header">Popular services</Text>
-            <Button title="See all" variant="link" onPress={startFind} style={styles.seeAll} />
+            <Text style={styles.sectionTitle} accessibilityRole="header">{tr("Popular services")}</Text>
+            <Button title={tr("See all")} variant="link" onPress={startFind} style={styles.seeAll} />
           </View>
           <View style={styles.tiles}>
             {popular.map((c) => (
@@ -167,7 +163,7 @@ export function CustomerHomeScreen({ navigation }: Props) {
       ) : null}
 
       <View style={styles.how}>
-        <Text style={styles.howTitle} accessibilityRole="header">How MaasilV works</Text>
+        <Text style={styles.howTitle} accessibilityRole="header">{tr("How MaasilV works")}</Text>
         {HOW_IT_WORKS.map((s, i) => (
           <View key={s.title} style={styles.howRow}>
             <View style={styles.howNum}><Text style={styles.howNumText}>{i + 1}</Text></View>
@@ -227,16 +223,16 @@ function NameCard() {
 
   return (
     <View style={styles.nameCard}>
-      <Text style={styles.nameTitle}>What should the worker call you?</Text>
+      <Text style={styles.nameTitle}>{tr("What should the worker call you?")}</Text>
       <Controller
         control={control}
         name="fullName"
         render={({ field }) => (
-          <TextField label="Your name" autoCapitalize="words" value={field.value} onChangeText={field.onChange}
+          <TextField label={tr("Your name")} autoCapitalize="words" value={field.value} onChangeText={field.onChange}
             onBlur={field.onBlur} error={formState.errors.fullName?.message ?? save.error?.message} />
         )}
       />
-      <Button title="Save name" loading={save.isPending} onPress={handleSubmit((v) => save.mutate(v.fullName.trim()))} />
+      <Button title={tr("Save name")} loading={save.isPending} onPress={handleSubmit((v) => save.mutate(v.fullName.trim()))} />
     </View>
   );
 }

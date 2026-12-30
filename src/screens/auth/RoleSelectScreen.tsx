@@ -9,6 +9,7 @@ import type { AuthStackParamList } from "../../navigation/types";
 import { useAuthStore } from "../../store/authStore";
 import { fonts, makeStyles, useTheme } from "../../theme";
 import { AuthLayout } from "./AuthLayout";
+import { tr } from "../../i18n";
 
 type Props = NativeStackScreenProps<AuthStackParamList, "RoleSelect">;
 
@@ -31,48 +32,48 @@ export function RoleSelectScreen({ navigation }: Props) {
     <AuthLayout
       footer={
         <View style={styles.footerLinks}>
-          <Button title="Admin login" variant="link" onPress={() => navigation.navigate("Mobile", { role: "ADMIN" })} />
+          <Button title={tr("Admin login")} variant="link" onPress={() => navigation.navigate("Mobile", { role: "ADMIN" })} />
           {!isProductionBuild ? (
-            <Button title="Server settings (development)" variant="link" onPress={() => navigation.navigate("ServerSettings")} />
+            <Button title={tr("Server settings (development)")} variant="link" onPress={() => navigation.navigate("ServerSettings")} />
           ) : null}
         </View>
       }
     >
       {signOutReason ? <Banner text={signOutReason} tone="warning" /> : null}
 
-      <View style={[styles.hero, { height: HERO_HEIGHT }]} accessible accessibilityLabel="Nearest workers get your request first: 3, then 5, then 10 kilometres">
+      <View style={[styles.hero, { height: HERO_HEIGHT }]} accessible accessibilityLabel={tr("Nearest workers get your request first: 3, then 5, then 10 kilometres")}>
         <PulseRings width={heroWidth} height={HERO_HEIGHT} />
-        <Text style={[styles.tier, styles.tierNear, { left: cx + 19 * s, top: cy - 60 * s }]}>3 km</Text>
-        <Text style={[styles.tier, { left: cx + 71 * s, top: cy - 108 * s }]}>5 km</Text>
-        <Text style={[styles.tier, { left: 16, top: 16 }]}>10 km</Text>
+        <Text style={[styles.tier, styles.tierNear, { left: cx + 19 * s, top: cy - 60 * s }]}>{tr("3 km")}</Text>
+        <Text style={[styles.tier, { left: cx + 71 * s, top: cy - 108 * s }]}>{tr("5 km")}</Text>
+        <Text style={[styles.tier, { left: 16, top: 16 }]}>{tr("10 km")}</Text>
         <View style={styles.heroCard}>
           <View style={styles.heroIcon}>
             <HeroIcon />
           </View>
           <View style={styles.flex}>
-            <Text style={styles.heroTitle}>Nearest workers first</Text>
-            <Text style={styles.heroText}>3 km, then 5 km, then 10 km</Text>
+            <Text style={styles.heroTitle}>{tr("Nearest workers first")}</Text>
+            <Text style={styles.heroText}>{tr("3 km, then 5 km, then 10 km")}</Text>
           </View>
         </View>
       </View>
 
       <View style={styles.headline}>
-        <Text style={styles.h1} accessibilityRole="header">One tap.{"\n"}Right worker.</Text>
-        <Text style={styles.lead}>Electricians, plumbers and more – matched from the nearest available people.</Text>
+        <Text style={styles.h1} accessibilityRole="header">{tr("One tap.")}{"\n"}{tr("Right worker.")}</Text>
+        <Text style={styles.lead}>{tr("Electricians, plumbers and more – matched from the nearest available people.")}</Text>
       </View>
 
       <View style={styles.cards}>
         <RoleCard
           primary
           icon="home"
-          title="I need a service"
-          text="Free for customers"
+          title={tr("I need a service")}
+          text={tr("Free for customers")}
           onPress={() => navigation.navigate("Mobile", { role: "CUSTOMER" })}
         />
         <RoleCard
           icon="wrench"
-          title="I'm a worker"
-          text="Get jobs near you · ₹500/month"
+          title={tr("I'm a worker")}
+          text={tr("Get jobs near you · ₹500/month")}
           onPress={() => navigation.navigate("Mobile", { role: "WORKER" })}
         />
       </View>

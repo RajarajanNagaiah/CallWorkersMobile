@@ -13,6 +13,7 @@ import type { AdminStackParamList } from "../../navigation/types";
 import { fonts, makeStyles, useTheme } from "../../theme";
 import { Chip, fmtDate } from "./adminUi";
 import { AdminTabBar, FilterTabs } from "./adminKit";
+import { tr } from "../../i18n";
 
 type Props = NativeStackScreenProps<AdminStackParamList, "AdminCustomers">;
 type Filter = "ALL" | "ACTIVE_BOOKING" | "BLOCKED";
@@ -38,8 +39,8 @@ export function AdminCustomersScreen({ navigation }: Props) {
 
   return (
     <HomeLayout
-      title="Customers"
-      subtitle={list.data ? `${list.data.totalCount} ${filter === "ALL" ? "total" : "found"}` : null}
+      title={tr("Customers")}
+      subtitle={list.data ? `${list.data.totalCount} ${filter === "ALL" ? tr("total") : tr("found")}` : null}
       avatarIcon={<Icon name="users" size={22} color={colors.onInverse} />}
       refreshing={list.isRefetching}
       onRefresh={() => void queryClient.invalidateQueries({ queryKey: ["admin", "customers"] })}
@@ -48,9 +49,9 @@ export function AdminCustomersScreen({ navigation }: Props) {
       <View style={styles.search}>
         <Icon name="search" size={20} color={colors.muted} />
         <TextInput
-          accessibilityLabel="Search customers by name or mobile number"
+          accessibilityLabel={tr("Search customers by name or mobile number")}
           style={styles.input}
-          placeholder="Name or mobile number"
+          placeholder={tr("Name or mobile number")}
           placeholderTextColor={colors.muted}
           value={text}
           onChangeText={setText}
@@ -58,7 +59,7 @@ export function AdminCustomersScreen({ navigation }: Props) {
           onSubmitEditing={() => setSearch(text.trim())}
         />
         {text ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={10} onPress={() => { setText(""); setSearch(""); }}>
+          <Pressable accessibilityRole="button" accessibilityLabel={tr("Clear search")} hitSlop={10} onPress={() => { setText(""); setSearch(""); }}>
             <Icon name="close" size={18} color={colors.muted} />
           </Pressable>
         ) : null}
@@ -66,9 +67,9 @@ export function AdminCustomersScreen({ navigation }: Props) {
 
       <FilterTabs items={FILTERS} value={filter} onChange={setFilter} />
 
-      {list.isPending ? <Loading text="Loading customers…" /> : null}
+      {list.isPending ? <Loading text={tr("Loading customers…")} /> : null}
       {list.error ? <Banner tone="error" text={list.error.message} /> : null}
-      {list.data?.items.length === 0 ? <Banner tone="info" text="No customers here." /> : null}
+      {list.data?.items.length === 0 ? <Banner tone="info" text={tr("No customers here.")} /> : null}
 
       {list.data?.items.map((c) => (
         <Pressable
@@ -81,17 +82,17 @@ export function AdminCustomersScreen({ navigation }: Props) {
             <Text style={styles.avatarText}>{(c.fullName || "C").slice(0, 1).toUpperCase()}</Text>
           </View>
           <View style={styles.main}>
-            <Text style={styles.name} numberOfLines={1}>{c.fullName || "(no name)"}</Text>
+            <Text style={styles.name} numberOfLines={1}>{c.fullName || tr("(no name)")}</Text>
             <Text style={styles.meta} numberOfLines={1}>
-              +91 {c.maskedMobile} · {c.bookings} booking{c.bookings === 1 ? "" : "s"} · since {fmtDate(c.joinedAt)}
+              +91 {c.maskedMobile} · {c.bookings} {tr("booking")}{c.bookings === 1 ? "" : "s"} {tr("· since")}{" "}{fmtDate(c.joinedAt)}
             </Text>
           </View>
-          {c.isBlocked ? <Chip text="Blocked" tone="error" /> : c.activeBookingStatus ? <Chip text="Booking open" tone="info" /> : null}
+          {c.isBlocked ? <Chip text={tr("Blocked")} tone="error" /> : c.activeBookingStatus ? <Chip text={tr("Booking open")} tone="info" /> : null}
           <Icon name="chevronRight" size={18} color={colors.muted} />
         </Pressable>
       ))}
       {list.data && list.data.totalCount > list.data.items.length ? (
-        <Text style={styles.note}>Showing the newest {list.data.items.length} of {list.data.totalCount}. Search to find others.</Text>
+        <Text style={styles.note}>{tr("Showing the newest")}{" "}{list.data.items.length} {tr("of")}{" "}{list.data.totalCount}{tr(". Search to find others.")}</Text>
       ) : null}
     </HomeLayout>
   );

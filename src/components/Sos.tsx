@@ -21,6 +21,7 @@ import { getSos, raiseSos, type SosPosition } from "../api/safety";
 import type { SosStatus } from "../api/types";
 import { fonts, makeStyles, useTheme } from "../theme";
 import { Icon, ThemeToggle } from "./brand";
+import { tr } from "../i18n";
 
 const SOS_RED = "#D62828";
 const HOLD_MS = 2000;
@@ -68,7 +69,7 @@ export function SosButton({ context, variant = "round" }: { context: SosContext;
       <View style={variant === "pill" ? styles.pillWrap : styles.roundWrap}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="SOS emergency"
+          accessibilityLabel={tr("SOS emergency")}
           accessibilityHint="Press and hold for 2 seconds. Opens emergency options and alerts MaasilV."
           accessibilityActions={[{ name: "activate" }]}
           onAccessibilityAction={(e) => e.nativeEvent.actionName === "activate" && activate()}
@@ -84,7 +85,7 @@ export function SosButton({ context, variant = "round" }: { context: SosContext;
           {variant === "pill" ? <Icon name="shield" size={18} color="#FFFFFF" /> : null}
           <Text style={variant === "pill" ? styles.pillText : styles.roundText}>SOS</Text>
         </Pressable>
-        {hint ? <Text style={styles.hint} accessibilityLiveRegion="polite">Hold for 2 seconds</Text> : null}
+        {hint ? <Text style={styles.hint} accessibilityLiveRegion="polite">{tr("Hold for 2 seconds")}</Text> : null}
       </View>
       {open ? <SosScreen context={context} onClose={() => setOpen(false)} /> : null}
     </>
@@ -142,7 +143,7 @@ function SosScreen({ context, onClose }: { context: SosContext; onClose: () => v
       <SafeAreaView style={styles.screen} edges={["top", "bottom", "left", "right"]}>
         <ScrollView contentContainerStyle={styles.content}>
           <View style={styles.topBar}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} hitSlop={8} style={styles.close}>
+            <Pressable accessibilityRole="button" accessibilityLabel={tr("Close")} onPress={onClose} hitSlop={8} style={styles.close}>
               <Icon name="close" size={20} color={colors.text} />
             </Pressable>
             <ThemeToggle />
@@ -150,14 +151,14 @@ function SosScreen({ context, onClose }: { context: SosContext; onClose: () => v
 
           <View style={styles.head}>
             <View style={styles.badge}><Text style={styles.badgeText}>SOS</Text></View>
-            <Text style={styles.title} accessibilityRole="header">Emergency</Text>
-            <Text style={styles.sub}>If you are in danger, call 112 now.</Text>
+            <Text style={styles.title} accessibilityRole="header">{tr("Emergency")}</Text>
+            <Text style={styles.sub}>{tr("If you are in danger, call 112 now.")}</Text>
           </View>
 
-          <Pressable accessibilityRole="button" accessibilityLabel="Call 112" onPress={call112}
+          <Pressable accessibilityRole="button" accessibilityLabel={tr("Call 112")} onPress={call112}
             style={({ pressed }) => [styles.call, pressed && styles.pressed]}>
             <Icon name="phone" size={24} color="#FFFFFF" strokeWidth={2.2} />
-            <Text style={styles.callText}>Call 112</Text>
+            <Text style={styles.callText}>{tr("Call 112")}</Text>
           </Pressable>
 
           <View style={[styles.status, { backgroundColor: send.isError ? colors.errorBg : send.isSuccess ? colors.successBg : colors.surfaceAlt }]}
@@ -166,11 +167,11 @@ function SosScreen({ context, onClose }: { context: SosContext; onClose: () => v
               color={send.isError ? colors.danger : send.isSuccess ? colors.success : colors.muted} strokeWidth={2.4} />
             <View style={styles.statusBody}>
               {send.isPending ? (
-                <Text style={styles.statusTitle}>Sending alert to MaasilV…</Text>
+                <Text style={styles.statusTitle}>{tr("Sending alert to MaasilV…")}</Text>
               ) : send.isError ? (
                 <>
-                  <Text style={styles.statusTitle}>Alert not sent</Text>
-                  <Text style={styles.statusText}>{send.error.message} Call 112 if you are in danger.</Text>
+                  <Text style={styles.statusTitle}>{tr("Alert not sent")}</Text>
+                  <Text style={styles.statusText}>{send.error.message} {tr("Call 112 if you are in danger.")}</Text>
                 </>
               ) : s ? (
                 <>
@@ -178,25 +179,24 @@ function SosScreen({ context, onClose }: { context: SosContext; onClose: () => v
                     {s.status === "ACKNOWLEDGED" ? `Seen by MaasilV · ${time(s.acknowledgedAt)}` : `Alert sent to MaasilV · ${time(s.createdAt)}`}
                   </Text>
                   <Text style={styles.statusText}>
-                    Booking #{context.bookingId}, both your names{position ? " and your location at this moment" : ""} were shared with the MaasilV team.
-                  </Text>
+                    {tr("Booking #")}{context.bookingId}{tr(", both your names")}{position ? tr(" and your location at this moment") : ""} {tr("were shared with the MaasilV team.")}</Text>
                 </>
               ) : null}
             </View>
           </View>
           {send.isError ? (
             <Pressable accessibilityRole="button" onPress={() => send.mutate()} style={({ pressed }) => [styles.outline, pressed && styles.pressed]}>
-              <Text style={styles.outlineText}>Try sending the alert again</Text>
+              <Text style={styles.outlineText}>{tr("Try sending the alert again")}</Text>
             </Pressable>
           ) : null}
 
-          <Text style={styles.warn}>MaasilV may not see this at once. Do not wait for us – call 112 if you are in danger.</Text>
+          <Text style={styles.warn}>{tr("MaasilV may not see this at once. Do not wait for us – call 112 if you are in danger.")}</Text>
 
           <Pressable accessibilityRole="button" onPress={share} style={({ pressed }) => [styles.outline, pressed && styles.pressed]}>
             <Icon name="arrowRight" size={20} color={colors.text} />
-            <Text style={styles.outlineText}>Share with family or a friend</Text>
+            <Text style={styles.outlineText}>{tr("Share with family or a friend")}</Text>
           </Pressable>
-          <Text style={styles.small}>Shares the booking details{position ? " and a map link" : ""} through WhatsApp, SMS or another app you choose.</Text>
+          <Text style={styles.small}>{tr("Shares the booking details")}{position ? tr(" and a map link") : ""} {tr("through WhatsApp, SMS or another app you choose.")}</Text>
         </ScrollView>
       </SafeAreaView>
     </Modal>

@@ -12,6 +12,7 @@ import type { AdminStackParamList } from "../../navigation/types";
 import { fonts, makeStyles, useTheme } from "../../theme";
 import { Chip } from "./adminUi";
 import { AdminTabBar, fmtTime, ListBox, ListRow, SectionTitle, StatTile, rupees } from "./adminKit";
+import { tr } from "../../i18n";
 
 type Props = NativeStackScreenProps<AdminStackParamList, "AdminMoney">;
 
@@ -26,7 +27,7 @@ export function AdminMoneyScreen({ navigation }: Props) {
   const expiring = useQuery<ExpiringWorker[], ApiError>({ queryKey: ["admin", "money", "expiring"], queryFn: () => listExpiring(3) });
   const fee = useQuery<FeePolicy, ApiError>({ queryKey: ["admin", "money", "fee"], queryFn: getFeePolicy });
 
-  if (summary.isPending) return <Loading text="Loading money…" />;
+  if (summary.isPending) return <Loading text={tr("Loading money…")} />;
   const s = summary.data;
   const months = [...(revenue.data ?? [])].sort((a, b) => a.month.localeCompare(b.month)).slice(-6);
   const max = Math.max(1, ...months.map((m) => m.net));
@@ -37,7 +38,7 @@ export function AdminMoneyScreen({ navigation }: Props) {
 
   return (
     <HomeLayout
-      title="Money"
+      title={tr("Money")}
       subtitle={s ? new Date(`${s.month}-01T00:00:00`).toLocaleDateString("en-IN", { month: "long", year: "numeric" }) : null}
       avatarIcon={<Icon name="rupee" size={22} color={colors.onInverse} />}
       refreshing={summary.isRefetching}
@@ -50,7 +51,7 @@ export function AdminMoneyScreen({ navigation }: Props) {
         <View style={styles.card}>
           <View style={styles.cardTop}>
             <View>
-              <Text style={styles.label}>Revenue this month</Text>
+              <Text style={styles.label}>{tr("Revenue this month")}</Text>
               <Text style={styles.big}>₹{Math.round(s.netRevenue).toLocaleString("en-IN")}</Text>
             </View>
             {change !== null ? <Chip text={`${change >= 0 ? "+" : ""}${change}% vs last month`} tone={change >= 0 ? "success" : "warning"} /> : null}
@@ -78,23 +79,23 @@ export function AdminMoneyScreen({ navigation }: Props) {
 
       {s ? (
         <View style={styles.grid}>
-          <StatTile value={String(s.activeWorkers)} label="Active" sub="subscriptions" tone="success" />
-          <StatTile value={String(expiring.data?.length ?? "–")} label="Expiring" sub="in 3 days" tone="warning" />
-          <StatTile value={String(pending)} label="Pending" sub="payments" tone="link" />
+          <StatTile value={String(s.activeWorkers)} label={tr("Active")} sub={tr("subscriptions")} tone="success" />
+          <StatTile value={String(expiring.data?.length ?? "–")} label={tr("Expiring")} sub={tr("in 3 days")} tone="warning" />
+          <StatTile value={String(pending)} label={tr("Pending")} sub={tr("payments")} tone="link" />
         </View>
       ) : null}
 
-      <SectionTitle title="Recent payments" />
+      <SectionTitle title={tr("Recent payments")} />
       {payments.error ? <Banner tone="warning" text={payments.error.message} /> : null}
-      {payments.data?.items.length === 0 ? <Text style={styles.label}>No payments yet.</Text> : null}
+      {payments.data?.items.length === 0 ? <Text style={styles.label}>{tr("No payments yet.")}</Text> : null}
       {payments.data?.items.length ? (
         <ListBox>
           {payments.data.items.map((p, i) => (
             <ListRow
               key={p.order.paymentOrderId}
               first={i === 0}
-              title={p.workerName || "Worker"}
-              sub={`${p.order.isRenewal ? "Renewal" : "New"} · ${fmtTime(new Date(p.order.createdAt))}${p.order.lastErrorReason ? ` · ${p.order.lastErrorReason}` : ""}`}
+              title={p.workerName || tr("Worker")}
+              sub={`${p.order.isRenewal ? tr("Renewal") : tr("New")} · ${fmtTime(new Date(p.order.createdAt))}${p.order.lastErrorReason ? ` · ${p.order.lastErrorReason}` : ""}`}
               right={
                 <View style={styles.payRight}>
                   <Text style={styles.amount}>₹{Math.round(p.order.amount)}</Text>
@@ -109,14 +110,14 @@ export function AdminMoneyScreen({ navigation }: Props) {
 
       {expiring.data?.length ? (
         <>
-          <SectionTitle title="Expiring soon" />
+          <SectionTitle title={tr("Expiring soon")} />
           <ListBox>
             {expiring.data.map((w, i) => (
               <ListRow
                 key={w.workerId}
                 first={i === 0}
-                title={w.workerName || "Worker"}
-                sub={w.daysLeft === 0 ? "Expires today" : `${w.daysLeft} day${w.daysLeft === 1 ? "" : "s"} left · renews at ₹${Math.round(w.nextMonthFee)}`}
+                title={w.workerName || tr("Worker")}
+                sub={w.daysLeft === 0 ? tr("Expires today") : `${w.daysLeft} day${w.daysLeft === 1 ? "" : "s"} left · renews at ₹${Math.round(w.nextMonthFee)}`}
                 onPress={() => navigation.navigate("AdminWorker", { workerId: w.workerId })}
               />
             ))}
@@ -127,11 +128,11 @@ export function AdminMoneyScreen({ navigation }: Props) {
       {fee.data ? (
         <Pressable accessibilityRole="button" accessibilityHint="Opens fee settings" onPress={() => navigation.navigate("AdminFees")}
           style={({ pressed }) => [styles.fee, pressed && { opacity: 0.8 }]}>
-          <Text style={styles.feeTitle}>Monthly fee ₹{Math.round(fee.data.monthlyFee)}</Text>
+          <Text style={styles.feeTitle}>{tr("Monthly fee ₹")}{Math.round(fee.data.monthlyFee)}</Text>
           <Text style={styles.label}>
-            {fee.data.includedCategories} service included · +₹{Math.round(fee.data.extraCategoryFee)} each extra (max {fee.data.maxCategories})
+            {fee.data.includedCategories} {tr("service included · +₹")}{Math.round(fee.data.extraCategoryFee)} {tr("each extra (max")}{" "}{fee.data.maxCategories})
           </Text>
-          <Text style={styles.feeLink}>Change</Text>
+          <Text style={styles.feeLink}>{tr("Change")}</Text>
         </Pressable>
       ) : null}
     </HomeLayout>
@@ -139,8 +140,8 @@ export function AdminMoneyScreen({ navigation }: Props) {
 }
 
 const payChip = (status: string) =>
-  status === "PAID" ? <Chip text="Paid" tone="success" /> : status === "FAILED" ? <Chip text="Failed" tone="error" />
-    : status === "EXPIRED" ? <Chip text="Expired" tone="muted" /> : <Chip text="Pending" tone="warning" />;
+  status === "PAID" ? <Chip text={tr("Paid")} tone="success" /> : status === "FAILED" ? <Chip text={tr("Failed")} tone="error" />
+    : status === "EXPIRED" ? <Chip text={tr("Expired")} tone="muted" /> : <Chip text={tr("Pending")} tone="warning" />;
 
 const useStyles = makeStyles((c) => ({
   card: { gap: 12, padding: 14, borderRadius: 20, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border },

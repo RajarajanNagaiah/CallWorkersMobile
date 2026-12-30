@@ -14,6 +14,7 @@ import { useAuthStore } from "../../store/authStore";
 import { fonts, makeStyles, useTheme } from "../../theme";
 import { ApproveButton, confirm, WorkerRow } from "./adminUi";
 import { AdminTabBar } from "./adminKit";
+import { tr } from "../../i18n";
 
 type Props = NativeStackScreenProps<AdminStackParamList, "AdminHome">;
 
@@ -74,7 +75,7 @@ export function AdminHomeScreen({ navigation }: Props) {
 
   return (
     <HomeLayout
-      title="Workers"
+      title={tr("Workers")}
       subtitle={session?.mobileNumber ? `+91 ${session.mobileNumber}` : null}
       avatarIcon={<Icon name="shield" size={22} color={colors.onInverse} />}
       refreshing={list.isRefetching}
@@ -84,17 +85,17 @@ export function AdminHomeScreen({ navigation }: Props) {
       {notice ? <Banner tone={notice.tone} text={notice.text} /> : null}
 
       <View style={styles.quick}>
-        <Text style={styles.quickTitle} nativeID="quickLabel">Quick approve by mobile number</Text>
+        <Text style={styles.quickTitle} nativeID="quickLabel">{tr("Quick approve by mobile number")}</Text>
         <View style={styles.quickRow}>
           <View style={styles.inputBox}>
             <Text style={styles.prefix}>+91</Text>
             <TextInput
-              accessibilityLabel="Worker's mobile number"
+              accessibilityLabel={tr("Worker's mobile number")}
               accessibilityLabelledBy="quickLabel"
               style={styles.input}
               keyboardType="number-pad"
               maxLength={10}
-              placeholder="Full number or last digits"
+              placeholder={tr("Full number or last digits")}
               placeholderTextColor={colors.muted}
               value={mobile}
               onChangeText={(t) => setMobile(t.replace(/\D/g, ""))}
@@ -108,7 +109,7 @@ export function AdminHomeScreen({ navigation }: Props) {
             onPress={() => setSearched(digits)}
             style={({ pressed }) => [styles.find, digits.length < 4 && styles.dim, pressed && styles.pressed]}
           >
-            <Text style={styles.findText}>{quick.isFetching ? "…" : "Find"}</Text>
+            <Text style={styles.findText}>{quick.isFetching ? "…" : tr("Find")}</Text>
           </Pressable>
         </View>
         {quick.error ? <Banner tone="error" text={quick.error.message} /> : null}
@@ -145,14 +146,14 @@ export function AdminHomeScreen({ navigation }: Props) {
       </View>
 
       <View>
-        {list.isPending ? <Loading text="Loading workers…" /> : null}
+        {list.isPending ? <Loading text={tr("Loading workers…")} /> : null}
         {list.error ? <Banner tone="error" text={list.error.message} /> : null}
-        {list.data?.items.length === 0 ? <Banner tone="info" text={filter === "PENDING" ? "No worker is waiting for approval. 🎉" : "No workers here."} /> : null}
+        {list.data?.items.length === 0 ? <Banner tone="info" text={filter === "PENDING" ? tr("No worker is waiting for approval. 🎉") : tr("No workers here.")} /> : null}
         {list.data?.items.map((w) => (
           <WorkerRow key={w.workerId} w={w} onPress={() => open(w)} right={filter === "PENDING" ? approveButton(w) : null} />
         ))}
         {list.data && list.data.totalCount > list.data.items.length ? (
-          <Text style={styles.more}>Showing the newest {list.data.items.length} of {list.data.totalCount}. Use the mobile search for others.</Text>
+          <Text style={styles.more}>{tr("Showing the newest")}{" "}{list.data.items.length} {tr("of")}{" "}{list.data.totalCount}{tr(". Use the mobile search for others.")}</Text>
         ) : null}
       </View>
 

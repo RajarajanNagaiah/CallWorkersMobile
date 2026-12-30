@@ -12,6 +12,7 @@ import type { AdminStackParamList } from "../../navigation/types";
 import { fonts, makeStyles } from "../../theme";
 import { Chip } from "./adminUi";
 import { FilterTabs, fmtTime, ListBox, ListRow, StatTile } from "./adminKit";
+import { tr } from "../../i18n";
 
 type Props = NativeStackScreenProps<AdminStackParamList, "AdminErrors">;
 type StatusTab = ErrorStatus | "ALL";
@@ -20,11 +21,11 @@ type SourceTab = ErrorSource | "ANY";
 export const sourceLabel = (s: ErrorSource) => (s === "API" ? "API" : s === "BACKGROUND" ? "Background job" : "Mobile app");
 
 export function errorChip(e: Pick<AdminErrorGroupItem, "status" | "severity" | "reopenedCount">) {
-  if (e.status === "RESOLVED") return <Chip text="Fixed" tone="success" />;
-  if (e.status === "IGNORED") return <Chip text="Ignored" tone="muted" />;
-  if (e.reopenedCount > 0) return <Chip text="Came back" tone="error" />;
-  if (e.severity !== "ERROR") return <Chip text={e.severity === "FATAL" ? "Crash" : "Critical"} tone="error" />;
-  return <Chip text="New" tone="warning" />;
+  if (e.status === "RESOLVED") return <Chip text={tr("Fixed")} tone="success" />;
+  if (e.status === "IGNORED") return <Chip text={tr("Ignored")} tone="muted" />;
+  if (e.reopenedCount > 0) return <Chip text={tr("Came back")} tone="error" />;
+  if (e.severity !== "ERROR") return <Chip text={e.severity === "FATAL" ? tr("Crash") : tr("Critical")} tone="error" />;
+  return <Chip text={tr("New")} tone="warning" />;
 }
 
 /** Error log: every API, background-job and mobile-app error, grouped. Newest first. */
@@ -61,14 +62,14 @@ export function AdminErrorsScreen({ navigation }: Props) {
       {s ? (
         <>
           <View style={styles.tiles}>
-            <StatTile value={String(s.newErrors)} label="Open errors" tone={s.newErrors ? "danger" : "success"}
+            <StatTile value={String(s.newErrors)} label={tr("Open errors")} tone={s.newErrors ? "danger" : "success"}
               sub={s.reopened ? `${s.reopened} came back` : undefined} onPress={() => pick("ANY")} />
-            <StatTile value={String(s.occurrencesLast24h)} label="Last 24 hours" sub="times it happened" />
+            <StatTile value={String(s.occurrencesLast24h)} label={tr("Last 24 hours")} sub={tr("times it happened")} />
           </View>
           <View style={styles.tiles}>
             <StatTile value={String(s.newApi)} label="API" tone={s.newApi ? "warning" : "text"} onPress={() => pick("API")} />
-            <StatTile value={String(s.newBackground)} label="Background" tone={s.newBackground ? "warning" : "text"} onPress={() => pick("BACKGROUND")} />
-            <StatTile value={String(s.newMobile)} label="Mobile app" tone={s.newMobile ? "warning" : "text"} onPress={() => pick("MOBILE")} />
+            <StatTile value={String(s.newBackground)} label={tr("Background")} tone={s.newBackground ? "warning" : "text"} onPress={() => pick("BACKGROUND")} />
+            <StatTile value={String(s.newMobile)} label={tr("Mobile app")} tone={s.newMobile ? "warning" : "text"} onPress={() => pick("MOBILE")} />
           </View>
         </>
       ) : null}
@@ -85,8 +86,8 @@ export function AdminErrorsScreen({ navigation }: Props) {
         items={[{ key: "ANY", label: "Everywhere" }, { key: "API", label: "API" }, { key: "BACKGROUND", label: "Background" }, { key: "MOBILE", label: "Mobile app" }]}
       />
       <TextField
-        label="Search"
-        placeholder="Message, screen, API path or trace id"
+        label={tr("Search")}
+        placeholder={tr("Message, screen, API path or trace id")}
         value={text}
         onChangeText={(v) => {
           setText(v);
@@ -98,10 +99,10 @@ export function AdminErrorsScreen({ navigation }: Props) {
         autoCorrect={false}
       />
 
-      {list.isPending ? <Loading text="Loading errors…" /> : null}
+      {list.isPending ? <Loading text={tr("Loading errors…")} /> : null}
       {list.error ? <Banner tone="error" text={list.error.message} /> : null}
       {!list.isPending && items.length === 0 && !list.error ? (
-        <Banner tone={status === "NEW" ? "success" : "info"} text={status === "NEW" && !search ? "No open errors. Everything is working." : "Nothing found."} />
+        <Banner tone={status === "NEW" ? "success" : "info"} text={status === "NEW" && !search ? tr("No open errors. Everything is working.") : tr("Nothing found.")} />
       ) : null}
       {items.length ? (
         <ListBox>
@@ -121,8 +122,8 @@ export function AdminErrorsScreen({ navigation }: Props) {
         </ListBox>
       ) : null}
       {list.hasNextPage ? (
-        <Button title="Show older" variant="secondary" loading={list.isFetchingNextPage} onPress={() => void list.fetchNextPage()} />
-      ) : items.length ? <Text style={styles.end}>That’s all.</Text> : null}
+        <Button title={tr("Show older")} variant="secondary" loading={list.isFetchingNextPage} onPress={() => void list.fetchNextPage()} />
+      ) : items.length ? <Text style={styles.end}>{tr("That’s all.")}</Text> : null}
     </Screen>
   );
 }

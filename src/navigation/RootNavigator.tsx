@@ -1,4 +1,5 @@
-import { DarkTheme, DefaultTheme, NavigationContainer, type Theme } from "@react-navigation/native";
+import { DarkTheme, DefaultTheme, NavigationContainer, type NavigationState, type Theme } from "@react-navigation/native";
+import { tr } from "../i18n";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 
 import { Loading } from "../components/ui";
@@ -15,6 +16,8 @@ import { SelectCategoryScreen } from "../screens/customer/SelectCategoryScreen";
 import { AdminHomeScreen } from "../screens/admin/AdminHomeScreen";
 import { AdminWorkerScreen } from "../screens/admin/AdminWorkerScreen";
 import { AdminActivityScreen } from "../screens/admin/AdminActivityScreen";
+import { AdminTrackBookingScreen } from "../screens/admin/AdminTrackBookingScreen";
+import { AdminTrackReportScreen } from "../screens/admin/AdminTrackReportScreen";
 import { AdminErrorScreen } from "../screens/admin/AdminErrorScreen";
 import { AdminErrorsScreen } from "../screens/admin/AdminErrorsScreen";
 import { AdminPerformanceScreen } from "../screens/admin/AdminPerformanceScreen";
@@ -24,6 +27,8 @@ import { AdminCustomersScreen } from "../screens/admin/AdminCustomersScreen";
 import { AdminDashScreen } from "../screens/admin/AdminDashScreen";
 import { AdminDispatchScreen } from "../screens/admin/AdminDispatchScreen";
 import { AdminMoneyScreen } from "../screens/admin/AdminMoneyScreen";
+import { AdminReportScreen } from "../screens/admin/AdminReportScreen";
+import { AdminReportsScreen } from "../screens/admin/AdminReportsScreen";
 import { AdminMoreScreen } from "../screens/admin/AdminMoreScreen";
 import { AdminRatingsScreen } from "../screens/admin/AdminRatingsScreen";
 import { AdminSafetyScreen } from "../screens/admin/AdminSafetyScreen";
@@ -35,6 +40,8 @@ import { AdminFeesScreen } from "../screens/admin/AdminFeesScreen";
 import { AdminUsersScreen } from "../screens/admin/AdminUsersScreen";
 import { AdminAreasScreen } from "../screens/admin/AdminAreasScreen";
 import { AdminLiveMapScreen } from "../screens/admin/AdminLiveMapScreen";
+import { AdminChangeLogScreen } from "../screens/admin/AdminChangeLogScreen";
+import { WorkerAlertsScreen } from "../screens/worker/WorkerAlertsScreen";
 import { AdminPaymentsScreen } from "../screens/admin/AdminPaymentsScreen";
 import { WorkerPaymentsScreen } from "../screens/worker/WorkerPaymentsScreen";
 import { AdminStrikesScreen } from "../screens/admin/AdminStrikesScreen";
@@ -59,12 +66,17 @@ const AdminStack = createNativeStackNavigator<AdminStackParamList>();
 
 
 /** Role-based navigation: no session → login; CUSTOMER → customer app; WORKER → worker app. */
+/** Where the person was, so a language change (which re-draws every screen) keeps the place. */
+let savedNavState: NavigationState | undefined;
+
 export function RootNavigator() {
   const hydrated = useAuthStore((s) => s.hydrated);
   const settingsHydrated = useSettingsStore((s) => s.hydrated);
   const session = useAuthStore((s) => s.session);
   const onNavigationReady = usePushNotifications(session?.role ?? null, session?.userId ?? null);
   const { colors, dark } = useTheme();
+  // A new language re-draws every screen (remount), keeping where the person was.
+  const language = useSettingsStore((s) => s.language);
 
   const base = dark ? DarkTheme : DefaultTheme;
   const theme: Theme = {
@@ -95,71 +107,78 @@ export function RootNavigator() {
   if (!hydrated || !settingsHydrated) return <Loading />;
 
   return (
-    <NavigationContainer ref={navigationRef} theme={theme} onReady={() => onNavigationReady()}>
+    <NavigationContainer key={language} ref={navigationRef} theme={theme} initialState={savedNavState}
+      onStateChange={(st) => { savedNavState = st; }} onReady={() => onNavigationReady()}>
       {!session ? (
         <AuthStack.Navigator screenOptions={headerOptions}>
           <AuthStack.Screen name="RoleSelect" component={RoleSelectScreen} options={{ title: "MaasilV", ...noHeader }} />
-          <AuthStack.Screen name="Mobile" component={MobileScreen} options={{ title: "Login", ...noHeader }} />
-          <AuthStack.Screen name="Otp" component={OtpScreen} options={{ title: "Verify OTP", ...noHeader }} />
-          <AuthStack.Screen name="WorkerRegister" component={WorkerRegisterScreen} options={{ title: "Worker registration" }} />
-          <AuthStack.Screen name="ServerSettings" component={ServerSettingsScreen} options={{ title: "Server settings" }} />
+          <AuthStack.Screen name="Mobile" component={MobileScreen} options={{ title: tr("Login"), ...noHeader }} />
+          <AuthStack.Screen name="Otp" component={OtpScreen} options={{ title: tr("Verify OTP"), ...noHeader }} />
+          <AuthStack.Screen name="WorkerRegister" component={WorkerRegisterScreen} options={{ title: tr("Worker registration") }} />
+          <AuthStack.Screen name="ServerSettings" component={ServerSettingsScreen} options={{ title: tr("Server settings") }} />
         </AuthStack.Navigator>
       ) : session.role === "CUSTOMER" ? (
         <CustomerStack.Navigator screenOptions={headerOptions}>
           <CustomerStack.Screen name="CustomerHome" component={CustomerHomeScreen} options={{ title: "MaasilV", ...noHeader }} />
-          <CustomerStack.Screen name="MyBookings" component={MyBookingsScreen} options={{ title: "My bookings" }} />
-          <CustomerStack.Screen name="SelectCategory" component={SelectCategoryScreen} options={{ title: "Choose a service" }} />
-          <CustomerStack.Screen name="ConfirmLocation" component={ConfirmLocationScreen} options={{ title: "Service location" }} />
+          <CustomerStack.Screen name="MyBookings" component={MyBookingsScreen} options={{ title: tr("My bookings") }} />
+          <CustomerStack.Screen name="SelectCategory" component={SelectCategoryScreen} options={{ title: tr("Choose a service") }} />
+          <CustomerStack.Screen name="ConfirmLocation" component={ConfirmLocationScreen} options={{ title: tr("Service location") }} />
           {mapsEnabled ? (
-            <CustomerStack.Screen name="MapPicker" component={MapPickerScreen} options={{ title: "Choose on map" }} />
+            <CustomerStack.Screen name="MapPicker" component={MapPickerScreen} options={{ title: tr("Choose on map") }} />
           ) : null}
           <CustomerStack.Screen
             name="BookingProgress"
             component={BookingProgressScreen}
             // Leaving with the back gesture is fine: the search continues on the server and Home shows it again.
-            options={{ title: "Your booking" }}
+            options={{ title: tr("Your booking") }}
           />
-          <CustomerStack.Screen name="ServerSettings" component={ServerSettingsScreen} options={{ title: "Server settings" }} />
+          <CustomerStack.Screen name="ServerSettings" component={ServerSettingsScreen} options={{ title: tr("Server settings") }} />
         </CustomerStack.Navigator>
       ) : session.role === "ADMIN" ? (
         <AdminStack.Navigator screenOptions={headerOptions} initialRouteName="AdminDash">
-          {/* Phase 15: the five tab screens replace each other without animation (AdminTabBar). */}
-          <AdminStack.Screen name="AdminDash" component={AdminDashScreen} options={{ title: "Dashboard", ...noHeader, animation: "none" }} />
-          <AdminStack.Screen name="AdminHome" component={AdminHomeScreen} options={{ title: "Workers", ...noHeader, animation: "none" }} />
-          <AdminStack.Screen name="AdminCustomers" component={AdminCustomersScreen} options={{ title: "Customers", ...noHeader, animation: "none" }} />
-          <AdminStack.Screen name="AdminMoney" component={AdminMoneyScreen} options={{ title: "Money", ...noHeader, animation: "none" }} />
-          <AdminStack.Screen name="AdminMore" component={AdminMoreScreen} options={{ title: "More", ...noHeader, animation: "none" }} />
-          <AdminStack.Screen name="AdminWorker" component={AdminWorkerScreen} options={{ title: "Worker" }} />
-          <AdminStack.Screen name="AdminCustomer" component={AdminCustomerScreen} options={{ title: "Customer" }} />
+          {/* Phase 15: the six tab screens replace each other without animation (AdminTabBar). */}
+          <AdminStack.Screen name="AdminDash" component={AdminDashScreen} options={{ title: tr("Dashboard"), ...noHeader, animation: "none" }} />
+          <AdminStack.Screen name="AdminHome" component={AdminHomeScreen} options={{ title: tr("Workers"), ...noHeader, animation: "none" }} />
+          <AdminStack.Screen name="AdminCustomers" component={AdminCustomersScreen} options={{ title: tr("Customers"), ...noHeader, animation: "none" }} />
+          <AdminStack.Screen name="AdminMoney" component={AdminMoneyScreen} options={{ title: tr("Money"), ...noHeader, animation: "none" }} />
+          <AdminStack.Screen name="AdminReports" component={AdminReportsScreen} options={{ title: tr("Reports"), ...noHeader, animation: "none" }} />
+          <AdminStack.Screen name="AdminReport" component={AdminReportScreen} options={{ title: tr("Report") }} />
+          <AdminStack.Screen name="AdminMore" component={AdminMoreScreen} options={{ title: tr("More"), ...noHeader, animation: "none" }} />
+          <AdminStack.Screen name="AdminWorker" component={AdminWorkerScreen} options={{ title: tr("Worker") }} />
+          <AdminStack.Screen name="AdminCustomer" component={AdminCustomerScreen} options={{ title: tr("Customer") }} />
           <AdminStack.Screen name="AdminDispatch" component={AdminDispatchScreen} options={({ route }) => ({ title: `Booking #${route.params.bookingId}` })} />
-          <AdminStack.Screen name="AdminBookings" component={AdminBookingsScreen} options={{ title: "All bookings" }} />
-          <AdminStack.Screen name="AdminRatings" component={AdminRatingsScreen} options={{ title: "Ratings & reviews" }} />
-          <AdminStack.Screen name="AdminActivity" component={AdminActivityScreen} options={{ title: "Activity log" }} />
-          <AdminStack.Screen name="AdminErrors" component={AdminErrorsScreen} options={{ title: "Error log" }} />
-          <AdminStack.Screen name="AdminPerformance" component={AdminPerformanceScreen} options={{ title: "API speed" }} />
-          <AdminStack.Screen name="AdminError" component={AdminErrorScreen} options={{ title: "Error" }} />
-          <AdminStack.Screen name="AdminSafety" component={AdminSafetyScreen} options={{ title: "SOS alerts" }} />
+          <AdminStack.Screen name="AdminBookings" component={AdminBookingsScreen} options={{ title: tr("All bookings") }} />
+          <AdminStack.Screen name="AdminRatings" component={AdminRatingsScreen} options={{ title: tr("Ratings & reviews") }} />
+          <AdminStack.Screen name="AdminActivity" component={AdminActivityScreen} options={{ title: tr("Tracking details") }} />
+          <AdminStack.Screen name="AdminTrackBooking" component={AdminTrackBookingScreen} options={({ route }) => ({ title: `${tr("Booking")} #${route.params.bookingId} – ${tr("full tracking")}` })} />
+          <AdminStack.Screen name="AdminTrackReport" component={AdminTrackReportScreen} options={{ title: tr("Problems report") }} />
+          <AdminStack.Screen name="AdminErrors" component={AdminErrorsScreen} options={{ title: tr("Error log") }} />
+          <AdminStack.Screen name="AdminPerformance" component={AdminPerformanceScreen} options={{ title: tr("API speed") }} />
+          <AdminStack.Screen name="AdminError" component={AdminErrorScreen} options={{ title: tr("Error") }} />
+          <AdminStack.Screen name="AdminSafety" component={AdminSafetyScreen} options={{ title: tr("SOS alerts") }} />
           <AdminStack.Screen name="AdminSos" component={AdminSosScreen} options={({ route }) => ({ title: `SOS #${route.params.incidentId}` })} />
-          <AdminStack.Screen name="AdminDispatchSettings" component={AdminDispatchSettingsScreen} options={{ title: "Dispatch settings" }} />
-          <AdminStack.Screen name="AdminJobPricing" component={AdminJobPricingScreen} options={{ title: "Job details & pricing" }} />
-          <AdminStack.Screen name="AdminCategories" component={AdminCategoriesScreen} options={{ title: "Service categories" }} />
-          <AdminStack.Screen name="AdminFees" component={AdminFeesScreen} options={{ title: "Fees" }} />
-          <AdminStack.Screen name="AdminAdmins" component={AdminUsersScreen} options={{ title: "Admin users" }} />
-          <AdminStack.Screen name="AdminPayments" component={AdminPaymentsScreen} options={{ title: "Job payments" }} />
-          <AdminStack.Screen name="AdminAreas" component={AdminAreasScreen} options={{ title: "Launch areas" }} />
-          <AdminStack.Screen name="AdminLiveMap" component={AdminLiveMapScreen} options={{ title: "Live map" }} />
-          <AdminStack.Screen name="AdminStrikes" component={AdminStrikesScreen} options={{ title: "Strikes & reports" }} />
-          <AdminStack.Screen name="ServerSettings" component={ServerSettingsScreen} options={{ title: "Server settings" }} />
+          <AdminStack.Screen name="AdminDispatchSettings" component={AdminDispatchSettingsScreen} options={{ title: tr("Dispatch settings") }} />
+          <AdminStack.Screen name="AdminJobPricing" component={AdminJobPricingScreen} options={{ title: tr("Job details & pricing") }} />
+          <AdminStack.Screen name="AdminCategories" component={AdminCategoriesScreen} options={{ title: tr("Service categories") }} />
+          <AdminStack.Screen name="AdminFees" component={AdminFeesScreen} options={{ title: tr("Fees") }} />
+          <AdminStack.Screen name="AdminAdmins" component={AdminUsersScreen} options={{ title: tr("Admin users") }} />
+          <AdminStack.Screen name="AdminPayments" component={AdminPaymentsScreen} options={{ title: tr("Job payments") }} />
+          <AdminStack.Screen name="AdminAreas" component={AdminAreasScreen} options={{ title: tr("Launch areas") }} />
+          <AdminStack.Screen name="AdminLiveMap" component={AdminLiveMapScreen} options={{ title: tr("Live map") }} />
+          <AdminStack.Screen name="AdminChangeLog" component={AdminChangeLogScreen} options={{ title: tr("Settings change log") }} />
+          <AdminStack.Screen name="AdminStrikes" component={AdminStrikesScreen} options={{ title: tr("Strikes & reports") }} />
+          <AdminStack.Screen name="ServerSettings" component={ServerSettingsScreen} options={{ title: tr("Server settings") }} />
         </AdminStack.Navigator>
       ) : (
         <WorkerStack.Navigator screenOptions={headerOptions}>
-          <WorkerStack.Screen name="WorkerHome" component={WorkerHomeScreen} options={{ title: "MaasilV – Worker", ...noHeader }} />
-          <WorkerStack.Screen name="MyServices" component={MyServicesScreen} options={{ title: "My services" }} />
-          <WorkerStack.Screen name="MyPrices" component={MyPricesScreen} options={{ title: "My prices" }} />
-          <WorkerStack.Screen name="JobHistory" component={JobHistoryScreen} options={{ title: "Job history" }} />
-          <WorkerStack.Screen name="WorkerProfile" component={WorkerProfileScreen} options={{ title: "My profile" }} />
-          <WorkerStack.Screen name="WorkerPayments" component={WorkerPaymentsScreen} options={{ title: "Payments & UPI" }} />
-          <WorkerStack.Screen name="ServerSettings" component={ServerSettingsScreen} options={{ title: "Server settings" }} />
+          <WorkerStack.Screen name="WorkerHome" component={WorkerHomeScreen} options={{ title: tr("MaasilV – Worker"), ...noHeader }} />
+          <WorkerStack.Screen name="MyServices" component={MyServicesScreen} options={{ title: tr("My services") }} />
+          <WorkerStack.Screen name="WorkerAlerts" component={WorkerAlertsScreen} options={{ title: tr("Job alert check") }} />
+          <WorkerStack.Screen name="MyPrices" component={MyPricesScreen} options={{ title: tr("My prices") }} />
+          <WorkerStack.Screen name="JobHistory" component={JobHistoryScreen} options={{ title: tr("Job history") }} />
+          <WorkerStack.Screen name="WorkerProfile" component={WorkerProfileScreen} options={{ title: tr("My profile") }} />
+          <WorkerStack.Screen name="WorkerPayments" component={WorkerPaymentsScreen} options={{ title: tr("Payments & UPI") }} />
+          <WorkerStack.Screen name="ServerSettings" component={ServerSettingsScreen} options={{ title: tr("Server settings") }} />
         </WorkerStack.Navigator>
       )}
     </NavigationContainer>

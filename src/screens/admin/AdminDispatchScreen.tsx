@@ -12,6 +12,7 @@ import { useServerEvent } from "../../realtime/useRealtime";
 import { fonts, makeStyles, useTheme } from "../../theme";
 import { Chip } from "./adminUi";
 import { bookingChip, failedCheckText, fmtTime, ListBox, ListRow, maskMobile, SectionTitle, useNow } from "./adminKit";
+import { tr } from "../../i18n";
 
 type Props = NativeStackScreenProps<AdminStackParamList, "AdminDispatch">;
 
@@ -31,8 +32,8 @@ export function AdminDispatchScreen({ route }: Props) {
     if (e?.bookingId === bookingId) void log.refetch();
   });
 
-  if (log.isPending) return <Loading text="Loading dispatch…" />;
-  if (log.error || !log.data) return <Screen><Banner tone="error" text={log.error?.message ?? "Not found."} /></Screen>;
+  if (log.isPending) return <Loading text={tr("Loading dispatch…")} />;
+  if (log.error || !log.data) return <Screen><Banner tone="error" text={log.error?.message ?? tr("Not found.")} /></Screen>;
 
   const b = log.data;
   const session = b.sessions[b.sessions.length - 1] as AdminSessionLog | undefined;
@@ -45,15 +46,15 @@ export function AdminDispatchScreen({ route }: Props) {
           {bookingChip(b.bookingStatus)}
         </View>
         <Text style={styles.muted}>
-          {b.customerName || "Customer"} · +91 {maskMobile(b.customerMobile)} · {fmtTime(parseServerTime(b.createdAt))}
+          {b.customerName || tr("Customer")} · +91 {maskMobile(b.customerMobile)} · {fmtTime(parseServerTime(b.createdAt))}
         </Text>
-        <Text style={styles.small}>The exact service location is shown only to the assigned worker after the customer agrees.</Text>
-        {session?.assignedWorkerName ? <Text style={styles.assigned}>Assigned: {session.assignedWorkerName}</Text> : null}
+        <Text style={styles.small}>{tr("The exact service location is shown only to the assigned worker after the customer agrees.")}</Text>
+        {session?.assignedWorkerName ? <Text style={styles.assigned}>{tr("Assigned:")}{" "}{session.assignedWorkerName}</Text> : null}
       </View>
 
-      {b.sessions.length > 1 ? <Text style={styles.muted}>Search attempt {session?.attemptNo} of {b.sessions.length}</Text> : null}
+      {b.sessions.length > 1 ? <Text style={styles.muted}>{tr("Search attempt")}{" "}{session?.attemptNo} {tr("of")}{" "}{b.sessions.length}</Text> : null}
 
-      <SectionTitle title="Search rings" />
+      <SectionTitle title={tr("Search rings")} />
       <View>
         {[1, 2, 3].map((n) => {
           const t = session?.tiers.find((x) => x.tier === n);
@@ -66,7 +67,7 @@ export function AdminDispatchScreen({ route }: Props) {
           <View key={t.tier} style={styles.gap}>
             <SectionTitle title={`Workers in Tier ${t.tier}`} />
             {t.candidates.length === 0 ? (
-              <Text style={styles.muted}>No worker was inside this ring.</Text>
+              <Text style={styles.muted}>{tr("No worker was inside this ring.")}</Text>
             ) : (
               <ListBox>
                 {t.candidates.map((w, i) => {
@@ -75,13 +76,13 @@ export function AdminDispatchScreen({ route }: Props) {
                     <ListRow
                       key={w.workerId}
                       first={i === 0}
-                      title={`${w.fullName || "Worker"} · ${w.distanceKm.toFixed(1)} km`}
+                      title={`${w.fullName || tr("Worker")} · ${w.distanceKm.toFixed(1)} km`}
                       sub={w.wasInvited ? null : w.failedChecks.map((f) => failedCheckText(f, w.locationAgeSeconds)).join(" · ")}
                       right={
                         w.wasInvited ? (
                           <Chip text={invitationText(inv?.invitationStatus)} tone={inv?.invitationStatus === "ACCEPTED" ? "success" : "info"} />
                         ) : (
-                          <Chip text="Not invited" tone="warning" />
+                          <Chip text={tr("Not invited")} tone="warning" />
                         )
                       }
                     />
@@ -95,7 +96,7 @@ export function AdminDispatchScreen({ route }: Props) {
 
       {b.statusHistory.length ? (
         <>
-          <SectionTitle title="Status history" />
+          <SectionTitle title={tr("Status history")} />
           <ListBox>
             {b.statusHistory.map((h, i) => (
               <ListRow
@@ -131,7 +132,7 @@ function TierStep({ n, tier, current, last }: { n: number; tier?: AdminTierLog; 
       </View>
       <View style={styles.stepBody}>
         <View style={styles.cardTop}>
-          <Text style={styles.stepTitle}>Tier {n} · {ring}</Text>
+          <Text style={styles.stepTitle}>{tr("Tier")}{" "}{n} · {ring}</Text>
           <Text style={[styles.stepState, { color: current ? colors.link : tier?.tierOutcome === "ACCEPTED" ? colors.success : colors.muted }]}>{state}</Text>
         </View>
         <Text style={styles.muted}>{text}</Text>

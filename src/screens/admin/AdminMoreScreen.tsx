@@ -16,6 +16,7 @@ import { useAuthStore } from "../../store/authStore";
 import { fonts, makeStyles, useTheme } from "../../theme";
 import { Chip } from "./adminUi";
 import { AdminTabBar } from "./adminKit";
+import { tr } from "../../i18n";
 
 type Props = NativeStackScreenProps<AdminStackParamList, "AdminMore">;
 
@@ -41,14 +42,14 @@ export function AdminMoreScreen({ navigation }: Props) {
 
   return (
     <HomeLayout
-      title="More"
-      subtitle={session?.mobileNumber ? `Admin · +91 ${session.mobileNumber}` : "Records and settings"}
+      title={tr("More")}
+      subtitle={session?.mobileNumber ? `Admin · +91 ${session.mobileNumber}` : tr("Records and settings")}
       avatarIcon={<Icon name="shield" size={22} color={colors.onInverse} />}
       tabs={<AdminTabBar active="AdminMore" />}
       footer={
         <>
           {!isProductionBuild ? (
-            <Button title="Server settings (development)" variant="link" onPress={() => navigation.navigate("ServerSettings")} />
+            <Button title={tr("Server settings (development)")} variant="link" onPress={() => navigation.navigate("ServerSettings")} />
           ) : null}
           <LogoutButton onPress={logout} />
         </>
@@ -56,32 +57,33 @@ export function AdminMoreScreen({ navigation }: Props) {
     >
       <View style={styles.box}>
         <Text style={styles.group}>RECORDS</Text>
-        <MenuRow icon="alert" title="SOS alerts" sub="Customer and worker emergencies" onPress={() => navigation.navigate("AdminSafety")} />
-        <MenuRow icon="list" title="All bookings" sub="Status, dispatch rings, who was invited" onPress={() => navigation.navigate("AdminBookings")} />
-        <MenuRow icon="rupee" title="Job payments" sub="Paid directly to workers – both answers, disputes"
+        <MenuRow icon="alert" title={tr("SOS alerts")} sub={tr("Customer and worker emergencies")} onPress={() => navigation.navigate("AdminSafety")} />
+        <MenuRow icon="list" title={tr("All bookings")} sub={tr("Status, dispatch rings, who was invited")} onPress={() => navigation.navigate("AdminBookings")} />
+        <MenuRow icon="rupee" title={tr("Job payments")} sub={tr("Paid directly to workers – both answers, disputes")}
           badge={disputed > 0 ? `${disputed} disputed` : undefined}
           onPress={() => navigation.navigate("AdminPayments")} />
-        <MenuRow icon="hourglass" title="Strikes & reports" sub="Late starts, “Job is different” reports"
+        <MenuRow icon="hourglass" title={tr("Strikes & reports")} sub={tr("Late starts, “Job is different” reports")}
           badge={warned > 0 ? `${warned} warning${warned === 1 ? "" : "s"}` : undefined}
           onPress={() => navigation.navigate("AdminStrikes")} />
-        <MenuRow icon="star" title="Ratings & reviews" sub="Low ratings first with the filter" onPress={() => navigation.navigate("AdminRatings")} />
-        <MenuRow icon="log" title="Activity log" sub="Every admin, worker, customer and system action" onPress={() => navigation.navigate("AdminActivity")} />
-        <MenuRow icon="bolt" title="Error log" sub="API, background and app errors – where and why"
+        <MenuRow icon="star" title={tr("Ratings & reviews")} sub={tr("Low ratings first with the filter")} onPress={() => navigation.navigate("AdminRatings")} />
+        <MenuRow icon="log" title={tr("Tracking details")} sub={tr("Every action by booking, worker or mobile – with filters and a problems report")} onPress={() => navigation.navigate("AdminActivity")} />
+        <MenuRow icon="bolt" title={tr("Error log")} sub={tr("API, background and app errors – where and why")}
           badge={openErrors > 0 ? `${openErrors > 99 ? "99+" : openErrors} open` : undefined}
           onPress={() => navigation.navigate("AdminErrors")} />
-        <MenuRow icon="clock" title="API speed" sub="How fast each API answers – find what is slow"
+        <MenuRow icon="clock" title={tr("API speed")} sub={tr("How fast each API answers – find what is slow")}
           onPress={() => navigation.navigate("AdminPerformance")} />
       </View>
 
       <View style={styles.box}>
         <Text style={styles.group}>SETTINGS</Text>
-        <MenuRow icon="pin" title="Live map" sub="Workers online, live bookings, searches and “No worker” by area" onPress={() => navigation.navigate("AdminLiveMap")} />
-        <MenuRow icon="pin" title="Launch areas" sub="Poonamallee areas – Live / Recruiting / Paused, map" onPress={() => navigation.navigate("AdminAreas")} />
-        <MenuRow icon="clock" title="Dispatch settings" sub="Tier time, rings, location rules" onPress={() => navigation.navigate("AdminDispatchSettings")} />
-        <MenuRow icon="wrench" title="Job details & pricing" sub="Photos, voice, price modes, travel, price lock" onPress={() => navigation.navigate("AdminJobPricing")} />
-        <MenuRow icon="dashboard" title="Service categories" sub="Add, rename, turn off / on" onPress={() => navigation.navigate("AdminCategories")} />
-        <MenuRow icon="rupee" title="Fees" sub="Monthly fee and service pricing" onPress={() => navigation.navigate("AdminFees")} />
-        <MenuRow icon="shieldCheck" title="Admin users" sub="Add, activate or deactivate admins" onPress={() => navigation.navigate("AdminAdmins")} />
+        <MenuRow icon="pin" title={tr("Live map")} sub={tr("Workers online, live bookings, searches and “No worker” by area")} onPress={() => navigation.navigate("AdminLiveMap")} />
+        <MenuRow icon="pin" title={tr("Launch areas")} sub={tr("Poonamallee areas – Live / Recruiting / Paused, map")} onPress={() => navigation.navigate("AdminAreas")} />
+        <MenuRow icon="clock" title={tr("Dispatch settings")} sub={tr("Tier time, rings, location rules")} onPress={() => navigation.navigate("AdminDispatchSettings")} />
+        <MenuRow icon="wrench" title={tr("Job details & pricing")} sub={tr("Photos, voice, price modes, travel, price lock")} onPress={() => navigation.navigate("AdminJobPricing")} />
+        <MenuRow icon="dashboard" title={tr("Service categories")} sub={tr("Add, rename, turn off / on")} onPress={() => navigation.navigate("AdminCategories")} />
+        <MenuRow icon="rupee" title={tr("Fees")} sub={tr("Monthly fee and service pricing")} onPress={() => navigation.navigate("AdminFees")} />
+        <MenuRow icon="shieldCheck" title={tr("Admin users")} sub={tr("Add, turn on / off, Main admin")} onPress={() => navigation.navigate("AdminAdmins")} />
+        <MenuRow icon="log" title={tr("Settings change log")} sub={tr("Who changed what, old → new, why, from which phone")} onPress={() => navigation.navigate("AdminChangeLog")} />
       </View>
 
       <PushStatusBanner />
@@ -106,7 +108,7 @@ function MenuRow({ icon, title, sub, onPress, soon, badge }: { icon: IconName; t
         <Text style={styles.sub}>{sub}</Text>
       </View>
       {badge ? <Chip text={badge} tone="error" /> : null}
-      {soon ? <Chip text="Next update" tone="muted" /> : <Icon name="chevronRight" size={18} color={colors.muted} />}
+      {soon ? <Chip text={tr("Next update")} tone="muted" /> : <Icon name="chevronRight" size={18} color={colors.muted} />}
     </Pressable>
   );
 }

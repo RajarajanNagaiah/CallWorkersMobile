@@ -12,6 +12,7 @@ import { Banner, Button, Loading } from "../../components/ui";
 import type { AdminStackParamList } from "../../navigation/types";
 import { fonts, makeStyles, useTheme } from "../../theme";
 import { approvalChip, confirm, fmtDate, subscriptionChip } from "./adminUi";
+import { tr } from "../../i18n";
 
 type Props = NativeStackScreenProps<AdminStackParamList, "AdminWorker">;
 type Action = "approve" | "reject" | "suspend" | "unsuspend";
@@ -62,8 +63,8 @@ export function AdminWorkerScreen({ route }: Props) {
     onSettled: () => void queryClient.invalidateQueries({ queryKey: ["admin"] })
   });
 
-  if (w.isPending) return <Loading text="Loading worker…" />;
-  if (w.error || !w.data) return <Screen><Banner tone="error" text={w.error?.message ?? "Worker not found."} /></Screen>;
+  if (w.isPending) return <Loading text={tr("Loading worker…")} />;
+  if (w.error || !w.data) return <Screen><Banner tone="error" text={w.error?.message ?? tr("Worker not found.")} /></Screen>;
   const d = w.data;
   const suspended = !!d.suspension;
   const reasonOk = reason.trim().length >= 5;
@@ -81,7 +82,7 @@ export function AdminWorkerScreen({ route }: Props) {
         </View>
         <View style={styles.flex}>
           <Text style={styles.name} accessibilityRole="header">{name}</Text>
-          <Text style={styles.sub}>+91 {d.mobileNumber} · registered {fmtDate(d.registeredAt)}</Text>
+          <Text style={styles.sub}>+91 {d.mobileNumber} {tr("· registered")}{" "}{fmtDate(d.registeredAt)}</Text>
           <View style={styles.chips}>{approvalChip(d)}{subscriptionChip(d.subscriptionStatus)}</View>
         </View>
       </View>
@@ -99,7 +100,7 @@ export function AdminWorkerScreen({ route }: Props) {
               style={({ pressed }) => [styles.approve, pressed && styles.pressed, act.isPending && styles.dim]}
             >
               <Icon name="check" size={20} color={colors.onAccent} strokeWidth={2.6} />
-              <Text style={styles.approveText}>{act.isPending && act.variables === "approve" ? "Approving…" : "Approve"}</Text>
+              <Text style={styles.approveText}>{act.isPending && act.variables === "approve" ? tr("Approving…") : tr("Approve")}</Text>
             </Pressable>
           ) : null}
           {canReject ? (
@@ -108,22 +109,22 @@ export function AdminWorkerScreen({ route }: Props) {
               onPress={() => { setMode("reject"); setReason(""); }}
               style={({ pressed }) => [styles.reject, !canApprove && styles.rejectWide, pressed && styles.pressed]}
             >
-              <Text style={styles.rejectText}>{d.isApproved ? "Revoke approval" : "Reject"}</Text>
+              <Text style={styles.rejectText}>{d.isApproved ? tr("Revoke approval") : tr("Reject")}</Text>
             </Pressable>
           ) : null}
         </View>
       ) : null}
 
       <View style={styles.details}>
-        <Row label="Experience" value={d.experienceYears != null ? `${d.experienceYears} years` : "—"} />
-        <Row label="Rating" value={d.totalRatings ? `${d.averageRating?.toFixed(1)} ★ (${d.totalRatings})` : "No ratings yet"} />
-        <Row label="Availability" value={d.availabilityStatus ?? "—"} />
-        <Row label="Subscription" value={`${d.subscriptionStatus ?? "None"}${d.subscriptionExpiryDate ? ` until ${d.subscriptionExpiryDate}` : ""}`} />
-        <Row label="Monthly fee" value={d.currentMonthlyFee != null ? `₹${d.currentMonthlyFee}` : "—"} last />
+        <Row label={tr("Experience")} value={d.experienceYears != null ? `${d.experienceYears} years` : "—"} />
+        <Row label={tr("Rating")} value={d.totalRatings ? `${d.averageRating?.toFixed(1)} ★ (${d.totalRatings})` : "No ratings yet"} />
+        <Row label={tr("Availability")} value={d.availabilityStatus ?? "—"} />
+        <Row label={tr("Subscription")} value={`${d.subscriptionStatus ?? "None"}${d.subscriptionExpiryDate ? ` until ${d.subscriptionExpiryDate}` : ""}`} />
+        <Row label={tr("Monthly fee")} value={d.currentMonthlyFee != null ? `₹${d.currentMonthlyFee}` : "—"} last />
       </View>
       {d.about ? <Text style={styles.about}>{d.about}</Text> : null}
 
-      <Text style={styles.section} accessibilityRole="header">Services ({d.services.length})</Text>
+      <Text style={styles.section} accessibilityRole="header">{tr("Services (")}{d.services.length})</Text>
       {d.services.length ? (
         <View style={styles.serviceChips}>
           {d.services.map((sv) => (
@@ -131,20 +132,20 @@ export function AdminWorkerScreen({ route }: Props) {
           ))}
         </View>
       ) : (
-        <Banner tone="warning" text="No services chosen – this worker will not get any jobs." />
+        <Banner tone="warning" text={tr("No services chosen – this worker will not get any jobs.")} />
       )}
 
       {suspended ? (
         <View style={styles.suspended}>
-          <Text style={styles.suspendedTitle}>Suspended</Text>
+          <Text style={styles.suspendedTitle}>{tr("Suspended")}</Text>
           <Text style={styles.about}>{d.suspension!.reason}</Text>
           <Text style={styles.sub}>{fmtDate(d.suspension!.suspendedAt)}{d.suspension!.suspendedByName ? ` by ${d.suspension!.suspendedByName}` : ""}</Text>
-          <Button title="Unsuspend" loading={act.isPending && act.variables === "unsuspend"} onPress={() => act.mutate("unsuspend")} />
+          <Button title={tr("Unsuspend")} loading={act.isPending && act.variables === "unsuspend"} onPress={() => act.mutate("unsuspend")} />
         </View>
       ) : null}
 
-      <Text style={styles.section} accessibilityRole="header">History</Text>
-      {d.verificationHistory.length === 0 ? <Text style={styles.sub}>No decisions yet.</Text> : null}
+      <Text style={styles.section} accessibilityRole="header">{tr("History")}</Text>
+      {d.verificationHistory.length === 0 ? <Text style={styles.sub}>{tr("No decisions yet.")}</Text> : null}
       {d.verificationHistory.map((h) => (
         <View key={h.historyId} style={styles.hist}>
           <Text style={styles.histTitle}>{h.action} · {h.previousStatus} → {h.newStatus}</Text>
@@ -154,13 +155,13 @@ export function AdminWorkerScreen({ route }: Props) {
       ))}
 
       {!suspended ? (
-        <Button title="Suspend worker" variant="link" onPress={() => { setMode("suspend"); setReason(""); }} style={styles.suspendLink} />
+        <Button title={tr("Suspend worker")} variant="link" onPress={() => { setMode("suspend"); setReason(""); }} style={styles.suspendLink} />
       ) : null}
 
       {/* Reject / suspend: the reason is asked in a bottom sheet (shown to the worker for a rejection). */}
       <Modal visible={mode !== null} transparent animationType="slide" onRequestClose={() => setMode(null)}>
         <KeyboardAvoidingView style={styles.sheetWrap} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-          <Pressable style={styles.backdrop} accessibilityLabel="Close" onPress={() => setMode(null)} />
+          <Pressable style={styles.backdrop} accessibilityLabel={tr("Close")} onPress={() => setMode(null)} />
           <View style={styles.sheet} accessibilityViewIsModal>
             <View style={styles.grabber} />
             <View style={styles.sheetHead}>
@@ -173,32 +174,32 @@ export function AdminWorkerScreen({ route }: Props) {
             </View>
             <Text style={styles.sheetText}>
               {mode === "suspend"
-                ? "The worker is logged out and stops receiving jobs until you unsuspend them."
-                : "The worker gets a notification with your reason, so tell them what to fix."}
+                ? tr("The worker is logged out and stops receiving jobs until you unsuspend them.")
+                : tr("The worker gets a notification with your reason, so tell them what to fix.")}
             </Text>
-            <Text style={styles.label} nativeID="reasonLabel">{mode === "suspend" ? "Reason for suspension" : "Reason (shown to the worker)"}</Text>
+            <Text style={styles.label} nativeID="reasonLabel">{mode === "suspend" ? tr("Reason for suspension") : tr("Reason (shown to the worker)")}</Text>
             <TextInput
               accessibilityLabelledBy="reasonLabel"
-              accessibilityLabel={mode === "suspend" ? "Reason for suspension" : "Reason shown to the worker"}
+              accessibilityLabel={mode === "suspend" ? tr("Reason for suspension") : tr("Reason shown to the worker")}
               style={styles.reason}
               value={reason}
               onChangeText={setReason}
               multiline
               maxLength={500}
               autoFocus
-              placeholder="At least 5 characters"
+              placeholder={tr("At least 5 characters")}
               placeholderTextColor={colors.muted}
             />
-            <Text style={styles.hint}>5 to 500 characters</Text>
+            <Text style={styles.hint}>{tr("5 to 500 characters")}</Text>
             {notice?.tone === "error" ? <Banner tone="error" text={notice.text} /> : null}
             <Button
-              title={mode === "suspend" ? "Suspend worker" : "Reject worker"}
+              title={mode === "suspend" ? tr("Suspend worker") : tr("Reject worker")}
               variant="danger"
               disabled={!reasonOk}
               loading={act.isPending}
               onPress={() => mode && act.mutate(mode)}
             />
-            <Button title="Cancel" variant="link" onPress={() => setMode(null)} />
+            <Button title={tr("Cancel")} variant="link" onPress={() => setMode(null)} />
           </View>
         </KeyboardAvoidingView>
       </Modal>

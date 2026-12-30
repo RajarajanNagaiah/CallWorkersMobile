@@ -13,6 +13,7 @@ import { useServerEvent } from "../../realtime/useRealtime";
 import { fonts, makeStyles } from "../../theme";
 import { Chip } from "./adminUi";
 import { FilterTabs, fmtTime } from "./adminKit";
+import { tr } from "../../i18n";
 
 type Props = NativeStackScreenProps<AdminStackParamList, "AdminSafety">;
 type Filter = "UNRESOLVED" | "RESOLVED" | "ALL";
@@ -36,9 +37,9 @@ export function AdminSafetyScreen({ navigation }: Props) {
   return (
     <Screen refreshing={list.isRefetching} onRefresh={() => void list.refetch()}>
       <FilterTabs items={FILTERS} value={filter} onChange={setFilter} />
-      {list.isPending ? <Loading text="Loading SOS alerts…" /> : null}
+      {list.isPending ? <Loading text={tr("Loading SOS alerts…")} /> : null}
       {list.error ? <Banner tone="error" text={list.error.message} /> : null}
-      {list.data?.items.length === 0 ? <Banner tone="success" text={filter === "UNRESOLVED" ? "No open SOS alerts." : "Nothing here."} /> : null}
+      {list.data?.items.length === 0 ? <Banner tone="success" text={filter === "UNRESOLVED" ? tr("No open SOS alerts.") : tr("Nothing here.")} /> : null}
       {list.data?.items.map((i) => (
         <Pressable
           key={i.incidentId}
@@ -47,11 +48,11 @@ export function AdminSafetyScreen({ navigation }: Props) {
           style={({ pressed }) => [styles.row, i.status === "OPEN" && styles.open, pressed && styles.pressed]}
         >
           <View style={styles.top}>
-            <Text style={styles.title} numberOfLines={1}>SOS #{i.incidentId} · booking #{i.bookingId}</Text>
+            <Text style={styles.title} numberOfLines={1}>{tr("SOS #")}{i.incidentId} {tr("· booking #")}{i.bookingId}</Text>
             {statusChip(i.status)}
           </View>
           <Text style={styles.meta}>
-            {i.raisedByRole === "WORKER" ? "Worker" : "Customer"}{i.raisedByName ? ` ${i.raisedByName}` : ""} · {i.categoryName}
+            {i.raisedByRole === "WORKER" ? tr("Worker") : tr("Customer")}{i.raisedByName ? ` ${i.raisedByName}` : ""} · {i.categoryName}
             {i.pressCount > 1 ? ` · pressed ${i.pressCount}×` : ""}
           </Text>
           <Text style={styles.meta}>{fmtTime(new Date(i.createdAt))}</Text>
@@ -62,7 +63,7 @@ export function AdminSafetyScreen({ navigation }: Props) {
 }
 
 export const statusChip = (s: string) =>
-  s === "OPEN" ? <Chip text="Open" tone="error" /> : s === "ACKNOWLEDGED" ? <Chip text="Handling" tone="warning" /> : <Chip text="Resolved" tone="success" />;
+  s === "OPEN" ? <Chip text={tr("Open")} tone="error" /> : s === "ACKNOWLEDGED" ? <Chip text={tr("Handling")} tone="warning" /> : <Chip text={tr("Resolved")} tone="success" />;
 
 const useStyles = makeStyles((c) => ({
   row: { gap: 4, padding: 14, borderRadius: 18, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border },

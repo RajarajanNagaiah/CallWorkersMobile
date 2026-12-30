@@ -2,18 +2,20 @@ import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useRef } from "react";
-import { Alert, Text } from "react-native";
+import { Alert, Pressable, Text, View } from "react-native";
 
 import { shareLocation } from "../../api/bookings";
 import type { ApiError } from "../../api/client";
 import type { Booking, LocationConsentRequest } from "../../api/types";
 import { Banner, Button } from "../../components/ui";
+import { PopupButton, useInPopup } from "../../components/ActionPopup";
 import { mapsEnabled } from "../../config/env";
 import type { CustomerStackParamList } from "../../navigation/types";
 import { useBookingDraft } from "../../store/bookingDraftStore";
 import { fonts, makeStyles } from "../../theme";
 import { getCurrentGpsLocation, LocationError, MAX_GPS_ACCURACY_M } from "../../utils/location";
 import { Panel, PanelTitle } from "./customerUi";
+import { tr } from "../../i18n";
 
 interface Props {
   booking: Booking;
@@ -33,6 +35,7 @@ export function LocationConsentCard({ booking, correction = false, onShared }: P
   const navigation = useNavigation<NativeStackNavigationProp<CustomerStackParamList>>();
   const mapOpenedAt = useRef<number | null>(null);
   const workerName = booking.worker?.fullName ?? "the worker";
+  const inPopup = useInPopup();
 
   const consent = useMutation<Booking, ApiError | LocationError, LocationConsentRequest>({
     mutationFn: (req) => shareLocation(booking.bookingId, req),
@@ -102,12 +105,40 @@ export function LocationConsentCard({ booking, correction = false, onShared }: P
       ]
     );
 
+  // In the popup (first share): one line, one big button, two small links – nothing to read through.
+  if (inPopup && !correction) {
+    const first = workerName.split(/\s+/)[0];
+    return (
+      <View style={styles.short}>
+        <Text style={styles.shortTitle} accessibilityRole="header">{first} – {tr("show him your place?")}</Text>
+        <Text style={styles.shortSub}>🔒 {tr("Only him, only for this job.")}</Text>
+        {consent.error ? <Banner tone="error" text={consent.error.message} /> : null}
+        <PopupButton tone="main" title={`📍 ${tr("The place I searched from")}`} height={60}
+          loading={consent.isPending && consent.variables?.source === "BOOKING"} disabled={consent.isPending}
+          onPress={() => consent.mutate({ consent: true, source: "BOOKING" })} />
+        <View style={styles.links}>
+          <Pressable accessibilityRole="button" disabled={consent.isPending} onPress={() => void shareGps()} hitSlop={8}>
+            <Text style={styles.link}>🎯 {consent.isPending && consent.variables?.source === "GPS" ? tr("Reading GPS…") : tr("Current GPS")}</Text>
+          </Pressable>
+          {mapsEnabled ? (
+            <Pressable accessibilityRole="button" disabled={consent.isPending} onPress={openMap} hitSlop={8}>
+              <Text style={styles.link}>🗺 {tr("Pick on map")}</Text>
+            </Pressable>
+          ) : null}
+        </View>
+        <Pressable accessibilityRole="button" disabled={consent.isPending} onPress={refuse} hitSlop={8} style={styles.noWrap}>
+          <Text style={styles.no}>{tr("Don't share (cancel)")}</Text>
+        </Pressable>
+      </View>
+    );
+  }
+
   return (
     <Panel highlight={!correction}>
-      <PanelTitle icon="pin" title={correction ? "Change the work location" : "Share your exact location?"} />
+      <PanelTitle icon="pin" title={correction ? tr("Change the work location") : tr("Share your exact location?")} />
       <Text style={styles.text}>
         {correction
-          ? "If the worker should come to a slightly different place (within 2 km), update it here."
+          ? tr("If the worker should come to a slightly different place (within 2 km), update it here.")
           : `${workerName} sees only how far away you are. Only ${workerName} will see the exact place, and only until the job ends.`}
       </Text>
 
@@ -115,7 +146,7 @@ export function LocationConsentCard({ booking, correction = false, onShared }: P
 
       {!correction ? (
         <Button
-          title="Share the location I searched from"
+          title={tr("Share the location I searched from")}
           loading={consent.isPending && consent.variables?.source === "BOOKING"}
           disabled={consent.isPending}
           onPress={() => consent.mutate({ consent: true, source: "BOOKING" })}
@@ -123,7 +154,7 @@ export function LocationConsentCard({ booking, correction = false, onShared }: P
         />
       ) : null}
       <Button
-        title="Use my current GPS location"
+        title={tr("Use my current GPS location")}
         variant="secondary"
         loading={consent.isPending && consent.variables?.source === "GPS"}
         disabled={consent.isPending}
@@ -132,7 +163,7 @@ export function LocationConsentCard({ booking, correction = false, onShared }: P
       />
       {mapsEnabled ? (
         <Button
-          title="Choose the place on the map"
+          title={tr("Choose the place on the map")}
           variant="secondary"
           disabled={consent.isPending}
           onPress={openMap}
@@ -141,8 +172,8 @@ export function LocationConsentCard({ booking, correction = false, onShared }: P
       ) : null}
       {!correction ? (
         <>
-          <Text style={styles.hint}>Only this one point is shared. No continuous tracking.</Text>
-          <Button title="Don't share (cancel booking)" variant="link" disabled={consent.isPending} onPress={refuse} style={styles.refuse} />
+          <Text style={styles.hint}>{tr("Only this one point is shared. No continuous tracking.")}</Text>
+          <Button title={tr("Don't share (cancel booking)")} variant="link" disabled={consent.isPending} onPress={refuse} style={styles.refuse} />
         </>
       ) : null}
     </Panel>
@@ -153,5 +184,12 @@ const useStyles = makeStyles((c) => ({
   text: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 21, color: c.muted },
   gap: { marginBottom: 2 },
   hint: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 17, color: c.muted, textAlign: "center" },
-  refuse: { minHeight: 40 }
+  refuse: { minHeight: 40 },
+  short: { gap: 12 },
+  shortTitle: { fontFamily: fonts.extrabold, fontSize: 21, lineHeight: 27, color: c.text, textAlign: "center" },
+  shortSub: { fontFamily: fonts.regular, fontSize: 13, color: c.muted, textAlign: "center" },
+  links: { flexDirection: "row", justifyContent: "center", gap: 22 },
+  link: { fontFamily: fonts.extrabold, fontSize: 14, color: c.link },
+  noWrap: { alignSelf: "center", minHeight: 32, justifyContent: "center" },
+  no: { fontFamily: fonts.extrabold, fontSize: 13, color: c.danger }
 }));
