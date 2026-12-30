@@ -3,6 +3,7 @@ import { ActivityIndicator, Alert, Pressable, Text, View } from "react-native";
 
 import type { AdminWorkerListItem } from "../../api/types";
 import { fonts, makeStyles, type Palette, useTheme } from "../../theme";
+import { tr } from "../../i18n";
 
 /** Promise wrapper around a two-button Alert. */
 export const confirm = (title: string, message: string, ok: string, destructive = false) =>
@@ -31,18 +32,18 @@ export function Chip({ text, tone }: { text: string; tone: Tone }) {
 
 /** The one label an admin needs first: approval state (suspension wins). */
 export function approvalChip(w: { verificationStatus: string; isApproved: boolean; isSuspended?: boolean; suspension?: unknown }) {
-  if (w.isSuspended || w.suspension) return <Chip text="Suspended" tone="error" />;
-  if (w.isApproved) return <Chip text="Approved" tone="success" />;
-  if (w.verificationStatus === "REJECTED") return <Chip text="Rejected" tone="error" />;
-  return <Chip text="Waiting for approval" tone="warning" />;
+  if (w.isSuspended || w.suspension) return <Chip text={tr("Suspended")} tone="error" />;
+  if (w.isApproved) return <Chip text={tr("Approved")} tone="success" />;
+  if (w.verificationStatus === "REJECTED") return <Chip text={tr("Rejected")} tone="error" />;
+  return <Chip text={tr("Waiting for approval")} tone="warning" />;
 }
 
 export function subscriptionChip(status: string | null) {
   switch (status) {
-    case "ACTIVE": return <Chip text="Paid" tone="success" />;
-    case "EXPIRED": return <Chip text="Expired" tone="error" />;
-    case "PENDING": return <Chip text="Not paid" tone="muted" />;
-    case null: case undefined: return <Chip text="No plan" tone="muted" />;
+    case "ACTIVE": return <Chip text={tr("Paid")} tone="success" />;
+    case "EXPIRED": return <Chip text={tr("Expired")} tone="error" />;
+    case "PENDING": return <Chip text={tr("Not paid")} tone="muted" />;
+    case null: case undefined: return <Chip text={tr("No plan")} tone="muted" />;
     default: return <Chip text={status} tone="muted" />;
   }
 }
@@ -52,8 +53,8 @@ export function WorkerRow({ w, onPress, right }: { w: AdminWorkerListItem; onPre
   return (
     <View style={styles.row}>
       <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.rowMain, pressed && styles.pressed]}>
-        <Text style={styles.name} numberOfLines={1}>{w.fullName || "(no name)"}</Text>
-        <Text style={styles.mobile}>+91 {w.mobileNumber} · {w.activeServiceCount} service{w.activeServiceCount === 1 ? "" : "s"}</Text>
+        <Text style={styles.name} numberOfLines={1}>{w.fullName || tr("(no name)")}</Text>
+        <Text style={styles.mobile}>+91 {w.mobileNumber} · {w.activeServiceCount} {tr("service")}{w.activeServiceCount === 1 ? "" : "s"}</Text>
         <View style={styles.chips}>
           {approvalChip(w)}
           {subscriptionChip(w.subscriptionStatus)}
@@ -76,7 +77,7 @@ export function ApproveButton({ loading, onPress }: { loading: boolean; onPress:
       onPress={onPress}
       style={({ pressed }) => [styles.approve, pressed && styles.pressed]}
     >
-      {loading ? <ActivityIndicator color={colors.onAccent} /> : <Text style={styles.approveText}>Approve</Text>}
+      {loading ? <ActivityIndicator color={colors.onAccent} /> : <Text style={styles.approveText}>{tr("Approve")}</Text>}
     </Pressable>
   );
 }

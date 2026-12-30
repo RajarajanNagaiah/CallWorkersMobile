@@ -12,6 +12,7 @@ import { Banner, Button, Loading, TextField } from "../../components/ui";
 import type { WorkerStackParamList } from "../../navigation/types";
 import { fonts, makeStyles } from "../../theme";
 import { FilterTabs, ListBox, ListRow, Sheet } from "../admin/adminKit";
+import { tr } from "../../i18n";
 
 type Props = NativeStackScreenProps<WorkerStackParamList, "MyPrices">;
 const KEY = ["worker", "rate-cards"] as const;
@@ -79,23 +80,23 @@ export function MyPricesScreen({ navigation }: Props) {
     });
   };
 
-  if (list.isPending) return <Loading text="Loading your prices…" />;
+  if (list.isPending) return <Loading text={tr("Loading your prices…")} />;
   const items = list.data ?? [];
   const mode = settings.data?.priceMode ?? 0;
   const serverError = save.error ? Object.values(save.error.fieldErrors)[0]?.[0] ?? save.error.message : null;
 
   return (
     <Screen refreshing={list.isRefetching} onRefresh={() => void list.refetch()}>
-      <Text style={styles.intro}>Your price fills in automatically when a job comes. You can still change it for each job.</Text>
+      <Text style={styles.intro}>{tr("Your price fills in automatically when a job comes. You can still change it for each job.")}</Text>
       {settings.data && mode === 0 ? (
-        <Banner tone="info" text="Prices are not used yet: customers will see them once MaasilV turns on job prices. You can set them now." />
+        <Banner tone="info" text={tr("Prices are not used yet: customers will see them once MaasilV turns on job prices. You can set them now.")} />
       ) : null}
       {list.error ? <Banner tone="error" text={list.error.message} /> : null}
 
       {items.length === 0 && !list.error ? (
         <>
-          <Banner tone="info" text="Add the services you do first; then set a price for each." />
-          <Button title="My services" variant="secondary" onPress={() => navigation.navigate("MyServices")} />
+          <Banner tone="info" text={tr("Add the services you do first; then set a price for each.")} />
+          <Button title={tr("My services")} variant="secondary" onPress={() => navigation.navigate("MyServices")} />
         </>
       ) : (
         <ListBox>
@@ -106,7 +107,7 @@ export function MyPricesScreen({ navigation }: Props) {
               title={item.categoryName}
               sub={item.rate
                 ? [item.rate.visitCharge != null ? `Visit charge ₹${item.rate.visitCharge.toLocaleString("en-IN")}` : "No visit charge", item.rate.note].filter(Boolean).join(" · ")
-                : "Tap to set your price"}
+                : tr("Tap to set your price")}
               right={<Text style={[styles.price, !item.rate && styles.priceEmpty]}>{rateText(item.rate)}</Text>}
               onPress={() => open(item)}
             />
@@ -121,35 +122,35 @@ export function MyPricesScreen({ navigation }: Props) {
           items={[{ key: "FIXED", label: "Fixed" }, { key: "RANGE", label: "Range" }, { key: "INSPECT", label: "See first" }]}
         />
         {form.type === "FIXED" ? (
-          <TextField label="Price (₹)" value={form.min} onChangeText={(min) => setForm({ ...form, min })} keyboardType="number-pad" maxLength={6} />
+          <TextField label={tr("Price (₹)")} value={form.min} onChangeText={(min) => setForm({ ...form, min })} keyboardType="number-pad" maxLength={6} />
         ) : null}
         {form.type === "RANGE" ? (
           <View style={styles.pair}>
             <View style={styles.half}>
-              <TextField label="From (₹)" value={form.min} onChangeText={(min) => setForm({ ...form, min })} keyboardType="number-pad" maxLength={6} />
+              <TextField label={tr("From (₹)")} value={form.min} onChangeText={(min) => setForm({ ...form, min })} keyboardType="number-pad" maxLength={6} />
             </View>
             <View style={styles.half}>
-              <TextField label="To (₹)" value={form.max} onChangeText={(max) => setForm({ ...form, max })} keyboardType="number-pad" maxLength={6} />
+              <TextField label={tr("To (₹)")} value={form.max} onChangeText={(max) => setForm({ ...form, max })} keyboardType="number-pad" maxLength={6} />
             </View>
           </View>
         ) : null}
         <TextField
-          label={form.type === "INSPECT" ? "Visit charge (₹)" : "Visit charge (₹, optional)"}
+          label={form.type === "INSPECT" ? tr("Visit charge (₹)") : tr("Visit charge (₹, optional)")}
           value={form.visit}
           onChangeText={(visit) => setForm({ ...form, visit })}
           keyboardType="number-pad"
           maxLength={5}
-          hint="Paid if the customer does not want the work done after you see it."
+          hint={tr("Paid if the customer does not want the work done after you see it.")}
         />
-        <TextField label="Note (optional)" placeholder="e.g. Parts extra" value={form.note} onChangeText={(note) => setForm({ ...form, note })} maxLength={200} />
+        <TextField label={tr("Note (optional)")} placeholder={tr("e.g. Parts extra")} value={form.note} onChangeText={(note) => setForm({ ...form, note })} maxLength={200} />
         {form.type === "INSPECT" ? (
-          <Text style={styles.hint}>“See first”: you send only the visit charge and give the price at the place.</Text>
+          <Text style={styles.hint}>{tr("“See first”: you send only the visit charge and give the price at the place.")}</Text>
         ) : null}
         {formError ?? serverError ? <Banner tone="error" text={(formError ?? serverError)!} /> : null}
         {remove.error ? <Banner tone="error" text={remove.error.message} /> : null}
-        <Button title="Save" loading={save.isPending} onPress={submit} />
+        <Button title={tr("Save")} loading={save.isPending} onPress={submit} />
         {editing?.rate ? (
-          <Button title="Remove price" variant="link" loading={remove.isPending} onPress={() => remove.mutate(editing.categoryId)} />
+          <Button title={tr("Remove price")} variant="link" loading={remove.isPending} onPress={() => remove.mutate(editing.categoryId)} />
         ) : null}
       </Sheet>
     </Screen>

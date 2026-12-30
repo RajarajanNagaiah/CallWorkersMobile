@@ -9,6 +9,7 @@ import { StarRow } from "../../components/rating";
 import { Screen } from "../../components/Screen";
 import { Banner, Loading } from "../../components/ui";
 import { fonts, makeStyles } from "../../theme";
+import { tr } from "../../i18n";
 
 export const JOBS_KEY = ["worker", "jobs"] as const;
 
@@ -17,7 +18,7 @@ export function JobHistoryScreen() {
   const styles = useStyles();
   const jobs = useQuery<WorkerJob[], ApiError>({ queryKey: JOBS_KEY, queryFn: () => listJobs(50) });
 
-  if (jobs.isPending) return <Loading text="Loading your jobs…" />;
+  if (jobs.isPending) return <Loading text={tr("Loading your jobs…")} />;
   const list = jobs.data ?? [];
   const rated = list.filter((j) => j.rating);
   const average = rated.length ? rated.reduce((a, j) => a + j.rating!.stars, 0) / rated.length : null;
@@ -28,17 +29,17 @@ export function JobHistoryScreen() {
       {jobs.error ? <Banner tone="error" text={jobs.error.message} /> : null}
 
       <View style={styles.stats}>
-        <Stat value={String(completed)} label="completed" />
-        <Stat value={average !== null ? average.toFixed(1) : "—"} label="avg. rating" />
-        <Stat value={String(rated.length)} label="ratings" />
+        <Stat value={String(completed)} label={tr("completed")} />
+        <Stat value={average !== null ? average.toFixed(1) : "—"} label={tr("avg. rating")} />
+        <Stat value={String(rated.length)} label={tr("ratings")} />
       </View>
-      <Text style={styles.note}>Based on your latest {list.length} jobs.</Text>
+      <Text style={styles.note}>{tr("Based on your latest")}{" "}{list.length} {tr("jobs.")}</Text>
 
       {list.length === 0 && !jobs.error ? (
         <View style={styles.empty}>
           <IconTile name="clock" size={64} iconSize={30} />
-          <Text style={styles.emptyTitle}>No jobs yet</Text>
-          <Text style={styles.emptyText}>Go online to get job offers near you.</Text>
+          <Text style={styles.emptyTitle}>{tr("No jobs yet")}</Text>
+          <Text style={styles.emptyText}>{tr("Go online to get job offers near you.")}</Text>
         </View>
       ) : null}
 
@@ -59,7 +60,7 @@ export function JobHistoryScreen() {
                   {j.rating.comment ? <Text style={styles.comment} numberOfLines={3}>“{j.rating.comment}”</Text> : null}
                 </>
               ) : st.done ? (
-                <Text style={styles.meta}>Not rated yet</Text>
+                <Text style={styles.meta}>{tr("Not rated yet")}</Text>
               ) : null}
             </View>
           </View>

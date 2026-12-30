@@ -9,6 +9,7 @@ import { money } from "../../components/PriceLock";
 import { Banner, Button, TextField } from "../../components/ui";
 import { fonts, makeStyles } from "../../theme";
 import { Panel, PanelTitle } from "./customerUi";
+import { tr } from "../../i18n";
 
 const methodText = (m: string | null) => (m === "UPI" ? "UPI" : m === "CASH" ? "cash" : "");
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "");
@@ -61,26 +62,25 @@ export function PaymentCard({ payment: p }: { payment: PaymentView }) {
   // ── closed states
   if (p.status === "PAID") {
     return (
-      <Banner tone="success" text={`${isCharge ? "Travel charge" : "Payment"} ${money(p.paidAmount ?? 0)} by ${methodText(p.paidMethod)} recorded${
-        p.confirmedBy === "ADMIN" ? " by MaasilV support" : p.confirmedBy?.startsWith("AUTO") ? " (one side confirmed in time)" : ""}.`} />
+      <Banner tone="success" text={`${isCharge ? tr("Travel charge") : tr("Payment")} ${money(p.paidAmount ?? 0)} by ${methodText(p.paidMethod)} recorded${
+        p.confirmedBy === "ADMIN" ? tr(" by MaasilV support") : p.confirmedBy?.startsWith("AUTO") ? tr(" (one side confirmed in time)") : ""}.`} />
     );
   }
   if (p.status === "WAIVED") return <Banner tone="info" text={`MaasilV support closed this payment.${p.resolutionNote ? ` “${p.resolutionNote}”` : ""}`} />;
   if (p.status === "DISPUTED") {
     return (
       <Panel>
-        <PanelTitle icon="alert" title="Payment being checked" />
-        <Text style={styles.body}>Your answer and {worker}&apos;s answer do not match. MaasilV support will check and may call you.</Text>
+        <PanelTitle icon="alert" title={tr("Payment being checked")} />
+        <Text style={styles.body}>{tr("Your answer and")}{" "}{worker}{tr("&apos;s answer do not match. MaasilV support will check and may call you.")}</Text>
       </Panel>
     );
   }
   if (p.status === "NOT_PAID") {
     return (
       <Panel highlight>
-        <PanelTitle icon="alert" title="Recorded as not paid" />
+        <PanelTitle icon="alert" title={tr("Recorded as not paid")} />
         <Text style={styles.body}>
-          {known != null ? `Please pay ${money(known)} to ${worker}. ` : ""}New bookings stay locked until support marks it paid.
-          {p.resolutionNote ? ` “${p.resolutionNote}”` : ""}
+          {known != null ? `Please pay ${money(known)} to ${worker}. ` : ""}{tr("New bookings stay locked until support marks it paid.")}{p.resolutionNote ? ` “${p.resolutionNote}”` : ""}
         </Text>
       </Panel>
     );
@@ -90,9 +90,9 @@ export function PaymentCard({ payment: p }: { payment: PaymentView }) {
   const saidPaid = p.customerAnswer === "PAID";
   return (
     <Panel highlight={!saidPaid}>
-      <PanelTitle icon="rupee" title={isCharge ? "Travel charge to pay" : `Pay ${worker}`} />
+      <PanelTitle icon="rupee" title={isCharge ? tr("Travel charge to pay") : `Pay ${worker}`} />
       <View>
-        <Text style={styles.amount}>{known != null ? money(known) : "Ask the worker"}</Text>
+        <Text style={styles.amount}>{known != null ? money(known) : tr("Ask the worker")}</Text>
         <Text style={styles.small}>
           {isCharge
             ? `You cancelled after ${worker} set off, so the travel charge is owed.`
@@ -108,27 +108,27 @@ export function PaymentCard({ payment: p }: { payment: PaymentView }) {
         <Banner tone="success" text={`You said ${money(p.customerAmount ?? 0)} paid by ${methodText(p.customerMethod)}. Waiting for ${worker} to confirm${
           p.autoConfirmAt ? ` (taken as paid on ${when(p.autoConfirmAt)} if he does not answer)` : ""}.`} />
       ) : null}
-      {p.customerAnswer === "NOT_PAID" ? <Banner tone="warning" text="You said not paid yet. New bookings are locked until it is paid." /> : null}
+      {p.customerAnswer === "NOT_PAID" ? <Banner tone="warning" text={tr("You said not paid yet. New bookings are locked until it is paid.")} /> : null}
 
       {p.canAnswer && !saidPaid ? (
         <>
           {known == null ? (
-            <TextField label="Amount you paid (₹)" value={amountText} onChangeText={(t) => setAmountText(t.replace(/[^\d.]/g, ""))}
+            <TextField label={tr("Amount you paid (₹)")} value={amountText} onChangeText={(t) => setAmountText(t.replace(/[^\d.]/g, ""))}
               keyboardType="decimal-pad" maxLength={9} />
           ) : null}
           {p.upiUri && known != null ? (
             <Button title={`Pay ${money(known)} by UPI`} onPress={() => void openUpi()} />
           ) : null}
-          {p.upiId ? <Text style={styles.small}>UPI id: {p.upiId}{p.upiName ? ` (${p.upiName})` : ""} – the money goes straight to {worker}.</Text> : null}
-          {upiOpened ? <Banner tone="info" text="Finished paying in your UPI app? Tap “I paid by UPI” below." /> : null}
+          {p.upiId ? <Text style={styles.small}>{tr("UPI id:")}{" "}{p.upiId}{p.upiName ? ` (${p.upiName})` : ""} {tr("– the money goes straight to")}{" "}{worker}.</Text> : null}
+          {upiOpened ? <Banner tone="info" text={tr("Finished paying in your UPI app? Tap “I paid by UPI” below.")} /> : null}
           <View style={styles.row}>
-            <Button title="I paid by cash" variant="secondary" onPress={() => confirmPaid("CASH")} style={styles.flex}
+            <Button title={tr("I paid by cash")} variant="secondary" onPress={() => confirmPaid("CASH")} style={styles.flex}
               loading={answer.isPending && answer.variables?.method === "CASH"} disabled={answer.isPending} />
-            <Button title="I paid by UPI" variant={upiOpened ? "primary" : "secondary"} onPress={() => confirmPaid("UPI")} style={styles.flex}
+            <Button title={tr("I paid by UPI")} variant={upiOpened ? "primary" : "secondary"} onPress={() => confirmPaid("UPI")} style={styles.flex}
               loading={answer.isPending && answer.variables?.method === "UPI"} disabled={answer.isPending} />
           </View>
           {p.customerAnswer !== "NOT_PAID" ? (
-            <Button title="Not paid yet" variant="link" onPress={() => answer.mutate({ paid: false })} disabled={answer.isPending} />
+            <Button title={tr("Not paid yet")} variant="link" onPress={() => answer.mutate({ paid: false })} disabled={answer.isPending} />
           ) : null}
         </>
       ) : null}

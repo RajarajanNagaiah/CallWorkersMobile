@@ -9,6 +9,7 @@ import { BillLine, BookingPhoto, money, SCOPE_REASON_TEXT } from "../../componen
 import { Banner, Button } from "../../components/ui";
 import { fonts, makeStyles } from "../../theme";
 import { Panel, PanelTitle } from "./customerUi";
+import { tr } from "../../i18n";
 
 function useBookingRefresh(bookingId: number) {
   const queryClient = useQueryClient();
@@ -38,18 +39,18 @@ export function MaterialBillsCard({ booking }: { booking: Booking }) {
 
   return (
     <Panel highlight={pending.length > 0}>
-      <PanelTitle icon="list" title={pending.length ? "Materials bill to check" : "Materials bills"} />
+      <PanelTitle icon="list" title={pending.length ? tr("Materials bill to check") : tr("Materials bills")} />
       {pending.length ? (
-        <Text style={styles.small}>The worker bought materials for your job. Check the bill photo. Approved bills are added at cost; the work price does not change.</Text>
+        <Text style={styles.small}>{tr("The worker bought materials for your job. Check the bill photo. Approved bills are added at cost; the work price does not change.")}</Text>
       ) : null}
       {answer.error ? <Banner tone="error" text={answer.error.message} /> : null}
       {bills.map((b) => (
         <BillLine key={b.billId} bookingId={booking.bookingId} bill={b}>
           {b.status === "PENDING" ? (
             <View style={styles.row}>
-              <Button title="Approve" onPress={() => answer.mutate({ billId: b.billId, approve: true })} style={styles.flex}
+              <Button title={tr("Approve")} onPress={() => answer.mutate({ billId: b.billId, approve: true })} style={styles.flex}
                 loading={answer.isPending && answer.variables?.billId === b.billId && answer.variables.approve} disabled={answer.isPending} />
-              <Button title="Refuse" variant="secondary" onPress={() => refuse(b.billId, b.amount)} style={styles.flex} disabled={answer.isPending} />
+              <Button title={tr("Refuse")} variant="secondary" onPress={() => refuse(b.billId, b.amount)} style={styles.flex} disabled={answer.isPending} />
             </View>
           ) : null}
         </BillLine>
@@ -79,18 +80,18 @@ export function ScopeReportCard({ booking }: { booking: Booking }) {
 
   return (
     <Panel highlight>
-      <PanelTitle icon="alert" title="The job is different" />
+      <PanelTitle icon="alert" title={tr("The job is different")} />
       <Text style={styles.body}>
-        {firstName} says: {SCOPE_REASON_TEXT[report.reason] ?? report.reason}.{report.note ? ` “${report.note}”` : ""}
+        {firstName} {tr("says:")}{" "}{SCOPE_REASON_TEXT[report.reason] ?? report.reason}.{report.note ? ` “${report.note}”` : ""}
       </Text>
-      {report.attachmentId ? <BookingPhoto bookingId={booking.bookingId} attachmentId={report.attachmentId} label="Photo of the work" /> : null}
-      <Text style={styles.small}>The agreed price does not change. Choose what to do:</Text>
+      {report.attachmentId ? <BookingPhoto bookingId={booking.bookingId} attachmentId={report.attachmentId} label={tr("Photo of the work")} /> : null}
+      <Text style={styles.small}>{tr("The agreed price does not change. Choose what to do:")}</Text>
       {answer.error ? <Banner tone="error" text={answer.error.message} /> : null}
-      <Button title="Do only the work I described" onPress={() => answer.mutate("DESCRIBED_ONLY")}
+      <Button title={tr("Do only the work I described")} onPress={() => answer.mutate("DESCRIBED_ONLY")}
         loading={answer.isPending && answer.variables === "DESCRIBED_ONLY"} disabled={answer.isPending} />
       <Button title={`End now · pay travel ${money(travel)}`} variant="secondary" onPress={end}
         loading={answer.isPending && answer.variables === "END"} disabled={answer.isPending} />
-      <Text style={styles.small}>For extra work, make a new booking after this one.</Text>
+      <Text style={styles.small}>{tr("For extra work, make a new booking after this one.")}</Text>
     </Panel>
   );
 }
@@ -102,12 +103,11 @@ export function FixedPriceSearching({ booking }: { booking: Booking }) {
   const g = guide.data;
   return (
     <Panel>
-      <PanelTitle icon="rupee" title="Fixed price" />
+      <PanelTitle icon="rupee" title={tr("Fixed price")} />
       <Text style={styles.body}>
-        {g?.fixedPrice != null ? `Labour ${money(g.fixedPrice)}` : "Labour at the fixed price"}
-        {g?.travelChargeOn ? ` + travel (${travelRule(g)})` : ""}. The first nearby worker who accepts comes; the price is locked.
-      </Text>
-      <Text style={styles.small}>{g?.materialsNote ?? "Materials are not included – you buy them."}</Text>
+        {g?.fixedPrice != null ? `Labour ${money(g.fixedPrice)}` : tr("Labour at the fixed price")}
+        {g?.travelChargeOn ? ` + travel (${travelRule(g)})` : ""}{tr(". The first nearby worker who accepts comes; the price is locked.")}</Text>
+      <Text style={styles.small}>{g?.materialsNote ?? tr("Materials are not included – you buy them.")}</Text>
     </Panel>
   );
 }
@@ -175,11 +175,11 @@ export function AreaClosedCard({ check, latitude, longitude, categoryId }: {
       <PanelTitle icon="pin" title={title} />
       <Text style={styles.body}>{check.message}</Text>
       {check.nearestLive && check.nearestLiveKm != null ? (
-        <Text style={styles.small}>Nearest open area: {check.nearestLive.name} ({check.nearestLiveKm.toFixed(1)} km away).</Text>
+        <Text style={styles.small}>{tr("Nearest open area:")}{" "}{check.nearestLive.name} ({check.nearestLiveKm.toFixed(1)} {tr("km away).")}</Text>
       ) : null}
-      {live ? <Text style={styles.small}>Open now: {live}.</Text> : null}
+      {live ? <Text style={styles.small}>{tr("Open now:")}{" "}{live}.</Text> : null}
       {saved ? <Banner tone="success" text={saved} /> : (
-        <Button title="Notify me when it opens" onPress={() => notify.mutate()} loading={notify.isPending} />
+        <Button title={tr("Notify me when it opens")} onPress={() => notify.mutate()} loading={notify.isPending} />
       )}
       {notify.error ? <Banner tone="error" text={notify.error.message} /> : null}
     </Panel>

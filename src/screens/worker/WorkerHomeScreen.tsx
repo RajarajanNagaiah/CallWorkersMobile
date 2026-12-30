@@ -58,11 +58,14 @@ import {
 } from "../../worker/goOnline";
 import { LocationError } from "../../utils/location";
 import { isOnlineTracking, setTrackingMode, stopOnlineTracking, useTrackingStatus } from "../../worker/onlineTracking";
-import { InvitationCard } from "./InvitationCard";
+import { money } from "../../components/PriceLock";
+import { ActionPopup, PendingStrip } from "../../components/ActionPopup";
+import { IncomingJobModal } from "./IncomingJobModal";
 import { WorkerQuoteCard } from "./WorkerQuoteCard";
-import { WorkerJobCard } from "./WorkerJobCard";
+import { WorkerJobCard, WorkerJobScreen } from "./WorkerJobCard";
 import { WorkerPaymentCard } from "./WorkerPaymentCard";
 import { getWorkerPayments } from "../../api/jobPayments";
+import { tr } from "../../i18n";
 
 type Props = NativeStackScreenProps<WorkerStackParamList, "WorkerHome">;
 
@@ -98,8 +101,14 @@ export function WorkerHomeScreen({ navigation }: Props) {
 
   // Payment confirmation: customers pay the worker directly; payments he has not answered are shown on top.
   const payments = useQuery<PaymentView[], ApiError>({ queryKey: ["worker", "payments", "open"], queryFn: () => getWorkerPayments(true), retry: 1 });
-  const paymentCards = (payments.data ?? []).filter((p) => p.status === "DUE" && p.workerAnswer !== "RECEIVED")
-    .map((p) => <WorkerPaymentCard key={p.paymentId} payment={p} />);
+  const duePayments = (payments.data ?? []).filter((p) => p.status === "DUE" && p.workerAnswer !== "RECEIVED");
+  /** Payments put off with "Later" (strips); the first other one opens as a popup. */
+  const [laterPay, setLaterPay] = useState<number[]>([]);
+  const payFront = duePayments.find((p) => !laterPay.includes(p.paymentId));
+  const paymentCards = duePayments.filter((p) => laterPay.includes(p.paymentId)).map((p) => (
+    <PendingStrip key={p.paymentId} kind="done" title={`${tr("Did you get paid?")} ${p.amountDue != null ? money(p.amountDue) : ""}`}
+      sub={p.otherName ?? null} onOpen={() => setLaterPay((l) => l.filter((id) => id !== p.paymentId))} />
+  ));
 
   const job = useQuery<WorkerJob | null, ApiError>({
     queryKey: JOB_KEY,
@@ -197,6 +206,12 @@ export function WorkerHomeScreen({ navigation }: Props) {
 
   const [action, setAction] = useState<{ id: number; kind: "accept" | "decline" | "quote" } | null>(null);
   const [cardErrors, setCardErrors] = useState<Record<number, string>>({});
+  /** Offers the worker put away with "Later" (they stay in the list). */
+  const [hiddenOffers, setHiddenOffers] = useState<number[]>([]);
+  /** The strip the worker tapped: that offer opens first. */
+  const [pinned, setPinned] = useState<number | null>(null);
+  /** Lower-price requests put off with "Later". */
+  const [hiddenQuotes, setHiddenQuotes] = useState<number[]>([]);
 
   const answer = useMutation<AcceptInvitationResponse | WorkerInvitation, ApiError, { id: number; kind: "accept" | "decline" }>({
     mutationFn: ({ id, kind }) => (kind === "accept" ? acceptInvitation(id) : declineInvitation(id)),
@@ -279,12 +294,16 @@ export function WorkerHomeScreen({ navigation }: Props) {
     signOut();
   };
 
-  if (access.isPending) return <Loading text="Checking your account…" />;
+  if (access.isPending) return <Loading text={tr("Checking your account…")} />;
   const a = access.data;
   const refreshing = access.isRefetching || profile.isRefetching;
   const openInvitations = invitations.data ?? [];
   const openQuotes = (quotes.data ?? []).filter((q) => (q.status === "SENT" || q.status === "COUNTERED") && q.secondsLeft > 0);
-  const quoteCards = openQuotes.map((q) => (
+  const askedQuote = (q: WorkerQuote) => q.status === "COUNTERED" && q.counterStatus === "PENDING";
+  const quoteCards = openQuotes.map((q) => askedQuote(q) ? (
+    <PendingStrip key={`q${q.quoteId}`} kind="price" title={`${tr("Customer asks")} ${money(q.counterAmount ?? 0)}`} sub={q.categoryName}
+      onOpen={() => { setHiddenQuotes((h) => h.filter((id) => id !== q.quoteId)); setPinned(null); }} />
+  ) : (
     <WorkerQuoteCard
       key={`q${q.quoteId}`}
       quote={q}
@@ -298,8 +317,66 @@ export function WorkerHomeScreen({ navigation }: Props) {
   const name = profile.data?.fullName;
   const mobile = profile.data?.mobileNumber ?? useAuthStore.getState().session?.mobileNumber;
 
+  // A new offer comes as a popup with a big Accept (no scrolling to find it); the others wait as strips.
+  const liveOffers = openInvitations.filter((i) => i.secondsLeft > 0);
+  const front = liveOffers.find((i) => i.invitationId === pinned) ?? liveOffers.find((i) => !hiddenOffers.includes(i.invitationId));
+  const offerStrips = openInvitations.map((inv) => (
+    <PendingStrip key={inv.invitationId} kind="job" title={inv.categoryName}
+      sub={`${inv.distanceKm.toFixed(1)} km · ${inv.invitationId === front?.invitationId ? tr("open now") : tr("tap to open")}`}
+      onOpen={() => { setHiddenOffers((h) => h.filter((id) => id !== inv.invitationId)); setPinned(inv.invitationId); }} />
+  ));
+  // The customer asked a lower price: answer in a popup (after any new job offer).
+  const askedFront = front ? undefined : openQuotes.find((q) => askedQuote(q) && !hiddenQuotes.includes(q.quoteId));
+  const incoming = front ? (
+    <IncomingJobModal
+      invitation={front}
+      fetchedAt={invitations.dataUpdatedAt}
+      busy={action?.id === front.invitationId ? action.kind : null}
+      disabled={answer.isPending || quote.isPending}
+      error={cardErrors[front.invitationId] ?? null}
+      moreCount={openInvitations.filter((i) => i.invitationId !== front.invitationId).length}
+      onAccept={() => answer.mutate({ id: front.invitationId, kind: "accept" })}
+      onDecline={() => answer.mutate({ id: front.invitationId, kind: "decline" })}
+      onQuote={(request) => quote.mutate({ id: front.invitationId, request })}
+      onHide={() => { setHiddenOffers((h) => [...h, front.invitationId]); setPinned(null); }}
+    />
+  ) : askedFront ? (
+    <ActionPopup kind="price" onLater={() => setHiddenQuotes((h) => [...h, askedFront.quoteId])} accessibilityLabel={tr("Customer asks a lower price")}>
+      <WorkerQuoteCard
+        quote={askedFront}
+        fetchedAt={quotes.dataUpdatedAt}
+        busy={counterAction?.id === askedFront.quoteId ? counterAction.kind : null}
+        error={quoteErrors[askedFront.quoteId] ?? null}
+        onAcceptCounter={() => counter.mutate({ id: askedFront.quoteId, kind: "accept" })}
+        onRejectCounter={() => counter.mutate({ id: askedFront.quoteId, kind: "reject" })}
+      />
+    </ActionPopup>
+  ) : null;
+
+  // After a job: "Did you get paid?" as a popup (cash / UPI), after any new job offer.
+  const payPopup = !incoming && payFront ? (
+    <ActionPopup kind="done" onLater={() => setLaterPay((l) => [...l, payFront.paymentId])} accessibilityLabel={tr("Did you get paid?")}>
+      <WorkerPaymentCard payment={payFront} />
+    </ActionPopup>
+  ) : null;
+
   const switchState = (to: "online" | "offline") => toggle.mutate(to);
   const switching = toggle.isPending || availability.isPending;
+
+  // Busy but the job is still loading (just accepted): wait for it instead of flashing the old long screen.
+  if (a && ready && busy && !job.data && (job.isPending || job.isFetching)) return <Loading text={tr("Opening your job…")} />;
+
+  // A current job: one screen – map + sheet with one big next-step button (no scrolling).
+  if (a && ready && job.data) {
+    return (
+      <>
+        {incoming}
+        {payPopup}
+        <WorkerJobScreen job={job.data} fetchedAt={job.dataUpdatedAt}
+          sos={<SosButton context={{ bookingId: job.data.bookingId, categoryName: job.data.categoryName, otherName: job.data.customerName, role: "WORKER" }} />} />
+      </>
+    );
+  }
 
   // Approved + paid, and no current job: driver-app style map home (Ola / Uber).
   if (a && ready && !job.data && !busy) {
@@ -309,6 +386,9 @@ export function WorkerHomeScreen({ navigation }: Props) {
     const rated = jobsList.filter((j) => j.rating);
     const rating = rated.length ? rated.reduce((sum, j) => sum + j.rating!.stars, 0) / rated.length : null;
     return (
+      <>
+      {incoming}
+      {payPopup}
       <WorkerMapHome
         name={name ?? ""}
         online={online}
@@ -319,29 +399,17 @@ export function WorkerHomeScreen({ navigation }: Props) {
         offerCount={openInvitations.length + openQuotes.length}
         offers={
           <>
-            {quoteCards.length ? <Text style={styles.section} accessibilityRole="header">Prices sent ({quoteCards.length})</Text> : null}
+            {quoteCards.length ? <Text style={styles.section} accessibilityRole="header">{tr("Prices sent (")}{quoteCards.length})</Text> : null}
             {quoteCards}
-            <Text style={styles.section} accessibilityRole="header">Job offers ({openInvitations.length})</Text>
-            {openInvitations.map((inv) => (
-              <InvitationCard
-                key={inv.invitationId}
-                invitation={inv}
-                fetchedAt={invitations.dataUpdatedAt}
-                busy={action?.id === inv.invitationId ? action.kind : null}
-                disabled={answer.isPending || quote.isPending}
-                error={cardErrors[inv.invitationId] ?? null}
-                onAccept={() => answer.mutate({ id: inv.invitationId, kind: "accept" })}
-                onDecline={() => answer.mutate({ id: inv.invitationId, kind: "decline" })}
-                onQuote={(request) => quote.mutate({ id: inv.invitationId, request })}
-              />
-            ))}
+            <Text style={styles.section} accessibilityRole="header">{tr("Job offers (")}{openInvitations.length})</Text>
+            {offerStrips}
           </>
         }
         notices={
           <>
             {online ? (
               <Text style={styles.mapSmall}>
-                {tracking.lastUploadAt ? `Location shared ${new Date(tracking.lastUploadAt).toLocaleTimeString()}` : "Sharing your location…"}
+                {tracking.lastUploadAt ? `Location shared ${new Date(tracking.lastUploadAt).toLocaleTimeString()}` : tr("Sharing your location…")}
                 {tracking.lastError ? ` · ${tracking.lastError}` : ""}
               </Text>
             ) : null}
@@ -349,14 +417,14 @@ export function WorkerHomeScreen({ navigation }: Props) {
             {tracking.stoppedReason ? <Banner tone="error" text={tracking.stoppedReason} /> : null}
             {online && tracking.lastError && !tracking.lastUploadAt ? (
               <View>
-                <LocationAccessCard purpose="so customers near you can find you" onReady={() => void ensureOnlineTracking()} />
-                <Button title="Retry location sharing" variant="secondary" onPress={() => void ensureOnlineTracking()} />
+                <LocationAccessCard purpose={tr("so customers near you can find you")} onReady={() => void ensureOnlineTracking()} />
+                <Button title={tr("Retry location sharing")} variant="secondary" onPress={() => void ensureOnlineTracking()} />
               </View>
             ) : null}
             {availability.error ? <Banner tone="warning" text={availability.error.message} /> : null}
             {toggle.error ? <Banner tone="error" text={offlineErrorText(toggle.error)} /> : null}
             {toggle.error instanceof LocationError && (toggle.error.kind === "denied" || toggle.error.kind === "services_off") ? (
-              <LocationAccessCard purpose="so customers near you can find you" onReady={() => toggle.mutate("online")} />
+              <LocationAccessCard purpose={tr("so customers near you can find you")} onReady={() => toggle.mutate("online")} />
             ) : null}
             {invitations.error ? <Banner tone="warning" text={invitations.error.message} /> : null}
             {paymentCards}
@@ -368,16 +436,21 @@ export function WorkerHomeScreen({ navigation }: Props) {
         live={live === "connected"}
         onHistory={() => navigation.navigate("JobHistory")}
         onServices={() => navigation.navigate("MyServices")}
+        onAlerts={() => navigation.navigate("WorkerAlerts")}
         onPayments={() => navigation.navigate("WorkerPayments")}
         onProfile={() => navigation.navigate("WorkerProfile")}
         onLogout={() => void logout()}
       />
+      </>
     );
   }
 
   return (
+    <>
+    {incoming}
+    {payPopup}
     <HomeLayout
-      title={name ? `Hello, ${name}` : "Hello"}
+      title={name ? `Hello, ${name}` : tr("Hello")}
       subtitle={mobile ? `+91 ${mobile}` : null}
       initial={name ?? "W"}
       refreshing={refreshing}
@@ -389,11 +462,20 @@ export function WorkerHomeScreen({ navigation }: Props) {
       footer={
         <>
           <LogoutButton onPress={() => void logout()} />
-          {ready ? <Text style={styles.live}>{live === "connected" ? "● Live updates on" : "○ Live updates connecting…"}</Text> : null}
+          {ready ? <Text style={styles.live}>{live === "connected" ? tr("● Live updates on") : tr("○ Live updates connecting…")}</Text> : null}
         </>
       }
     >
       {access.error ? <Banner tone="error" text={access.error.message} /> : null}
+      {/* The current job first: its next-step button is always at the top, no scrolling. */}
+      {job.data ? <WorkerJobCard job={job.data} fetchedAt={job.dataUpdatedAt} /> : null}
+      {job.data ? (
+        <View style={styles.sosRow}>
+          <Text style={styles.sosHint}>{tr("Unsafe or hurt? Hold SOS for 2 seconds.")}</Text>
+          <SosButton variant="pill"
+            context={{ bookingId: job.data.bookingId, categoryName: job.data.categoryName, otherName: job.data.customerName, role: "WORKER" }} />
+        </View>
+      ) : null}
 
       {a && !ready ? (
         <AccountCard
@@ -407,18 +489,18 @@ export function WorkerHomeScreen({ navigation }: Props) {
         />
       ) : null}
 
-      {ready ? (
+      {ready && !job.data ? (
         <View style={styles.hero}>
           <View style={styles.heroTop}>
             <View style={styles.flex}>
               <View style={styles.stateRow}>
                 <View style={[styles.stateDot, { backgroundColor: busy ? "#FFB27D" : online ? "#5CD39A" : "#A3B4C6" }]} />
                 <Text style={[styles.stateText, { color: busy ? "#FFB27D" : online ? "#5CD39A" : "#A3B4C6" }]}>
-                  {busy ? "On a job" : online ? "Online" : "Offline"}
+                  {busy ? tr("On a job") : online ? tr("Online") : tr("Offline")}
                 </Text>
               </View>
               <Text style={styles.heroTitle} accessibilityRole="header">
-                {busy ? "You are on a job" : online ? "You are online" : "You are offline"}
+                {busy ? tr("You are on a job") : online ? tr("You are online") : tr("You are offline")}
               </Text>
             </View>
             {!busy ? (
@@ -431,16 +513,16 @@ export function WorkerHomeScreen({ navigation }: Props) {
           </View>
           <Text style={styles.heroText}>
             {busy
-              ? "New job offers are paused until this job ends."
+              ? tr("New job offers are paused until this job ends.")
               : online
-                ? "Job offers come to you while you stay online. Your location is shared only while you are online."
-                : "Go online to receive job offers near you."}
+                ? tr("Job offers come to you while you stay online. Your location is shared only while you are online.")
+                : tr("Go online to receive job offers near you.")}
           </Text>
           {online ? (
             <Text style={styles.heroSmall}>
               {tracking.lastUploadAt
                 ? `Location shared ${new Date(tracking.lastUploadAt).toLocaleTimeString()}`
-                : "Sharing your location…"}
+                : tr("Sharing your location…")}
               {tracking.lastError ? ` · ${tracking.lastError}` : ""}
             </Text>
           ) : null}
@@ -452,62 +534,43 @@ export function WorkerHomeScreen({ navigation }: Props) {
           {tracking.stoppedReason ? <Banner tone="error" text={tracking.stoppedReason} /> : null}
           {online && tracking.lastError && !tracking.lastUploadAt ? (
             <View>
-              <LocationAccessCard purpose="so customers near you can find you" onReady={() => void ensureOnlineTracking()} />
-              <Button title="Retry location sharing" variant="secondary" onPress={() => void ensureOnlineTracking()} />
+              <LocationAccessCard purpose={tr("so customers near you can find you")} onReady={() => void ensureOnlineTracking()} />
+              <Button title={tr("Retry location sharing")} variant="secondary" onPress={() => void ensureOnlineTracking()} />
             </View>
           ) : null}
           {availability.error ? <Banner tone="warning" text={availability.error.message} /> : null}
           {toggle.error ? <Banner tone="error" text={offlineErrorText(toggle.error)} /> : null}
           {toggle.error instanceof LocationError && (toggle.error.kind === "denied" || toggle.error.kind === "services_off") ? (
-            <LocationAccessCard purpose="so customers near you can find you" onReady={() => toggle.mutate("online")} />
+            <LocationAccessCard purpose={tr("so customers near you can find you")} onReady={() => toggle.mutate("online")} />
           ) : null}
         </>
       ) : null}
 
-      {job.data ? (
-        <View style={styles.sosRow}>
-          <Text style={styles.sosHint}>Unsafe or hurt? Hold SOS for 2 seconds.</Text>
-          <SosButton variant="pill"
-            context={{ bookingId: job.data.bookingId, categoryName: job.data.categoryName, otherName: job.data.customerName, role: "WORKER" }} />
-        </View>
-      ) : null}
-      {job.data ? <WorkerJobCard job={job.data} fetchedAt={job.dataUpdatedAt} /> : null}
       {paymentCards}
 
       {ready && online && !job.data ? (
         <>
           {quoteCards}
           {openInvitations.length === 0 ? (quoteCards.length ? null : <WaitingCard />) : (
-            <Text style={styles.section} accessibilityRole="header">Job offers ({openInvitations.length})</Text>
+            <Text style={styles.section} accessibilityRole="header">{tr("Job offers (")}{openInvitations.length})</Text>
           )}
-          {openInvitations.map((inv) => (
-            <InvitationCard
-              key={inv.invitationId}
-              invitation={inv}
-              fetchedAt={invitations.dataUpdatedAt}
-              busy={action?.id === inv.invitationId ? action.kind : null}
-              disabled={answer.isPending || quote.isPending}
-              error={cardErrors[inv.invitationId] ?? null}
-              onAccept={() => answer.mutate({ id: inv.invitationId, kind: "accept" })}
-              onDecline={() => answer.mutate({ id: inv.invitationId, kind: "decline" })}
-              onQuote={(request) => quote.mutate({ id: inv.invitationId, request })}
-            />
-          ))}
+          {offerStrips}
           {invitations.error ? <Banner tone="warning" text={invitations.error.message} /> : null}
         </>
       ) : null}
 
       {ready ? (
-        <Button title="Job history & ratings" variant="secondary" onPress={() => navigation.navigate("JobHistory")} />
+        <Button title={tr("Job history & ratings")} variant="secondary" onPress={() => navigation.navigate("JobHistory")} />
       ) : null}
-      {ready ? <Button title="Payments & UPI id" variant="secondary" onPress={() => navigation.navigate("WorkerPayments")} /> : null}
+      {ready ? <Button title={tr("Payments & UPI id")} variant="secondary" onPress={() => navigation.navigate("WorkerPayments")} /> : null}
       {a ? (
-        <Button title="My profile" variant="secondary" onPress={() => navigation.navigate("WorkerProfile")} />
+        <Button title={tr("My profile")} variant="secondary" onPress={() => navigation.navigate("WorkerProfile")} />
       ) : null}
       <ServicesLink expiryDate={a?.expiryDate ?? null} paymentRequired={!!a?.paymentRequired} onPress={() => navigation.navigate("MyServices")} />
-      {a ? <Button title="My prices" variant="secondary" onPress={() => navigation.navigate("MyPrices")} /> : null}
+      {a ? <Button title={tr("My prices")} variant="secondary" onPress={() => navigation.navigate("MyPrices")} /> : null}
       <PushStatusBanner />
     </HomeLayout>
+    </>
   );
 }
 
@@ -517,7 +580,7 @@ function OnlineSwitch({ on, busy, onPress }: { on: boolean; busy: boolean; onPre
   return (
     <Pressable
       accessibilityRole="switch"
-      accessibilityLabel="Online"
+      accessibilityLabel={tr("Online")}
       accessibilityState={{ checked: on, busy }}
       disabled={busy}
       onPress={onPress}
@@ -541,8 +604,8 @@ function WaitingCard() {
         <Circle cx={32} cy={32} r={6} fill={colors.accent} />
       </Svg>
       <View style={styles.flex}>
-        <Text style={styles.cardTitle}>Waiting for job offers…</Text>
-        <Text style={styles.cardText}>Customers up to 10 km away can reach you. A new offer rings with an alert sound.</Text>
+        <Text style={styles.cardTitle}>{tr("Waiting for job offers…")}</Text>
+        <Text style={styles.cardText}>{tr("Customers up to 10 km away can reach you. A new offer rings with an alert sound.")}</Text>
       </View>
     </View>
   );
@@ -555,11 +618,11 @@ function ServicesLink({ expiryDate, paymentRequired, onPress }: { expiryDate: st
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.linkCard, pressed && styles.pressed]}>
       <View style={styles.flex}>
-        <Text style={styles.cardTitle}>My services &amp; monthly fee</Text>
+        <Text style={styles.cardTitle}>{tr("My services &amp; monthly fee")}</Text>
         <View style={styles.linkLine}>
           <Icon name={paymentRequired ? "clock" : "check"} size={16} color={paymentRequired ? colors.warning : colors.success} strokeWidth={2.4} />
           <Text style={styles.cardText}>
-            {paymentRequired ? "Subscription payment pending" : expiryDate ? `Subscription active until ${expiryDate}` : "Choose the services you do"}
+            {paymentRequired ? tr("Subscription payment pending") : expiryDate ? `Subscription active until ${expiryDate}` : tr("Choose the services you do")}
           </Text>
         </View>
       </View>
@@ -620,7 +683,7 @@ function AccountCard({
       {a.paymentRequired ? (
         <View style={styles.payBox}>
           <Button title={`Pay ₹${a.amount}`} loading={paying} onPress={pay} />
-          <Text style={styles.payHint}>UPI, card, net banking or wallet – secured by Razorpay. Your services decide the amount.</Text>
+          <Text style={styles.payHint}>{tr("UPI, card, net banking or wallet – secured by Razorpay. Your services decide the amount.")}</Text>
           {!isProductionBuild ? (
             <Button title={`Mock pay ₹${a.amount} – development`} variant="secondary" loading={mockPaying} onPress={mockPay} />
           ) : null}

@@ -1,7 +1,7 @@
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
-import { AccessibilityInfo, Alert, Animated, Easing, Linking, Pressable, Text, View } from "react-native";
+import { AccessibilityInfo, Alert, Animated, Easing, Pressable, Text, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 
 import { cancelBooking, getBooking, isFinalStatus } from "../../api/bookings";
@@ -14,7 +14,7 @@ import type { CustomerStackParamList } from "../../navigation/types";
 import { pollEvery, useRealtimeConnection, useServerEvent } from "../../realtime/useRealtime";
 import { fonts, makeStyles, useTheme } from "../../theme";
 import { Avatar, Panel, ServiceChip } from "./customerUi";
-import { LocationConsentCard } from "./LocationConsentCard";
+import { ActionPopup, PendingStrip, type PopupKind } from "../../components/ActionPopup";
 import { PaymentCard } from "./PaymentCard";
 import { RatingCard } from "./RatingCard";
 import { PriceChangeCard } from "./PriceChangeCard";
@@ -23,7 +23,8 @@ import { FixedPriceSearching, MaterialBillsCard, ScopeReportCard } from "./Price
 import { money, PriceBreakdown } from "../../components/PriceLock";
 import { RetryCard } from "./RetryCard";
 import { SOS_AFTER_CLOSE_MS, SosButton } from "../../components/Sos";
-import { TrackingCard } from "./TrackingCard";
+import { TripView } from "./TripView";
+import { tr } from "../../i18n";
 
 type Props = NativeStackScreenProps<CustomerStackParamList, "BookingProgress">;
 
@@ -58,6 +59,9 @@ export function BookingProgressScreen({ route, navigation }: Props) {
 
   const live = useRealtimeConnection(refresh);
   const [pulling, setPulling] = useState(false);
+  /** Popups put off with "Later" (shown as strips at the top). */
+  const [later, setLater] = useState<string[]>([]);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const mine = (e: { bookingId: number }) => e.bookingId === bookingId;
   useServerEvent<DispatchProgressEvent>("DispatchProgress", (e) => mine(e) && refresh());
   useServerEvent<WorkerAssignedEvent>("WorkerAssigned", (e) => mine(e) && refresh());
@@ -73,12 +77,12 @@ export function BookingProgressScreen({ route, navigation }: Props) {
     onError: () => refresh()
   });
 
-  if (booking.isPending) return <Loading text="Loading your booking…" />;
+  if (booking.isPending) return <Loading text={tr("Loading your booking…")} />;
   if (booking.error && !booking.data) {
     return (
       <Screen>
         <Banner tone="error" text={booking.error.message} />
-        <Button title="Try again" onPress={() => booking.refetch()} />
+        <Button title={tr("Try again")} onPress={() => booking.refetch()} />
       </Screen>
     );
   }
@@ -102,10 +106,68 @@ export function BookingProgressScreen({ route, navigation }: Props) {
       ]
     );
 
+  // Popups: anything that needs the customer's answer comes to the front, one at a time (most urgent first).
+  const pendingPayments = (b.payments ?? []).filter((p) => p.customerAnswer == null && !["PAID", "WAIVED", "DISPUTED", "NOT_PAID"].includes(p.status));
+  const canRate = b.status === "COMPLETED" && !b.rating && b.allowedActions.includes("RATE");
+  const billsPending = (b.price?.materialBills ?? []).some((x) => x.status === "PENDING");
+  const popups: { key: string; kind: PopupKind; title: string; sub?: string; node: ReactNode }[] = [];
+  const change = b.price?.pendingChange;
+  if (b.status === "ASSIGNED" && change)
+    popups.push({ key: `change-${change.changeId}`, kind: "urgent", title: tr("Price change – needs your answer"),
+      sub: `${change.oldAmount != null ? `${money(change.oldAmount)} → ` : ""}${money(change.newAmount)}`, node: <PriceChangeCard booking={b} /> });
+  const scope = b.price?.scopeReport;
+  if (b.status === "ASSIGNED" && scope && scope.status === "OPEN")
+    popups.push({ key: `scope-${scope.reportId}`, kind: "urgent", title: tr("The job is different"), sub: tr("Choose what to do"), node: <ScopeReportCard booking={b} /> });
+  if (b.status === "ASSIGNED" && billsPending)
+    popups.push({ key: `bills-${(b.price?.materialBills ?? []).filter((x) => x.status === "PENDING").map((x) => x.billId).join("-")}`, kind: "price",
+      title: tr("Materials bill to check"), sub: tr("Approve or refuse"), node: <MaterialBillsCard booking={b} /> });
+  if (b.status === "COMPLETED" && (pendingPayments.length > 0 || canRate))
+    popups.push({ key: `done-${b.bookingId}`, kind: "done", title: tr("Job done – pay and rate"), sub: b.worker?.fullName,
+      node: (
+        <>
+          <DoneSteps step={pendingPayments.length > 0 ? 1 : 2} />
+          {pendingPayments.length > 0
+            ? pendingPayments.map((p) => <PaymentCard key={p.paymentId} payment={p} />)
+            : <RatingCard booking={b} />}
+        </>
+      ) });
+  const openPopups = popups.filter((p) => !later.includes(p.key));
+  const waitingPopups = popups.filter((p) => later.includes(p.key));
+  const currentPopup = openPopups[0] ?? null;
+
   // SOS: while a worker is assigned and for 2 hours after the booking closes (same rule as the server).
   const closedAtMs = b.closedAt ? new Date(b.closedAt).getTime() : null;
   const sosOpen = b.status === "ASSIGNED"
     || (!!b.worker && closedAtMs !== null && openedAt - closedAtMs < SOS_AFTER_CLOSE_MS);
+
+  const sos = sosOpen ? (
+    <SosButton context={{ bookingId: b.bookingId, categoryName: b.categoryName, otherName: b.worker?.fullName, role: "CUSTOMER" }} />
+  ) : null;
+  const strips = waitingPopups.map((p) => (
+    <PendingStrip key={p.key} kind={p.kind} title={p.title} sub={p.sub} onOpen={() => setLater((l) => l.filter((k) => k !== p.key))} />
+  ));
+  const popupLayer = currentPopup ? (
+    <ActionPopup kind={currentPopup.kind} accessibilityLabel={currentPopup.title}
+      queue={openPopups.length > 1 ? `1 / ${openPopups.length}` : null}
+      onLater={() => setLater((l) => [...l, currentPopup.key])}>
+      {currentPopup.node}
+    </ActionPopup>
+  ) : null;
+  const details = (
+    <>
+      <Timeline booking={b} />
+      {b.status === "ASSIGNED" && b.price?.materialBills?.length ? <MaterialBillsCard booking={b} /> : null}
+      <Text style={styles.live}>{liveText(live)}</Text>
+    </>
+  );
+
+  // Worker assigned → done: one screen (map + small sheet), everything else in popups.
+  if (b.status === "ASSIGNED") {
+    return (
+      <TripView booking={b} popupLayer={popupLayer} strips={strips} details={details} sos={sos}
+        canCancel={canCancel} cancelling={cancel.isPending} onCancel={confirmCancel} />
+    );
+  }
 
   return (
     <Screen
@@ -117,45 +179,31 @@ export function BookingProgressScreen({ route, navigation }: Props) {
     >
       <View style={styles.refRow}>
         <ServiceChip name={b.categoryName} />
-        <Text style={styles.ref}>Booking #{b.bookingId}</Text>
-        {sosOpen ? (
-          <View style={styles.sos}>
-            <SosButton context={{ bookingId: b.bookingId, categoryName: b.categoryName, otherName: b.worker?.fullName, role: "CUSTOMER" }} />
-          </View>
-        ) : null}
+        <Text style={styles.ref}>{tr("Booking #")}{b.bookingId}</Text>
+        {sos ? <View style={styles.sos}>{sos}</View> : null}
       </View>
 
       {b.status === "SEARCHING" ? <Searching booking={b} updatedAt={booking.dataUpdatedAt} /> : null}
       {b.status === "SEARCHING" && b.price ? (b.price.pricingMode === 3 ? <FixedPriceSearching booking={b} /> : <QuotesPanel booking={b} />) : null}
-      {b.status === "ASSIGNED" && b.price?.pendingChange ? <PriceChangeCard booking={b} /> : null}
-      {b.status === "ASSIGNED" ? <ScopeReportCard booking={b} /> : null}
-      {b.status === "ASSIGNED" ? <MaterialBillsCard booking={b} /> : null}
-      {b.status === "ASSIGNED" ? <Assigned booking={b} /> : null}
+      {strips}
+      {popupLayer}
       {b.status === "NO_WORKER_AVAILABLE" ? (
         <StatusPanel icon="clock" tone="warning" title={noWorkerText(b).title} text={`${searchedFor(b)}${noWorkerText(b).text}`}>
           <RetryCard booking={b} />
-          <Button title="Start a new request" variant="link" onPress={() => navigation.navigate("SelectCategory")} />
+          <Button title={tr("Start a new request")} variant="link" onPress={() => navigation.navigate("SelectCategory")} />
         </StatusPanel>
       ) : null}
       {b.status === "CANCELLED" ? (
-        <StatusPanel icon="close" tone="muted" title="Booking cancelled" text={lastReason(b) ?? "This booking was cancelled."}>
+        <StatusPanel icon="close" tone="muted" title={tr("Booking cancelled")} text={lastReason(b) ?? tr("This booking was cancelled.")}>
           {!b.worker ? <RetryCard booking={b} /> : null}
           {b.price?.cancellationCharge && !b.payments?.length ? (
             <Banner tone="warning" text={`You cancelled after the worker set off. Travel charge to pay: ${money(b.price.cancellationCharge)}.`} />
           ) : null}
         </StatusPanel>
       ) : null}
-      {b.status === "COMPLETED" ? (
-        <StatusPanel icon="check" tone="success" title={b.price?.visitOnly ? "Visit completed" : "Service completed"}
-          text={b.price?.visitOnly
-            ? `The work was not done. Pay only the ${b.price.travelCharge != null ? "travel" : "visit"} charge ${money(b.price.finalAmount ?? b.price.travelCharge ?? b.price.visitCharge ?? 0)} to the worker.`
-            : `${b.worker?.fullName ? `${b.worker.fullName} has completed the work. ` : ""}${(b.price?.totalToPay ?? b.price?.finalAmount) != null ? `Amount to pay the worker: ${money((b.price?.totalToPay ?? b.price?.finalAmount)!)}. ` : ""}Thank you for using MaasilV.`}>
-          {b.price && b.price.labourAmount != null ? <PriceBreakdown price={b.price} title="Bill" /> : null}
-        </StatusPanel>
-      ) : null}
+      {b.status === "COMPLETED" ? <DoneSummary booking={b} /> : null}
       {(b.status === "COMPLETED" || b.status === "CANCELLED") && b.payments?.length
-        ? b.payments.map((p) => <PaymentCard key={p.paymentId} payment={p} />) : null}
-      {b.status === "COMPLETED" ? <RatingCard booking={b} /> : null}
+        ? b.payments.filter((p) => p.status !== "PAID" && !pendingPayments.includes(p)).map((p) => <PaymentCard key={p.paymentId} payment={p} />) : null}
 
       {booking.error ? <Banner tone="warning" text={`Could not refresh: ${booking.error.message}`} /> : null}
       {cancel.error ? <Banner tone="error" text={cancel.error.message} /> : null}
@@ -168,15 +216,23 @@ export function BookingProgressScreen({ route, navigation }: Props) {
           onPress={confirmCancel}
           style={({ pressed }) => [styles.cancelBtn, pressed && styles.pressed]}
         >
-          <Text style={styles.cancelText}>{cancel.isPending ? "Cancelling…" : "Cancel booking"}</Text>
+          <Text style={styles.cancelText}>{cancel.isPending ? tr("Cancelling…") : tr("Cancel booking")}</Text>
         </Pressable>
       ) : null}
       {isFinalStatus(b.status) ? (
-        <Button title="Back to home" variant="secondary" onPress={() => navigation.popToTop()} style={styles.gap} />
+        <Button title={tr("Back to home")} variant="secondary" onPress={() => navigation.popToTop()} style={styles.gap} />
       ) : null}
 
-      <Timeline booking={b} />
-      <Text style={styles.live}>{liveText(live)}</Text>
+      {b.status !== "SEARCHING" ? (
+        <Pressable accessibilityRole="button" onPress={() => setDetailsOpen(true)} hitSlop={8} style={styles.detailsLink}>
+          <Text style={styles.detailsText}>ⓘ {tr("Details & timeline")}</Text>
+        </Pressable>
+      ) : null}
+      {detailsOpen ? (
+        <ActionPopup kind="menu" onClose={() => setDetailsOpen(false)} accessibilityLabel={tr("Details & timeline")}>
+          {details}
+        </ActionPopup>
+      ) : null}
     </Screen>
   );
 }
@@ -215,42 +271,31 @@ function Searching({ booking, updatedAt }: { booking: Booking; updatedAt: number
   const service = booking.categoryName.toLowerCase();
   // Nobody free yet: the server keeps looking (minimum search time) – say why, so it never looks like no search.
   const waiting = starting && searched !== null && searched >= 3 ? waitingText(d?.supply, service) : null;
+  // How much longer the search waits for someone to come online (server time, counted down here).
+  const waitLeft = useSecondsLeft(starting && d?.waitSecondsLeft != null ? updatedAt + d.waitSecondsLeft * 1000 : null);
 
   return (
     <View style={styles.searching}>
       <PulseCountdown seconds={starting ? null : seconds} />
       <View style={styles.searchText}>
         <Text style={styles.searchTitle} accessibilityRole="header" accessibilityLiveRegion="polite">
-          {waiting ? waiting.title : starting ? "Starting the search…" : `Asking ${service} workers ${fmtKm(d.searchFromKm)}–${fmtKm(d.searchToKm)} km away`}
+          {waiting ? waiting.title : `${tr("Finding")} ${service} ${tr("near you")}`}
         </Text>
         <Text style={styles.searchSub}>
-          {waiting ? waiting.sub : starting ? "Looking near your location." : booking.price
-            ? `Step ${d.currentTier} of ${total} · workers send their price, you choose`
-            : `Step ${d.currentTier} of ${total} · the first worker to accept gets your job`}
+          {waiting ? waiting.sub : starting ? tr("Looking near your location.")
+            : `${fmtKm(d.searchFromKm)}–${fmtKm(d.searchToKm)} km · ${(() => { const t = d.tiers.find((x) => x.tier === d.currentTier); return t && t.workersInvited > 0 ? `${t.workersInvited} ${tr("asked")}` : tr("searching"); })()}`}
         </Text>
-        {searched !== null && (!starting || waiting) ? (
-          <Text style={styles.searchSub} accessibilityLabel={`Searching for ${searched} seconds. Workers coming online now can still get your job.`}>
-            Searching for {clock(searched)} · workers coming online now can still get your job
-          </Text>
-        ) : null}
       </View>
-      <View style={styles.tiers} accessibilityRole="list">
+      {waiting && waitLeft !== null && waitLeft > 0 ? (
+        <View style={styles.waitPill} accessible accessibilityRole="timer" accessibilityLabel={`${tr("Still waiting for a worker")} ${waitLeft} s`}>
+          <Text style={styles.waitPillText}>⏱ {Math.floor(waitLeft / 60)}:{String(waitLeft % 60).padStart(2, "0")} · {tr("still waiting")}</Text>
+        </View>
+      ) : null}
+      <View style={styles.segs} accessible accessibilityLabel={`${tr("Step")} ${d?.currentTier ?? 1} / ${total}`}>
         {Array.from({ length: total }, (_, i) => {
           const t = d?.tiers.find((x) => x.tier === i + 1);
           const active = d?.currentTier === i + 1 && !t?.outcome;
-          const done = !!t?.outcome;
-          return (
-            <View key={i} style={[styles.tier, active && styles.tierActive]} accessible
-              accessibilityLabel={`${t ? `${fmtKm(t.fromKm)} to ${fmtKm(t.toKm)} kilometres` : `Step ${i + 1}`}: ${t ? tierOutcome(t.outcome, t.workersInvited) : "next"}`}>
-              <View style={[styles.tierNum, active && styles.tierNumActive]}>
-                <Text style={[styles.tierNumText, active && styles.tierNumTextActive]}>{i + 1}</Text>
-              </View>
-              <Text style={[styles.tierKm, done && styles.tierKmDone]}>{t ? `${fmtKm(t.fromKm)}–${fmtKm(t.toKm)} km` : `Step ${i + 1}`}</Text>
-              <Text style={[styles.tierNote, active && styles.tierNoteActive]} numberOfLines={1}>
-                {t ? tierOutcome(t.outcome, t.workersInvited) : "next, if needed"}
-              </Text>
-            </View>
-          );
+          return <View key={i} style={[styles.segBar, active && styles.segBarNow, !!t?.outcome && styles.segBarDone]} />;
         })}
       </View>
     </View>
@@ -280,9 +325,9 @@ function PulseCountdown({ seconds }: { seconds: number | null }) {
 
   return (
     <View style={styles.pulseBox} accessible accessibilityRole="timer"
-      accessibilityLabel={seconds !== null ? `${seconds} seconds left in this step` : "Starting the search"}>
+      accessibilityLabel={seconds !== null ? `${seconds} seconds left in this step` : tr("Starting the search")}>
       <Animated.View style={[styles.pulseRing, { opacity, transform: [{ scale }] }]} />
-      <Svg width={280} height={280} style={styles.pulseSvg} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Svg width={230} height={230} viewBox="0 0 280 280" style={styles.pulseSvg} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <Circle cx={140} cy={140} r={134} fill="none" stroke={colors.ring} strokeWidth={1.5} strokeDasharray="3 7" />
         <Circle cx={140} cy={140} r={94} fill={colors.ringFill} stroke={colors.accent} strokeWidth={2} />
         <Circle cx={140} cy={140} r={56} fill={colors.surfaceAlt} stroke={colors.ring} strokeWidth={1.5} />
@@ -295,92 +340,57 @@ function PulseCountdown({ seconds }: { seconds: number | null }) {
       </Svg>
       <View style={styles.pulseCenter}>
         <Text style={styles.pulseSeconds}>{seconds !== null ? `${seconds}s` : "…"}</Text>
-        <Text style={styles.pulseLabel}>{seconds !== null ? "this step" : "starting"}</Text>
+        <Text style={styles.pulseLabel}>{seconds !== null ? tr("this step") : tr("starting")}</Text>
       </View>
     </View>
   );
 }
 
-function Assigned({ booking }: { booking: Booking }) {
+/** "Job done · step 1 of 2": two short bars above the popup (pay first, then rate). */
+function DoneSteps({ step }: { step: 1 | 2 }) {
   const styles = useStyles();
-  const { colors } = useTheme();
-  const w = booking.worker;
-  // The exact point shared by GPS / map (kept for this screen; null = the search point was shared).
-  const [sharedPoint, setSharedPoint] = useState<{ latitude: number; longitude: number } | null>(null);
-  const [changing, setChanging] = useState(false);
-  const awaitingConsent = booking.lifecycleStatus === "AWAITING_CUSTOMER_LOCATION_CONSENT";
-  const canCorrect = !awaitingConsent && booking.allowedActions.includes("SHARE_LOCATION");
-  const firstName = w?.fullName.split(/\s+/)[0] ?? "The worker";
-
   return (
-    <>
-      <View style={styles.assignedBanner} accessibilityRole="alert">
-        <View style={styles.assignedTick}>
-          <Icon name="check" size={20} color={colors.background} strokeWidth={2.6} />
-        </View>
-        <View style={styles.flex}>
-          <Text style={styles.assignedTitle}>Worker assigned</Text>
-          <Text style={styles.assignedSub}>{firstName} accepted your {booking.categoryName} job</Text>
-          {booking.price && (booking.price.agreedAmount != null || booking.price.visitCharge != null) ? (
-            <Text style={styles.assignedSub}>
-              {booking.price.agreedAmount != null
-                ? `${booking.price.priceLocked ? "Locked price" : "Agreed price"} ${money(booking.price.agreedAmount)}`
-                : "Price at the place"}
-              {booking.price.agreedAmount == null && booking.price.visitCharge != null
-                ? ` · ${booking.price.travelCharge != null ? "travel" : "visit"} ${money(booking.price.visitCharge)}` : ""}
-            </Text>
-          ) : null}
-        </View>
+    <View style={styles.doneSteps}>
+      <View style={styles.doneBars}>
+        <View style={[styles.doneBar, styles.doneBarOn]} />
+        <View style={[styles.doneBar, step === 2 && styles.doneBarOn]} />
       </View>
-      {booking.price && booking.price.labourAmount != null ? <PriceBreakdown price={booking.price} /> : null}
+      <Text style={styles.doneStepText}>{tr("Job done")} · {tr("step")} {step} / 2</Text>
+      <Text style={styles.doneStepTitle}>{step === 1 ? tr("Pay the worker") : tr("Rate the work")}</Text>
+    </View>
+  );
+}
 
-      {w ? (
-        <Panel>
-          <View style={styles.workerRow}>
-            <Avatar name={w.fullName} />
-            <View style={styles.flex}>
-              <Text style={styles.workerName}>{w.fullName}</Text>
-              <Text style={styles.meta}>
-                {w.averageRating != null && w.totalRatings > 0
-                  ? `★ ${w.averageRating.toFixed(1)} · ${w.totalRatings} ratings`
-                  : "New worker"}
-              </Text>
-            </View>
+/** After the job: one clean screen – tick, worker and stars, bill, payment. */
+function DoneSummary({ booking: b }: { booking: Booking }) {
+  const styles = useStyles();
+  const paid = (b.payments ?? []).find((p) => p.status === "PAID");
+  const total = b.price?.totalToPay ?? b.price?.finalAmount ?? null;
+  return (
+    <View style={styles.done}>
+      <View style={styles.doneHead}>
+        <View style={styles.doneTick}><Text style={styles.doneTickText}>✓</Text></View>
+        <Text style={styles.doneTitle} accessibilityRole="header">{b.price?.visitOnly ? tr("Visit completed") : tr("Service completed")}</Text>
+        {b.price?.visitOnly ? <Text style={styles.doneSub}>{tr("The work was not done. Pay only the travel charge.")}</Text> : null}
+      </View>
+      {b.worker ? (
+        <View style={styles.doneWorker}>
+          <Avatar name={b.worker.fullName} size={44} />
+          <View style={styles.flex}>
+            <Text style={styles.workerName} numberOfLines={1}>{b.worker.fullName}</Text>
+            {b.rating ? (
+              <Text style={styles.doneStars}>{"★".repeat(b.rating.stars)}<Text style={styles.doneStarsOff}>{"★".repeat(5 - b.rating.stars)}</Text></Text>
+            ) : <Text style={styles.meta}>{tr("Not rated yet")}</Text>}
           </View>
-          {w.mobileNumber ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Call ${w.fullName}, ${w.mobileNumber}`}
-              onPress={() => void Linking.openURL(`tel:${w.mobileNumber}`)}
-              style={({ pressed }) => [styles.callBtn, pressed && styles.pressed]}
-            >
-              <Icon name="phone" size={18} color={colors.text} />
-              <Text style={styles.callText}>Call {firstName}</Text>
-            </Pressable>
-          ) : null}
-        </Panel>
+        </View>
       ) : null}
-
-      {awaitingConsent ? (
-        <LocationConsentCard booking={booking} onShared={setSharedPoint} />
-      ) : (
-        <TrackingCard booking={booking} sharedPoint={sharedPoint} />
-      )}
-
-      {canCorrect && !changing ? (
-        <Button title="Change the work location" variant="link" onPress={() => setChanging(true)} style={styles.gap} />
+      {b.price && b.price.labourAmount != null ? <PriceBreakdown price={b.price} title={tr("Bill")} /> : total != null ? (
+        <View style={styles.doneTotal}><Text style={styles.workerName}>{tr("Total")}</Text><Text style={styles.doneAmount}>{money(total)}</Text></View>
       ) : null}
-      {canCorrect && changing ? (
-        <LocationConsentCard
-          booking={booking}
-          correction
-          onShared={(p) => {
-            setSharedPoint(p);
-            setChanging(false);
-          }}
-        />
+      {paid ? (
+        <Text style={styles.donePaid}>✓ {money(paid.paidAmount ?? 0)} {paid.paidMethod === "UPI" ? tr("paid by UPI") : tr("paid in cash")}</Text>
       ) : null}
-    </>
+    </View>
   );
 }
 
@@ -389,7 +399,7 @@ function Timeline({ booking }: { booking: Booking }) {
   if (!booking.timeline?.length) return null;
   return (
     <View style={styles.timeline}>
-      <Text style={styles.sectionTitle} accessibilityRole="header">Timeline</Text>
+      <Text style={styles.sectionTitle} accessibilityRole="header">{tr("Timeline")}</Text>
       {booking.timeline.map((t, i) => (
         <View key={`${t.at}-${i}`} style={styles.timelineRow}>
           <Text style={styles.timelineTime}>{new Date(t.at).toLocaleTimeString()}</Text>
@@ -471,21 +481,6 @@ const maxKm = (b: Booking) => fmtKm(b.dispatch?.tiers.at(-1)?.toKm ?? 10);
 const lastReason = (b: Booking) => [...(b.timeline ?? [])].reverse().find((t) => t.reason)?.reason ?? null;
 const humanize = (s: string) => s.replace(/_/g, " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
 
-function tierOutcome(outcome: string | null, invited: number) {
-  switch (outcome) {
-    case null:
-      return invited > 0 ? `asked ${invited}` : "searching";
-    case "ACCEPTED":
-      return "accepted";
-    case "TIMED_OUT":
-      return `no answer (${invited})`;
-    case "NO_ELIGIBLE_WORKERS":
-      return "none nearby";
-    default:
-      return humanize(outcome);
-  }
-}
-
 function liveText(state: string) {
   switch (state) {
     case "connected":
@@ -507,8 +502,8 @@ const useStyles = makeStyles((c) => ({
   gap: { marginBottom: 14 },
   // searching
   searching: { gap: 14, marginBottom: 14 },
-  pulseBox: { height: 284, alignItems: "center", justifyContent: "center" },
-  pulseRing: { position: "absolute", width: 220, height: 220, borderRadius: 999, borderWidth: 2, borderColor: c.accent },
+  pulseBox: { height: 234, alignItems: "center", justifyContent: "center" },
+  pulseRing: { position: "absolute", width: 180, height: 180, borderRadius: 999, borderWidth: 2, borderColor: c.accent },
   pulseSvg: { position: "absolute" },
   pulseCenter: {
     width: 108,
@@ -612,5 +607,34 @@ const useStyles = makeStyles((c) => ({
   timelineRow: { flexDirection: "row", gap: 8 },
   timelineTime: { width: 90, fontFamily: fonts.regular, fontSize: 13, color: c.muted },
   timelineText: { flex: 1, fontFamily: fonts.medium, fontSize: 13, color: c.text },
-  live: { fontFamily: fonts.regular, fontSize: 12, color: c.muted, textAlign: "center", marginTop: 8 }
+  live: { fontFamily: fonts.regular, fontSize: 12, color: c.muted, textAlign: "center", marginTop: 8 },
+  detailsLink: { alignSelf: "center", minHeight: 40, justifyContent: "center", paddingHorizontal: 12 },
+  detailsText: { fontFamily: fonts.extrabold, fontSize: 13.5, color: c.link },
+  waitPill: { alignSelf: "center", minHeight: 32, paddingHorizontal: 14, borderRadius: 999, justifyContent: "center", backgroundColor: c.surfaceAlt },
+  waitPillText: { fontFamily: fonts.extrabold, fontSize: 13, color: c.text },
+  segs: { flexDirection: "row", gap: 6, justifyContent: "center" },
+  seg: { flex: 1, alignItems: "center", gap: 5 },
+  segBar: { width: 34, height: 6, borderRadius: 999, backgroundColor: c.border },
+  segBarNow: { backgroundColor: c.accent },
+  segBarDone: { backgroundColor: c.muted },
+  segText: { fontFamily: fonts.bold, fontSize: 11.5, color: c.muted },
+  segTextNow: { fontFamily: fonts.extrabold, color: c.text },
+  doneSteps: { alignItems: "center", gap: 4 },
+  doneBars: { flexDirection: "row", gap: 6, marginBottom: 2 },
+  doneBar: { width: 26, height: 6, borderRadius: 999, backgroundColor: c.border },
+  doneBarOn: { backgroundColor: "#2E9E5B" },
+  doneStepText: { fontFamily: fonts.extrabold, fontSize: 12.5, color: c.muted },
+  doneStepTitle: { fontFamily: fonts.extrabold, fontSize: 20, color: c.text },
+  done: { gap: 14, marginBottom: 14 },
+  doneHead: { alignItems: "center", gap: 8 },
+  doneTick: { width: 80, height: 80, borderRadius: 40, alignItems: "center", justifyContent: "center", backgroundColor: "#2E9E5B" },
+  doneTickText: { fontFamily: fonts.extrabold, fontSize: 38, color: "#FFFFFF" },
+  doneTitle: { fontFamily: fonts.extrabold, fontSize: 23, color: c.text, textAlign: "center" },
+  doneSub: { fontFamily: fonts.regular, fontSize: 13, color: c.muted, textAlign: "center" },
+  doneWorker: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: 18, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border },
+  doneStars: { fontSize: 15, letterSpacing: 1, color: "#FFB020" },
+  doneStarsOff: { color: c.border },
+  doneTotal: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 14, borderRadius: 18, backgroundColor: c.surfaceAlt },
+  doneAmount: { fontFamily: fonts.extrabold, fontSize: 24, color: c.text },
+  donePaid: { alignSelf: "flex-start", paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, overflow: "hidden", fontFamily: fonts.extrabold, fontSize: 13, color: c.success, backgroundColor: c.successBg }
 }));

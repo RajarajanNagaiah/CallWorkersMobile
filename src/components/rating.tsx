@@ -2,6 +2,7 @@ import { Pressable, Text, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 
 import { fonts, makeStyles, useTheme } from "../theme";
+import { tr } from "../i18n";
 
 const STAR = "m12 2.5 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5-4.8-4.6 6.6-.9z";
 const LABELS = ["", "Poor", "Below average", "Okay", "Good", "Excellent"];
@@ -30,7 +31,7 @@ export function StarPicker({ value, onChange, disabled }: { value: number; onCha
   const styles = useStyles();
   return (
     <View style={styles.picker}>
-      <View style={styles.row} accessibilityRole="radiogroup" accessibilityLabel="Rating">
+      <View style={styles.row} accessibilityRole="radiogroup" accessibilityLabel={tr("Rating")}>
         {[1, 2, 3, 4, 5].map((n) => (
           <Pressable
             key={n}
@@ -46,7 +47,7 @@ export function StarPicker({ value, onChange, disabled }: { value: number; onCha
           </Pressable>
         ))}
       </View>
-      <Text style={styles.label}>{value ? LABELS[value] : "Tap a star"}</Text>
+      <Text style={styles.label}>{value ? LABELS[value] : tr("Tap a star")}</Text>
     </View>
   );
 }

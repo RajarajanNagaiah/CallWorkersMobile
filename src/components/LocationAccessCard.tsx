@@ -5,6 +5,7 @@ import { fonts, makeStyles, radius, spacing, useTheme } from "../theme";
 import { accessReady, fixLocationAccess, openLocationSettings, readLocationAccess, type LocationAccess } from "../utils/locationAccess";
 import { Icon } from "./brand";
 import { Button } from "./ui";
+import { tr } from "../i18n";
 
 /**
  * "Turn on location" in one place (board FxLocation): the three checks with what is still missing, and ONE button that
@@ -57,8 +58,8 @@ export function LocationAccessCard({ onReady, onChooseMap, purpose }: {
 
   return (
     <View style={styles.card} accessibilityRole="summary">
-      <Text style={styles.title} accessibilityRole="header">Turn on location</Text>
-      <Text style={styles.lead}>MaasilV needs your place once, {purpose}.</Text>
+      <Text style={styles.title} accessibilityRole="header">{tr("Turn on location")}</Text>
+      <Text style={styles.lead}>{tr("MaasilV needs your place once,")}{" "}{purpose}.</Text>
       {rows.map((r, i) => (
         <View key={r.title} style={[styles.row, !r.ok && styles.rowBad]} accessible accessibilityLabel={`${i + 1}. ${r.title}: ${r.sub}`}>
           <View style={[styles.badge, { backgroundColor: r.ok ? colors.successBg : colors.warningBg }]}>
@@ -71,10 +72,10 @@ export function LocationAccessCard({ onReady, onChooseMap, purpose }: {
         </View>
       ))}
       {!blocked && !access.gpsOn && access.permission === "granted" ? (
-        <Text style={styles.note}>{"The button opens the phone's own \"Turn on location\" box. Tap OK there – no need to open Settings."}</Text>
+        <Text style={styles.note}>{tr("The button opens the phone's own \"Turn on location\" box. Tap OK there – no need to open Settings.")}</Text>
       ) : null}
       <Button title={action} loading={busy} onPress={() => (blocked ? openLocationSettings() : void fix())} />
-      {onChooseMap ? <Button title="Choose the place on the map" variant="secondary" onPress={onChooseMap} /> : null}
+      {onChooseMap ? <Button title={tr("Choose the place on the map")} variant="secondary" onPress={onChooseMap} /> : null}
     </View>
   );
 }

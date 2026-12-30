@@ -10,6 +10,7 @@ import { Screen } from "../../components/Screen";
 import { Banner, Button, Loading, TextField } from "../../components/ui";
 import { fonts, makeStyles } from "../../theme";
 import { WorkerPaymentCard } from "./WorkerPaymentCard";
+import { tr } from "../../i18n";
 
 const UPI_RE = /^[A-Za-z0-9.\-_]{2,80}@[A-Za-z][A-Za-z0-9]{1,30}$/;
 const PERIODS = [7, 30, 90];
@@ -25,35 +26,35 @@ export function WorkerPaymentsScreen() {
   const latest = useQuery<PaymentView[], ApiError>({ queryKey: ["worker", "payments", "latest"], queryFn: () => getWorkerPayments(false, 50) });
   const summary = useQuery<WorkerEarningsSummary, ApiError>({ queryKey: ["worker", "payments", "summary", days], queryFn: () => getWorkerEarnings(days) });
 
-  if (open.isPending && latest.isPending) return <Loading text="Loading payments…" />;
+  if (open.isPending && latest.isPending) return <Loading text={tr("Loading payments…")} />;
   const toAnswer = (open.data ?? []).filter((p) => p.status === "DUE");
   const s = summary.data;
 
   return (
     <Screen refreshing={open.isRefetching} onRefresh={() => { void open.refetch(); void latest.refetch(); void summary.refetch(); }}>
-      <Text style={styles.note}>Customers pay you directly – cash or UPI. MaasilV does not take any part of it; your only fee is the monthly subscription.</Text>
+      <Text style={styles.note}>{tr("Customers pay you directly – cash or UPI. MaasilV does not take any part of it; your only fee is the monthly subscription.")}</Text>
 
       <UpiCard />
 
-      {toAnswer.length ? <Text style={styles.section} accessibilityRole="header">To confirm ({toAnswer.length})</Text> : null}
+      {toAnswer.length ? <Text style={styles.section} accessibilityRole="header">{tr("To confirm (")}{toAnswer.length})</Text> : null}
       {toAnswer.map((p) => <WorkerPaymentCard key={p.paymentId} payment={p} />)}
       {open.error ? <Banner tone="warning" text={open.error.message} /> : null}
 
       <View style={styles.periodRow}>
-        <Text style={styles.section} accessibilityRole="header">Received</Text>
+        <Text style={styles.section} accessibilityRole="header">{tr("Received")}</Text>
         <View style={styles.periods}>
           {PERIODS.map((d) => (
             <Pressable key={d} accessibilityRole="button" accessibilityState={{ selected: days === d }} onPress={() => setDays(d)}
               style={[styles.period, days === d && styles.periodOn]}>
-              <Text style={[styles.periodText, days === d && styles.periodTextOn]}>{d} days</Text>
+              <Text style={[styles.periodText, days === d && styles.periodTextOn]}>{d} {tr("days")}</Text>
             </Pressable>
           ))}
         </View>
       </View>
       {s ? (
         <View style={styles.stats}>
-          <Stat label="Total" value={money(s.paidTotal)} sub={`${s.paidCount} jobs`} />
-          <Stat label="Cash" value={money(s.paidCash)} />
+          <Stat label={tr("Total")} value={money(s.paidTotal)} sub={`${s.paidCount} jobs`} />
+          <Stat label={tr("Cash")} value={money(s.paidCash)} />
           <Stat label="UPI" value={money(s.paidUpi)} />
         </View>
       ) : null}
@@ -65,10 +66,10 @@ export function WorkerPaymentsScreen() {
         </Text>
       ) : null}
 
-      <Text style={styles.section} accessibilityRole="header">History</Text>
+      <Text style={styles.section} accessibilityRole="header">{tr("History")}</Text>
       <View style={styles.list}>
         {(latest.data ?? []).map((p) => <WorkerPaymentCard key={p.paymentId} payment={p} compact />)}
-        {latest.data && !latest.data.length ? <Text style={styles.note}>No payments yet. They appear here after each job.</Text> : null}
+        {latest.data && !latest.data.length ? <Text style={styles.note}>{tr("No payments yet. They appear here after each job.")}</Text> : null}
       </View>
       {latest.error ? <Banner tone="warning" text={latest.error.message} /> : null}
     </Screen>
@@ -111,24 +112,24 @@ function UpiCard() {
 
   return (
     <View style={styles.card}>
-      <Text style={styles.cardTitle}>My UPI id</Text>
+      <Text style={styles.cardTitle}>{tr("My UPI id")}</Text>
       {editing ? (
         <>
-          <TextField label="UPI id" placeholder="name@okaxis" value={id} onChangeText={setId} autoCapitalize="none" autoCorrect={false} maxLength={100} />
-          <TextField label="Name shown in the customer's UPI app" value={name} onChangeText={setName} maxLength={100} />
-          <Text style={styles.note}>Copy it from GPay / PhonePe / Paytm (Profile → UPI id). A wrong id sends the money to someone else. Leave empty for cash only.</Text>
+          <TextField label={tr("UPI id")} placeholder={tr("name@okaxis")} value={id} onChangeText={setId} autoCapitalize="none" autoCorrect={false} maxLength={100} />
+          <TextField label={tr("Name shown in the customer's UPI app")} value={name} onChangeText={setName} maxLength={100} />
+          <Text style={styles.note}>{tr("Copy it from GPay / PhonePe / Paytm (Profile → UPI id). A wrong id sends the money to someone else. Leave empty for cash only.")}</Text>
           {problem ? <Banner tone="error" text={problem} /> : null}
           {save.error ? <Banner tone="error" text={save.error.message} /> : null}
           <View style={styles.row}>
-            <Button title="Cancel" variant="secondary" onPress={() => setEditing(false)} style={styles.flex} />
-            <Button title="Save" onPress={submit} loading={save.isPending} style={styles.flex} />
+            <Button title={tr("Cancel")} variant="secondary" onPress={() => setEditing(false)} style={styles.flex} />
+            <Button title={tr("Save")} onPress={submit} loading={save.isPending} style={styles.flex} />
           </View>
         </>
       ) : (
         <>
-          <Text style={styles.upi}>{current?.upiId ?? "Not set – customers can pay you cash only"}</Text>
+          <Text style={styles.upi}>{current?.upiId ?? tr("Not set – customers can pay you cash only")}</Text>
           {current?.upiName ? <Text style={styles.note}>{current.upiName}</Text> : null}
-          <Button title={current?.upiId ? "Change UPI id" : "Add UPI id"} variant="secondary"
+          <Button title={current?.upiId ? tr("Change UPI id") : tr("Add UPI id")} variant="secondary"
             onPress={() => { setId(current?.upiId ?? ""); setName(current?.upiName ?? ""); setProblem(null); save.reset(); setEditing(true); }} />
         </>
       )}

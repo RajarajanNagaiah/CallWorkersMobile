@@ -11,14 +11,15 @@ import { Banner, Button, Loading, TextField } from "../../components/ui";
 import { fonts, makeStyles } from "../../theme";
 import { Chip } from "../admin/adminUi";
 import { JOBS_KEY } from "./JobHistoryScreen";
+import { tr } from "../../i18n";
 
 /** Worker "My profile": name, experience, about. The mobile number is fixed (support changes it). */
 export function WorkerProfileScreen() {
   const queryClient = useQueryClient();
   const profile = useQuery<WorkerProfile, ApiError>({ queryKey: ["worker", "profile"], queryFn: getWorkerProfile });
 
-  if (profile.isPending) return <Loading text="Loading profile…" />;
-  if (!profile.data) return <Screen><Banner tone="error" text={profile.error?.message ?? "Profile not found."} /></Screen>;
+  if (profile.isPending) return <Loading text={tr("Loading profile…")} />;
+  if (!profile.data) return <Screen><Banner tone="error" text={profile.error?.message ?? tr("Profile not found.")} /></Screen>;
   // Keyed by the loaded profile, so the form starts from the saved values (no copying in an effect).
   return <ProfileForm key={profile.dataUpdatedAt} p={profile.data} onSaved={(saved) => queryClient.setQueryData(["worker", "profile"], saved)} />;
 }
@@ -56,26 +57,26 @@ function ProfileForm({ p, onSaved }: { p: WorkerProfile; onSaved: (p: WorkerProf
       <View style={styles.head}>
         <View style={styles.avatar}><Text style={styles.avatarText}>{(name || p.fullName || "W").slice(0, 1).toUpperCase()}</Text></View>
         <View style={styles.headText}>
-          <Text style={styles.name} accessibilityRole="header">{p.fullName || "Worker"}</Text>
+          <Text style={styles.name} accessibilityRole="header">{p.fullName || tr("Worker")}</Text>
           <Text style={styles.meta}>+91 {p.mobileNumber}{avg != null ? ` · ★ ${avg.toFixed(1)}` : ""}</Text>
           <View style={styles.chips}>
-            {p.isApproved ? <Chip text="Approved" tone="success" /> : <Chip text={p.verificationStatus === "REJECTED" ? "Rejected" : "Waiting for approval"} tone="warning" />}
+            {p.isApproved ? <Chip text={tr("Approved")} tone="success" /> : <Chip text={p.verificationStatus === "REJECTED" ? tr("Rejected") : tr("Waiting for approval")} tone="warning" />}
           </View>
         </View>
       </View>
 
       {save.error ? <Banner tone="error" text={save.error.message} /> : null}
-      {saved && !changed ? <Banner tone="success" text="Profile saved." /> : null}
+      {saved && !changed ? <Banner tone="success" text={tr("Profile saved.")} /> : null}
 
-      <TextField label="Full name" value={name} onChangeText={setName} maxLength={150} autoComplete="name"
+      <TextField label={tr("Full name")} value={name} onChangeText={setName} maxLength={150} autoComplete="name"
         error={name.trim().length > 0 && name.trim().length < 2 ? "At least 2 letters." : undefined} />
-      <TextField label="Experience (years)" value={years} onChangeText={(v) => setYears(v.replace(/[^0-9.]/g, ""))} keyboardType="decimal-pad" maxLength={4}
+      <TextField label={tr("Experience (years)")} value={years} onChangeText={(v) => setYears(v.replace(/[^0-9.]/g, ""))} keyboardType="decimal-pad" maxLength={4}
         error={!yearsOk ? "0 to 99.9 years." : undefined} />
-      <TextField label="About you" value={about} onChangeText={setAbout} multiline maxLength={1000}
+      <TextField label={tr("About you")} value={about} onChangeText={setAbout} multiline tamil maxLength={1000}
         hint={`Customers see this after you accept a job. ${about.length}/1000`} style={styles.about} />
-      <TextField label="Mobile number" value={`+91 ${p.mobileNumber}`} editable={false} hint="To change the number, contact MaasilV support." />
+      <TextField label={tr("Mobile number")} value={`+91 ${p.mobileNumber}`} editable={false} hint={tr("To change the number, contact MaasilV support.")} />
 
-      <Button title="Save profile" loading={save.isPending} disabled={!changed || name.trim().length < 2 || !yearsOk || save.isPending}
+      <Button title={tr("Save profile")} loading={save.isPending} disabled={!changed || name.trim().length < 2 || !yearsOk || save.isPending}
         onPress={() => save.mutate()} />
     </Screen>
   );

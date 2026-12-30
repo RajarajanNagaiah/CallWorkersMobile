@@ -1,5 +1,6 @@
 import { create, isAxiosError, type AxiosError } from "axios";
 
+import { guardAdminChange } from "../admin/changeGuard";
 import { useAuthStore } from "../store/authStore";
 import { getApiBaseUrl } from "../store/settingsStore";
 
@@ -36,6 +37,9 @@ api.interceptors.request.use((config) => {
   if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
+
+// Admin setting changes: "Are you sure?" + reason before the request is sent (see admin/changeGuard.ts).
+api.interceptors.request.use(guardAdminChange);
 
 api.interceptors.response.use(
   (response) => response,

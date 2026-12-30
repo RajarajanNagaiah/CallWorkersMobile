@@ -17,8 +17,10 @@ import { useBookingDraft, type DraftLocation } from "../../store/bookingDraftSto
 import { fonts, makeStyles, useTheme } from "../../theme";
 import { getCurrentGpsLocation, LocationError, MAX_GPS_ACCURACY_M, MAX_GPS_AGE_MS } from "../../utils/location";
 import { LocationAccessCard } from "../../components/LocationAccessCard";
-import { ChoiceButton, MapArt, ServiceChip } from "./customerUi";
+import { ServiceChip } from "./customerUi";
+import { ActionPopup, PopupButton } from "../../components/ActionPopup";
 import { AreaClosedCard, PriceGuideLine, useAreaCheck } from "./PriceLockCards";
+import { tr } from "../../i18n";
 
 type Props = NativeStackScreenProps<CustomerStackParamList, "ConfirmLocation">;
 
@@ -43,6 +45,7 @@ export function ConfirmLocationScreen({ navigation }: Props) {
   const js = jobSettings.data;
   const jobDetailsOn = js?.jobDetailsEnabled ?? false;
   const [gpsBusy, setGpsBusy] = useState(false);
+  const [placeOpen, setPlaceOpen] = useState(false);
   const [gpsError, setGpsError] = useState<LocationError | null>(null);
   const [now, setNow] = useState(() => Date.now());
   // Launch areas: bookings only inside a LIVE area (the server checks it again on "Find worker").
@@ -84,13 +87,13 @@ export function ConfirmLocationScreen({ navigation }: Props) {
   if (!category) {
     return (
       <Screen>
-        <Banner text="Choose a service first." />
-        <Button title="Choose a service" onPress={() => navigation.replace("SelectCategory")} />
+        <Banner text={tr("Choose a service first.")} />
+        <Button title={tr("Choose a service")} onPress={() => navigation.replace("SelectCategory")} />
       </Screen>
     );
   }
 
-  const readGps = async () => {
+  const readGps = async (): Promise<void> => {
     setGpsBusy(true);
     setGpsError(null);
     try {
@@ -124,67 +127,80 @@ export function ConfirmLocationScreen({ navigation }: Props) {
   const unpaidId = find.error?.code === "PAYMENT_PENDING" && typeof (find.error.data as { bookingId?: unknown } | null)?.bookingId === "number"
     ? (find.error.data as { bookingId: number }).bookingId : null;
 
+  const findButton = (
+    <>
+      {location && (needPhotos || needDescription || uploading) ? (
+        <Text style={styles.footHint} accessibilityLiveRegion="polite">
+          {uploading
+            ? tr("Uploading… wait a moment.")
+            : [needDescription ? (js?.voiceNoteEnabled ? "describe the work or add a voice note" : "describe the work") : null,
+               needPhotos ? `add ${needPhotos} more photo${needPhotos === 1 ? "" : "s"}` : null]
+                .filter(Boolean).join(" and ").replace(/^./, (c) => c.toUpperCase()) + tr(" to find a worker.")}
+        </Text>
+      ) : null}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ disabled: !canFind, busy: find.isPending }}
+        disabled={!canFind || find.isPending}
+        onPress={submit}
+        style={({ pressed }) => [styles.findBtn, (!canFind || find.isPending) && styles.dim, pressed && styles.pressed]}
+      >
+        <Text style={styles.findText}>{find.isPending ? tr("Starting the search…") : tr("Find worker")}</Text>
+        <Icon name="arrowRight" size={20} color={colors.onAccent} strokeWidth={2.4} />
+      </Pressable>
+    </>
+  );
+
   return (
-    <Screen>
+    <Screen footer={findButton}>
       <View style={styles.serviceRow}>
         <ServiceChip name={category.categoryName} />
-        <Button title="Change service" variant="link" onPress={() => navigation.navigate("SelectCategory")} style={styles.linkBtn} />
+        <Button title={tr("Change service")} variant="link" onPress={() => navigation.navigate("SelectCategory")} style={styles.linkBtn} />
       </View>
 
-      <Text style={styles.h1} accessibilityRole="header">Where do you need{"\n"}the service?</Text>
-
-      <LocationSummary location={location} />
+      {/* The place in one row; "Change" opens a small popup (GPS / map). */}
+      <Pressable accessibilityRole="button" onPress={() => setPlaceOpen(true)} style={({ pressed }) => [styles.placeRow, pressed && styles.pressed]}>
+        <View style={styles.placeIcon}><Icon name={location?.source === "MAP" ? "pin" : "crosshair"} size={22} color={colors.chipInk} /></View>
+        <View style={styles.flex}>
+          <Text style={styles.mapTitle} numberOfLines={1}>
+            {location ? (location.source === "GPS" ? tr("Current location (GPS)") : tr("Place chosen on the map")) : tr("No location yet")}
+          </Text>
+          <Text style={styles.mapSub} numberOfLines={1}>
+            {location
+              ? location.source === "GPS" && location.accuracyMeters !== null ? `GPS · ${tr("about")} ${Math.round(location.accuracyMeters)} m` : tr("Pin on the map")
+              : tr("Tap to use your location or the map")}
+          </Text>
+        </View>
+        <Text style={styles.change}>{location ? tr("Change") : tr("Set")}</Text>
+      </Pressable>
 
       {location && area.data && !area.data.canBook ? (
         <AreaClosedCard check={area.data} latitude={location.latitude} longitude={location.longitude} categoryId={category.categoryId} />
       ) : null}
-
       {gpsTooInaccurate ? (
-        <Banner
-          tone="warning"
-          text={`GPS accuracy is ${Math.round(location?.accuracyMeters ?? 0)} m – it must be ${MAX_GPS_ACCURACY_M} m or better. Move near a window or outside and refresh${mapsEnabled ? ", or choose the place on the map" : ""}.`}
-        />
+        <Banner tone="warning" text={`GPS accuracy is ${Math.round(location?.accuracyMeters ?? 0)} m – it must be ${MAX_GPS_ACCURACY_M} m or better. Tap the place to refresh${mapsEnabled ? tr(", or choose the place on the map") : ""}.`} />
       ) : null}
-      {gpsTooOld ? <Banner tone="warning" text="This GPS location is old. Refresh it before finding a worker." /> : null}
+      {gpsTooOld ? <Banner tone="warning" text={tr("This GPS location is old. Refresh it before finding a worker.")} /> : null}
       {gpsError && (gpsError.kind === "denied" || gpsError.kind === "services_off") ? (
-        <LocationAccessCard purpose="to find workers near you" onReady={() => void readGps()}
+        <LocationAccessCard purpose={tr("to find workers near you")} onReady={() => void readGps()}
           onChooseMap={mapsEnabled ? () => navigation.navigate("MapPicker") : undefined} />
       ) : gpsError ? <Banner tone="error" text={gpsError.message} /> : null}
 
-      <View style={styles.choices}>
-        <ChoiceButton
-          icon="crosshair"
-          title={location?.source === "GPS" ? "Refresh location" : "Use my location"}
-          selected={location?.source === "GPS"}
-          loading={gpsBusy}
-          onPress={() => void readGps()}
-        />
-        {mapsEnabled ? (
-          <ChoiceButton
-            icon="pin"
-            title={location?.source === "MAP" ? "Move the pin" : "Choose on map"}
-            selected={location?.source === "MAP"}
-            onPress={() => navigation.navigate("MapPicker")}
-          />
-        ) : null}
-      </View>
-      {!mapsEnabled ? <Text style={styles.hint}>Choosing the place on a map will be available once the map is set up.</Text> : null}
-
       <TextField
-        label={jobDetailsOn && js?.descriptionRequired ? "Describe the work" : "Describe the work (optional)"}
-        placeholder="e.g. Ceiling fan not working in the bedroom"
+        label={jobDetailsOn && js?.descriptionRequired ? tr("What's the problem?") : tr("What's the problem? (optional)")}
+        placeholder={tr("e.g. Bedroom fan not working")}
         value={notes}
         onChangeText={setNotes}
         multiline
+        tamil
         maxLength={NOTES_MAX + 50}
         style={styles.notes}
         error={notesTooLong ? `At most ${NOTES_MAX} characters.` : undefined}
-        hint="Workers see this before accepting. Do not write your phone number or address here."
       />
       {jobDetailsOn && js?.voiceToTextEnabled ? (
-        <SpeakToText onText={(t) => setNotes((n) => (n.trim() ? `${n.trim()} ${t}` : t))} />
+        <SpeakToText compact onText={(t) => setNotes((n) => (n.trim() ? `${n.trim()} ${t}` : t))} />
       ) : null}
-      {jobDetailsOn && js ? <JobDetailsEditor settings={js} draft={draft} setDraft={setDraft} /> : null}
+      {jobDetailsOn && js ? <JobDetailsEditor compact settings={js} draft={draft} setDraft={setDraft} /> : null}
 
       {!areaClosed ? <PriceGuideLine categoryId={category.categoryId} latitude={location?.latitude} longitude={location?.longitude} /> : null}
 
@@ -195,75 +211,33 @@ export function ConfirmLocationScreen({ navigation }: Props) {
       ) : null}
       {runningId ? (
         <>
-          <Banner tone="warning" text={find.error?.message ?? "You already have a search running."} />
-          <Button
-            title="Open the running search"
-            variant="secondary"
-            onPress={() => navigation.replace("BookingProgress", { bookingId: runningId })}
-            style={styles.gap}
-          />
+          <Banner tone="warning" text={find.error?.message ?? tr("You already have a search running.")} />
+          <Button title={tr("Open the running search")} variant="secondary"
+            onPress={() => navigation.replace("BookingProgress", { bookingId: runningId })} style={styles.gap} />
         </>
       ) : null}
 
-      {location && (needPhotos || needDescription || uploading) ? (
-        <Text style={styles.hint} accessibilityLiveRegion="polite">
-          {uploading
-            ? "Uploading… wait a moment."
-            : [needDescription ? (js?.voiceNoteEnabled ? "describe the work or add a voice note" : "describe the work") : null,
-               needPhotos ? `add ${needPhotos} more photo${needPhotos === 1 ? "" : "s"}` : null]
-                .filter(Boolean).join(" and ").replace(/^./, (c) => c.toUpperCase()) + " to find a worker."}
-        </Text>
-      ) : null}
       <View style={styles.privacy}>
-        <Icon name="shieldCheck" size={18} color={colors.success} />
-        <Text style={styles.privacyText}>Workers see only the distance. The exact point is shared after one accepts and you agree.</Text>
+        <Icon name="shieldCheck" size={16} color={colors.success} />
+        <Text style={styles.privacyText}>{tr("Workers see only the distance until you choose. No phone number or address in the text, please.")}</Text>
       </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ disabled: !canFind, busy: find.isPending }}
-        disabled={!canFind || find.isPending}
-        onPress={submit}
-        style={({ pressed }) => [styles.findBtn, (!canFind || find.isPending) && styles.dim, pressed && styles.pressed]}
-      >
-        <Text style={styles.findText}>{find.isPending ? "Starting the search…" : "Find worker"}</Text>
-        <Icon name="arrowRight" size={20} color={colors.onAccent} strokeWidth={2.4} />
-      </Pressable>
       {find.error?.isNetworkError ? (
-        <Text style={styles.hint}>Tapping again is safe: the same request will not create a second booking.</Text>
+        <Text style={styles.hint}>{tr("Tapping again is safe: the same request will not create a second booking.")}</Text>
+      ) : null}
+
+      {placeOpen ? (
+        <ActionPopup kind="location" onClose={() => setPlaceOpen(false)} accessibilityLabel={tr("Where do you need the service?")}>
+          <Text style={styles.popupTitle}>{tr("Where do you need the service?")}</Text>
+          <PopupButton tone="main" height={56} loading={gpsBusy}
+            title={`🎯 ${location?.source === "GPS" ? tr("Refresh my location") : tr("Use my location")}`}
+            onPress={() => void readGps().then(() => setPlaceOpen(false))} />
+          {mapsEnabled ? (
+            <PopupButton height={52} title={`🗺 ${location?.source === "MAP" ? tr("Move the pin") : tr("Choose on map")}`}
+              onPress={() => { setPlaceOpen(false); navigation.navigate("MapPicker"); }} />
+          ) : <Text style={styles.hint}>{tr("Choosing the place on a map will be available once the map is set up.")}</Text>}
+        </ActionPopup>
       ) : null}
     </Screen>
-  );
-}
-
-/** Drawn map card with the chosen kind of location (GPS / map pin) and its accuracy. */
-function LocationSummary({ location }: { location: DraftLocation | null }) {
-  const styles = useStyles();
-  const { colors } = useTheme();
-  const [width, setWidth] = useState(0);
-  return (
-    <View style={styles.mapCard} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-      {width > 0 ? <MapArt width={width} height={186} pin={!!location} /> : null}
-      <View style={styles.mapInfo}>
-        <Icon name={location?.source === "MAP" ? "pin" : "crosshair"} size={20} color={colors.chipInk} />
-        <View style={styles.flex}>
-          {location ? (
-            <>
-              <Text style={styles.mapTitle}>{location.source === "GPS" ? "Current location (GPS)" : "Place chosen on the map"}</Text>
-              <Text style={styles.mapSub}>
-                {location.source === "GPS" && location.accuracyMeters !== null
-                  ? `Accuracy about ${Math.round(location.accuracyMeters)} m`
-                  : `${location.latitude.toFixed(5)}, ${location.longitude.toFixed(5)}`}
-              </Text>
-            </>
-          ) : (
-            <>
-              <Text style={styles.mapTitle}>No location yet</Text>
-              <Text style={styles.mapSub}>Use your location or choose the place on the map.</Text>
-            </>
-          )}
-        </View>
-      </View>
-    </View>
   );
 }
 
@@ -291,7 +265,7 @@ function errorText(error: ApiError) {
 
 const useStyles = makeStyles((c) => ({
   flex: { flex: 1, minWidth: 0 },
-  serviceRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 12 },
+  serviceRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 8 },
   linkBtn: { minHeight: 44, paddingHorizontal: 0 },
   h1: { fontFamily: fonts.extrabold, fontSize: 25, lineHeight: 29, letterSpacing: -0.6, color: c.text, marginBottom: 16 },
   mapCard: {
@@ -318,7 +292,12 @@ const useStyles = makeStyles((c) => ({
     borderWidth: 1,
     borderColor: c.border
   },
-  mapTitle: { fontFamily: fonts.bold, fontSize: 14, color: c.text },
+  mapTitle: { fontFamily: fonts.bold, fontSize: 15, color: c.text },
+  placeRow: { flexDirection: "row", alignItems: "center", gap: 12, padding: 10, borderRadius: 18, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, marginBottom: 14 },
+  placeIcon: { width: 52, height: 52, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: c.chipBg },
+  change: { fontFamily: fonts.extrabold, fontSize: 14, color: c.link, paddingHorizontal: 4 },
+  footHint: { fontFamily: fonts.regular, fontSize: 12.5, color: c.muted, textAlign: "center" },
+  popupTitle: { fontFamily: fonts.extrabold, fontSize: 20, color: c.text, textAlign: "center" },
   mapSub: { fontFamily: fonts.regular, fontSize: 12, color: c.muted },
   choices: { flexDirection: "row", gap: 10, marginBottom: 16 },
   hint: { fontFamily: fonts.regular, fontSize: 13, color: c.muted, marginBottom: 16 },

@@ -21,6 +21,7 @@ export type CustomerStackParamList = {
 
 export type WorkerStackParamList = {
   WorkerHome: undefined;
+  WorkerAlerts: undefined;
   MyServices: undefined;
   MyPrices: undefined;
   JobHistory: undefined;
@@ -36,11 +37,23 @@ export type AdminStackParamList = {
   AdminCustomers: undefined;
   AdminCustomer: { customerId: number };
   AdminMoney: undefined;
+  AdminReports: undefined;
+  AdminReport: { report: string };
   AdminMore: undefined;
   AdminDispatch: { bookingId: number };
   AdminBookings: undefined;
   AdminRatings: undefined;
-  AdminActivity: undefined;
+  /** Tracking details; params pre-fill the filters (e.g. from the report or a booking). */
+  AdminActivity: {
+    bookingId?: number;
+    workerId?: number;
+    mobileNumber?: string;
+    action?: string;
+    onlyFailures?: boolean;
+    range?: "1h" | "today" | "7d" | "30d" | "all" | "dates";
+  } | undefined;
+  AdminTrackBooking: { bookingId: number };
+  AdminTrackReport: undefined;
   AdminErrors: undefined;
   AdminPerformance: undefined;
   AdminError: { errorGroupId: number };
@@ -53,6 +66,7 @@ export type AdminStackParamList = {
   AdminAdmins: undefined;
   AdminAreas: undefined;
   AdminLiveMap: undefined;
+  AdminChangeLog: undefined;
   AdminPayments: undefined;
   AdminStrikes: undefined;
   ServerSettings: undefined;

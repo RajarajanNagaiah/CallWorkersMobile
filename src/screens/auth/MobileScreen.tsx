@@ -13,6 +13,7 @@ import type { AuthStackParamList } from "../../navigation/types";
 import { fonts, makeStyles, useTheme } from "../../theme";
 import { mobileFormSchema, type MobileForm } from "../../utils/validation";
 import { AuthLayout } from "./AuthLayout";
+import { tr } from "../../i18n";
 
 type Props = NativeStackScreenProps<AuthStackParamList, "Mobile">;
 
@@ -49,8 +50,8 @@ export function MobileScreen({ navigation, route }: Props) {
       footer={
         <>
           {send.error ? <Banner text={send.error.message} tone="error" /> : null}
-          <Button title="Send OTP" loading={send.isPending} onPress={() => void submit()} />
-          <Text style={styles.terms}>By continuing, you agree to MaasilV’s{"\n"}Terms and Privacy Policy.</Text>
+          <Button title={tr("Send OTP")} loading={send.isPending} onPress={() => void submit()} />
+          <Text style={styles.terms}>{tr("By continuing, you agree to MaasilV’s")}{"\n"}{tr("Terms and Privacy Policy.")}</Text>
         </>
       }
     >
@@ -61,12 +62,11 @@ export function MobileScreen({ navigation, route }: Props) {
           <Text style={styles.chipText}>{chip.label}</Text>
         </View>
         <Text style={styles.h1} accessibilityRole="header">
-          {role === "ADMIN" ? "Admin login" : "What’s your\nmobile number?"}
+          {role === "ADMIN" ? tr("Admin login") : tr("What’s your\nmobile number?")}
         </Text>
         <Text style={styles.lead}>
-          We’ll send a 6-digit OTP to check it’s you.
-          {isWorker ? " New worker? After the OTP you fill in your details and choose your services." : ""}
-          {role === "ADMIN" ? " Admin accounts only. Ask an existing admin to add your number." : ""}
+          {tr("We’ll send a 6-digit OTP to check it’s you.")}{isWorker ? tr(" New worker? After the OTP you fill in your details and choose your services.") : ""}
+          {role === "ADMIN" ? tr(" Admin accounts only. Ask an existing admin to add your number.") : ""}
         </Text>
       </View>
 
@@ -75,9 +75,9 @@ export function MobileScreen({ navigation, route }: Props) {
         name="mobileNumber"
         render={({ field }) => (
           <View style={styles.field}>
-            <Text style={styles.label} nativeID="mobileLabel">Mobile number</Text>
+            <Text style={styles.label} nativeID="mobileLabel">{tr("Mobile number")}</Text>
             <View style={[styles.inputRow, focused && styles.inputRowFocused, !!fieldError && styles.inputRowError]}>
-              <View style={styles.prefix} accessibilityLabel="India, plus 91">
+              <View style={styles.prefix} accessibilityLabel={tr("India, plus 91")}>
                 <View style={styles.flag} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
                   <View style={[styles.flagBand, { backgroundColor: "#FF9933" }]} />
                   <View style={[styles.flagBand, { backgroundColor: "#FFFFFF" }]} />
@@ -87,7 +87,7 @@ export function MobileScreen({ navigation, route }: Props) {
               </View>
               <TextInput
                 accessibilityLabelledBy="mobileLabel"
-                accessibilityLabel="Mobile number"
+                accessibilityLabel={tr("Mobile number")}
                 style={styles.input}
                 placeholder="98765 43210"
                 placeholderTextColor={colors.muted}
@@ -103,7 +103,7 @@ export function MobileScreen({ navigation, route }: Props) {
                 onSubmitEditing={() => void submit()}
               />
             </View>
-            <Text style={[styles.hint, !!fieldError && styles.error]}>{fieldError ?? "10-digit Indian mobile number"}</Text>
+            <Text style={[styles.hint, !!fieldError && styles.error]}>{fieldError ?? tr("10-digit Indian mobile number")}</Text>
           </View>
         )}
       />

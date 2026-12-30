@@ -11,6 +11,7 @@ import { Banner, Button, Loading, TextField } from "../../components/ui";
 import { fonts, makeStyles, useTheme } from "../../theme";
 import { FilterTabs, ListBox, ListRow, SectionTitle, Sheet } from "./adminKit";
 import { Chip } from "./adminUi";
+import { tr } from "../../i18n";
 
 type Tab = "OPEN" | "DISPUTED" | "NOT_PAID" | "PAID" | "ALL";
 const KEY = ["admin", "job-payments"] as const;
@@ -45,18 +46,18 @@ export function AdminPaymentsScreen() {
 
   return (
     <Screen refreshing={list.isRefetching} onRefresh={() => { void list.refetch(); void counts.refetch(); }}>
-      <Text style={styles.hint}>Customers pay workers directly (cash / UPI). MaasilV only records both answers – decide when they do not match.</Text>
+      <Text style={styles.hint}>{tr("Customers pay workers directly (cash / UPI). MaasilV only records both answers – decide when they do not match.")}</Text>
       {c ? (
         <View style={styles.stats}>
-          <Stat value={c.disputed} label="Disputed" alert />
-          <Stat value={c.notPaid} label="Not paid" />
-          <Stat value={c.due} label="Waiting" />
-          <Stat value={c.paidToday} label="Paid today" />
+          <Stat value={c.disputed} label={tr("Disputed")} alert />
+          <Stat value={c.notPaid} label={tr("Not paid")} />
+          <Stat value={c.due} label={tr("Waiting")} />
+          <Stat value={c.paidToday} label={tr("Paid today")} />
         </View>
       ) : null}
       <FilterTabs<Tab> items={[{ key: "OPEN", label: "Open" }, { key: "DISPUTED", label: "Disputed" }, { key: "NOT_PAID", label: "Not paid" },
         { key: "PAID", label: "Paid" }, { key: "ALL", label: "All" }]} value={tab} onChange={setTab} />
-      {list.isPending ? <Loading text="Loading…" /> : null}
+      {list.isPending ? <Loading text={tr("Loading…")} /> : null}
       {list.error ? <Banner tone="error" text={list.error.message} /> : null}
       {list.data ? (
         list.data.items.length ? (
@@ -67,16 +68,16 @@ export function AdminPaymentsScreen() {
               const amount = p.paidAmount ?? p.amountDue ?? p.workerAmount ?? p.customerAmount;
               return (
                 <ListRow key={p.paymentId} first={i === 0}
-                  title={`#${p.bookingId} · ${p.kind === "CANCEL_CHARGE" ? "Travel charge" : p.categoryName ?? "Job"}${amount != null ? ` · ${money(amount)}` : ""}`}
-                  sub={`${x.customerName ?? "Customer"} → ${x.workerName ?? "Worker"} · W: ${answerText(p.workerAnswer, p.workerAmount, p.workerMethod)} · C: ${answerText(p.customerAnswer, p.customerAmount, p.customerMethod)}`}
+                  title={`#${p.bookingId} · ${p.kind === "CANCEL_CHARGE" ? tr("Travel charge") : p.categoryName ?? tr("Job")}${amount != null ? ` · ${money(amount)}` : ""}`}
+                  sub={`${x.customerName ?? tr("Customer")} → ${x.workerName ?? tr("Worker")} · W: ${answerText(p.workerAnswer, p.workerAmount, p.workerMethod)} · C: ${answerText(p.customerAnswer, p.customerAmount, p.customerMethod)}`}
                   right={<Chip text={st.text} tone={st.tone} />}
                   onPress={() => setOpenId(p.paymentId)} />
               );
             })}
           </ListBox>
-        ) : <Text style={styles.hint}>Nothing here.</Text>
+        ) : <Text style={styles.hint}>{tr("Nothing here.")}</Text>
       ) : null}
-      {list.data && list.data.total > list.data.items.length ? <Text style={styles.hint}>Showing {list.data.items.length} of {list.data.total}.</Text> : null}
+      {list.data && list.data.total > list.data.items.length ? <Text style={styles.hint}>{tr("Showing")}{" "}{list.data.items.length} {tr("of")}{" "}{list.data.total}.</Text> : null}
 
       <PaymentSheet paymentId={openId} onClose={() => setOpenId(null)} />
     </Screen>
@@ -121,9 +122,9 @@ function PaymentSheet({ paymentId, onClose }: { paymentId: number | null; onClos
   const open = p && (p.status === "DUE" || p.status === "DISPUTED" || p.status === "NOT_PAID");
 
   return (
-    <Sheet visible={paymentId != null} onClose={onClose} title={p ? `Booking #${p.bookingId} · ${p.kind === "CANCEL_CHARGE" ? "travel charge" : "job payment"}` : "Payment"}
-      sub={p ? `${STATUS[p.status]?.text ?? p.status}${p.amountDue != null ? ` · due ${money(p.amountDue)}` : " · amount not fixed (price off)"}` : undefined}>
-      {detail.isPending ? <Loading text="Loading…" /> : null}
+    <Sheet visible={paymentId != null} onClose={onClose} title={p ? `Booking #${p.bookingId} · ${p.kind === "CANCEL_CHARGE" ? tr("travel charge") : tr("job payment")}` : tr("Payment")}
+      sub={p ? `${STATUS[p.status]?.text ?? p.status}${p.amountDue != null ? ` · due ${money(p.amountDue)}` : tr(" · amount not fixed (price off)")}` : undefined}>
+      {detail.isPending ? <Loading text={tr("Loading…")} /> : null}
       {detail.error ? <Banner tone="error" text={detail.error.message} /> : null}
       {x && p ? (
         <>
@@ -133,16 +134,16 @@ function PaymentSheet({ paymentId, onClose }: { paymentId: number | null; onClos
             <ListRow title={`Customer: ${x.customerName ?? "—"}`} sub={`${answerText(p.customerAnswer, p.customerAmount, p.customerMethod)} · ${when(p.customerAnsweredAt)}`}
               onPress={x.customerMobile ? () => void Linking.openURL(`tel:${x.customerMobile}`) : undefined} />
           </ListBox>
-          <Text style={styles.hint}>Tap a name to call.{p.resolutionNote ? ` Decision note: “${p.resolutionNote}”` : ""}</Text>
+          <Text style={styles.hint}>{tr("Tap a name to call.")}{p.resolutionNote ? ` Decision note: “${p.resolutionNote}”` : ""}</Text>
 
           {open ? (
             <>
-              <SectionTitle title="Decide" />
+              <SectionTitle title={tr("Decide")} />
               <View style={styles.chips}>
                 {(["PAID", "NOT_PAID", "WAIVED"] as const).map((o) => (
                   <Pressable key={o} accessibilityRole="radio" accessibilityState={{ selected: outcome === o }} onPress={() => setOutcome(o)}
                     style={[styles.chip, outcome === o && { backgroundColor: colors.inverse, borderColor: colors.inverse }]}>
-                    <Text style={[styles.chipText, outcome === o && { color: colors.onInverse }]}>{o === "PAID" ? "Paid" : o === "NOT_PAID" ? "Not paid" : "Waive"}</Text>
+                    <Text style={[styles.chipText, outcome === o && { color: colors.onInverse }]}>{o === "PAID" ? tr("Paid") : o === "NOT_PAID" ? tr("Not paid") : tr("Waive")}</Text>
                   </Pressable>
                 ))}
               </View>
@@ -152,23 +153,23 @@ function PaymentSheet({ paymentId, onClose }: { paymentId: number | null; onClos
                     {(["CASH", "UPI"] as const).map((v) => (
                       <Pressable key={v} accessibilityRole="radio" accessibilityState={{ selected: method === v }} onPress={() => setMethod(v)}
                         style={[styles.chip, method === v && { backgroundColor: colors.inverse, borderColor: colors.inverse }]}>
-                        <Text style={[styles.chipText, method === v && { color: colors.onInverse }]}>{v === "CASH" ? "Cash" : "UPI"}</Text>
+                        <Text style={[styles.chipText, method === v && { color: colors.onInverse }]}>{v === "CASH" ? tr("Cash") : "UPI"}</Text>
                       </Pressable>
                     ))}
                   </View>
-                  <TextField label="Amount (empty = the worker's / due amount)" value={amount} onChangeText={(t) => setAmount(t.replace(/[^\d.]/g, ""))}
+                  <TextField label={tr("Amount (empty = the worker's / due amount)")} value={amount} onChangeText={(t) => setAmount(t.replace(/[^\d.]/g, ""))}
                     keyboardType="decimal-pad" maxLength={9} />
                 </>
               ) : (
-                <Text style={styles.hint}>{outcome === "NOT_PAID" ? "The customer cannot book again until it is marked paid." : "Closes it with nothing owed."}</Text>
+                <Text style={styles.hint}>{outcome === "NOT_PAID" ? tr("The customer cannot book again until it is marked paid.") : tr("Closes it with nothing owed.")}</Text>
               )}
-              <TextField label="Note (required, kept in the record)" placeholder="e.g. Checked UPI screenshot" value={note} onChangeText={setNote} maxLength={300} />
+              <TextField label={tr("Note (required, kept in the record)")} placeholder={tr("e.g. Checked UPI screenshot")} value={note} onChangeText={setNote} maxLength={300} />
               {resolve.error ? <Banner tone="error" text={resolve.error.message} /> : null}
-              <Button title="Save decision" onPress={() => resolve.mutate()} loading={resolve.isPending} disabled={note.trim().length < 3} />
+              <Button title={tr("Save decision")} onPress={() => resolve.mutate()} loading={resolve.isPending} disabled={note.trim().length < 3} />
             </>
           ) : null}
 
-          <SectionTitle title="What happened" />
+          <SectionTitle title={tr("What happened")} />
           <ListBox>
             {x.events.map((e, i) => (
               <ListRow key={`${e.at}-${i}`} first={i === 0} title={`${EVENT_TEXT[e.eventType] ?? e.eventType}${e.amount != null ? ` · ${money(e.amount)}` : ""}${e.method ? ` ${m(e.method)}` : ""}`}
@@ -177,7 +178,7 @@ function PaymentSheet({ paymentId, onClose }: { paymentId: number | null; onClos
           </ListBox>
         </>
       ) : null}
-      <Button title="Close" variant="link" onPress={onClose} />
+      <Button title={tr("Close")} variant="link" onPress={onClose} />
     </Sheet>
   );
 }

@@ -7,8 +7,7 @@ import type {
   CreateBookingRequest,
   CustomerQuotes,
   LocationConsentRequest,
-  QuoteActionResponse
-} from "./types";
+  QuoteActionResponse, CustomerWorkerProfile } from "./types";
 
 /** Active service categories (anonymous API). */
 export const getCategories = async () => (await api.get<Category[]>("/api/categories")).data;
@@ -81,8 +80,8 @@ export const listBookings = async (page = 1, pageSize = 20, status?: string) =>
   (await api.get<BookingListResponse>("/api/customers/bookings", { params: { page, pageSize, ...(status ? { status } : {}) } })).data;
 
 /** Rate the worker once the job is COMPLETED (1–5 stars, comment up to 500). 409 NOT_COMPLETED / ALREADY_RATED. */
-export const rateBooking = async (bookingId: number, stars: number, comment: string | null) =>
-  (await api.post<Booking>(`/api/customers/bookings/${bookingId}/rating`, { stars, comment })).data;
+export const rateBooking = async (bookingId: number, stars: number, comment: string | null, tags: string[] = []) =>
+  (await api.post<Booking>(`/api/customers/bookings/${bookingId}/rating`, { stars, comment, tags })).data;
 
 // ───────────── Price modes A / B (customer)
 export const getQuotes = async (bookingId: number) =>
@@ -109,3 +108,7 @@ export function priceLabel(p: { quoteType?: string; amount: number | null; visit
 export const answerPriceChange = async (bookingId: number, changeId: number, approve: boolean) => {
   await api.post(`/api/customers/bookings/${bookingId}/price-change/${changeId}/${approve ? "approve" : "refuse"}`);
 };
+
+/** The assigned worker's profile (experience, jobs done, reviews). 404 when the booking has no worker. */
+export const getBookingWorker = async (bookingId: number) =>
+  (await api.get<CustomerWorkerProfile>(`/api/customers/bookings/${bookingId}/worker`)).data;

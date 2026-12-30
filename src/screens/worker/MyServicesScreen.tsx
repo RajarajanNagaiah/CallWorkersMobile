@@ -22,6 +22,7 @@ import { isProductionBuild } from "../../config/env";
 import { payForCategory, paySubscription } from "../../payments/checkout";
 import type { WorkerStackParamList } from "../../navigation/types";
 import { fonts, makeStyles } from "../../theme";
+import { tr } from "../../i18n";
 
 const SERVICES_KEY = ["worker", "services"] as const;
 const SUBSCRIPTION_KEY = ["worker", "subscription"] as const;
@@ -142,7 +143,7 @@ export function MyServicesScreen() {
     }
   });
 
-  if (categories.isPending || services.isPending || sub.isPending) return <Loading text="Loading your services…" />;
+  if (categories.isPending || services.isPending || sub.isPending) return <Loading text={tr("Loading your services…")} />;
   const s = sub.data;
   const max = s?.maxCategories ?? 5;
   const count = selected.size;
@@ -154,36 +155,36 @@ export function MyServicesScreen() {
       refreshing={services.isRefetching || sub.isRefetching}
       onRefresh={() => void refresh()}
     >
-      <Text style={styles.lead}>Customers who need these services are sent to you. Tick to add, untick to remove.</Text>
+      <Text style={styles.lead}>{tr("Customers who need these services are sent to you. Tick to add, untick to remove.")}</Text>
 
       {s ? (
         <View style={styles.panel}>
           <View style={styles.panelHead}>
-            <Text style={styles.panelTitle} accessibilityRole="header">Monthly subscription</Text>
-            <Text style={[styles.status, active ? styles.statusOn : styles.statusOff]}>{active ? "Active" : "Not paid"}</Text>
+            <Text style={styles.panelTitle} accessibilityRole="header">{tr("Monthly subscription")}</Text>
+            <Text style={[styles.status, active ? styles.statusOn : styles.statusOff]}>{active ? tr("Active") : tr("Not paid")}</Text>
           </View>
           <View style={styles.stats}>
-            <Stat value={`${count} of ${max}`} label="services" />
-            <Stat value={`₹${active ? s.nextMonthFee : s.currentMonthlyFee}`} label={active ? "next month" : "to pay"} />
-            <Stat value={active && s.expiryDate ? s.expiryDate : "—"} label="paid until" />
+            <Stat value={`${count} of ${max}`} label={tr("services")} />
+            <Stat value={`₹${active ? s.nextMonthFee : s.currentMonthlyFee}`} label={active ? tr("next month") : tr("to pay")} />
+            <Stat value={active && s.expiryDate ? s.expiryDate : "—"} label={tr("paid until")} />
           </View>
           <Text style={styles.small}>
-            ₹{s.extraCategoryFee}/month for each service after the first {s.includedCategories}, up to {max}.
-            {active ? " Adding a service now costs only the days left this month; one free swap per month. Removing gives no refund." : ""}
+            ₹{s.extraCategoryFee}{tr("/month for each service after the first")}{" "}{s.includedCategories}{tr(", up to")}{" "}{max}.
+            {active ? tr(" Adding a service now costs only the days left this month; one free swap per month. Removing gives no refund.") : ""}
           </Text>
           {active && s.canPayNow ? (
             <>
               <Button title={`Renew now – ₹${s.nextMonthFee}`} variant="secondary" loading={renew.isPending && renew.variables === "razorpay"} onPress={() => renew.mutate("razorpay")} />
               {!isProductionBuild ? (
-                <Button title="Mock renew – development" variant="link" loading={renew.isPending && renew.variables === "mock"} onPress={() => renew.mutate("mock")} />
+                <Button title={tr("Mock renew – development")} variant="link" loading={renew.isPending && renew.variables === "mock"} onPress={() => renew.mutate("mock")} />
               ) : null}
             </>
           ) : null}
         </View>
       ) : null}
 
-      <Text style={styles.section} accessibilityRole="header">Services you do</Text>
-      {count === 0 ? <Banner tone="warning" text="Add at least one service, otherwise you will not receive any jobs." /> : null}
+      <Text style={styles.section} accessibilityRole="header">{tr("Services you do")}</Text>
+      {count === 0 ? <Banner tone="warning" text={tr("Add at least one service, otherwise you will not receive any jobs.")} /> : null}
       {full ? <Banner tone="info" text={`Maximum ${max} services. Remove one to add another.`} /> : null}
       {notice ? <Banner tone={notice.tone} text={notice.text} /> : null}
       {(categories.error ?? services.error ?? sub.error) ? (
@@ -191,7 +192,7 @@ export function MyServicesScreen() {
       ) : null}
 
       {count > 0 ? (
-        <Button title="My prices for these services" variant="secondary" onPress={() => navigation.navigate("MyPrices")} />
+        <Button title={tr("My prices for these services")} variant="secondary" onPress={() => navigation.navigate("MyPrices")} />
       ) : null}
 
       <CategoryChecklist

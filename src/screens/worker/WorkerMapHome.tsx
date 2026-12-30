@@ -7,6 +7,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Icon, PulseRings, ThemeToggle, type IconName } from "../../components/brand";
 import { mapsEnabled } from "../../config/env";
 import { fonts, makeStyles, useTheme } from "../../theme";
+import { tr } from "../../i18n";
 
 type Point = { latitude: number; longitude: number };
 
@@ -30,6 +31,7 @@ export function WorkerMapHome({
   live,
   onHistory,
   onServices,
+  onAlerts,
   onPayments,
   onProfile,
   onLogout
@@ -50,6 +52,8 @@ export function WorkerMapHome({
   live: boolean;
   onHistory: () => void;
   onServices: () => void;
+  /** "Job alert check": make alerts reach a locked phone. */
+  onAlerts: () => void;
   onPayments: () => void;
   onProfile: () => void;
   onLogout: () => void;
@@ -73,7 +77,7 @@ export function WorkerMapHome({
           showsMyLocationButton={false}
           mapPadding={{ top: 0, right: 0, bottom: height * 0.32, left: 0 }}
         >
-          <Marker coordinate={here} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={false} accessibilityLabel="You">
+          <Marker coordinate={here} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={false} accessibilityLabel={tr("You")}>
             <View style={styles.meRing}>
               <View style={[styles.meDot, { backgroundColor: online ? colors.accent : colors.muted }]} />
             </View>
@@ -93,7 +97,7 @@ export function WorkerMapHome({
             <View style={styles.avatar}>
               <Text style={styles.avatarText}>{(name || "W").slice(0, 1).toUpperCase()}</Text>
             </View>
-            <Text style={styles.nameText} numberOfLines={1}>{name || "Worker"}</Text>
+            <Text style={styles.nameText} numberOfLines={1}>{name || tr("Worker")}</Text>
           </View>
           <ThemeToggle />
         </View>
@@ -102,7 +106,7 @@ export function WorkerMapHome({
           <View style={[styles.status, online ? styles.statusOn : styles.statusOff]} accessibilityLiveRegion="polite">
             <PulseDot on={online} />
             <Text style={[styles.statusText, online && styles.statusTextOn]}>
-              {online ? (offerCount > 0 ? `New job offer${offerCount > 1 ? "s" : ""}` : "Online · Finding jobs") : "Offline"}
+              {online ? (offerCount > 0 ? `New job offer${offerCount > 1 ? "s" : ""}` : tr("Online · Finding jobs")) : tr("Offline")}
             </Text>
           </View>
         </View>
@@ -112,7 +116,7 @@ export function WorkerMapHome({
             <View style={styles.goBox}>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Go online"
+                accessibilityLabel={tr("Go online")}
                 accessibilityState={{ busy: switching }}
                 disabled={switching}
                 onPress={onGoOnline}
@@ -126,15 +130,15 @@ export function WorkerMapHome({
           <ScrollView style={{ maxHeight: height * 0.62 }} contentContainerStyle={styles.sheetContent} keyboardShouldPersistTaps="handled">
             {!online ? (
               <>
-                <Text style={styles.sheetTitle} accessibilityRole="header">You’re offline</Text>
-                <Text style={styles.sheetText}>Tap GO to start getting job offers near you.</Text>
+                <Text style={styles.sheetTitle} accessibilityRole="header">{tr("You’re offline")}</Text>
+                <Text style={styles.sheetText}>{tr("Tap GO to start getting job offers near you.")}</Text>
               </>
             ) : offerCount > 0 ? (
               offers
             ) : (
               <>
-                <Text style={styles.sheetTitle} accessibilityRole="header">You’re online</Text>
-                <Text style={styles.sheetText}>Finding jobs near you… A new offer rings with an alert sound.</Text>
+                <Text style={styles.sheetTitle} accessibilityRole="header">{tr("You’re online")}</Text>
+                <Text style={styles.sheetText}>{tr("Finding jobs near you… A new offer rings with an alert sound.")}</Text>
               </>
             )}
 
@@ -142,8 +146,8 @@ export function WorkerMapHome({
 
             {offerCount === 0 ? (
               <View style={styles.stats}>
-                <Stat value={String(todayJobs)} label="jobs today" />
-                <Stat value={rating !== null ? `★ ${rating.toFixed(1)}` : "—"} label="your rating" />
+                <Stat value={String(todayJobs)} label={tr("jobs today")} />
+                <Stat value={rating !== null ? `★ ${rating.toFixed(1)}` : "—"} label={tr("your rating")} />
               </View>
             ) : null}
 
@@ -155,18 +159,19 @@ export function WorkerMapHome({
                 onPress={onGoOffline}
                 style={({ pressed }) => [styles.offline, pressed && styles.offlinePressed, switching && styles.dim]}
               >
-                <Text style={styles.offlineText}>{switching ? "Going offline…" : "Go offline"}</Text>
+                <Text style={styles.offlineText}>{switching ? tr("Going offline…") : tr("Go offline")}</Text>
               </Pressable>
             ) : null}
 
             <View style={styles.links}>
-              <LinkButton icon="clock" label="Job history" onPress={onHistory} />
-              <LinkButton icon="wrench" label="My services" onPress={onServices} />
-              <LinkButton icon="rupee" label="Payments" onPress={onPayments} />
-              <LinkButton icon="user" label="Profile" onPress={onProfile} />
-              <LinkButton icon="logout" label="Log out" onPress={onLogout} danger />
+              <LinkButton icon="clock" label={tr("Job history")} onPress={onHistory} />
+              <LinkButton icon="wrench" label={tr("My services")} onPress={onServices} />
+              <LinkButton icon="bell" label={tr("Job alert check")} onPress={onAlerts} />
+              <LinkButton icon="rupee" label={tr("Payments")} onPress={onPayments} />
+              <LinkButton icon="user" label={tr("Profile")} onPress={onProfile} />
+              <LinkButton icon="logout" label={tr("Log out")} onPress={onLogout} danger />
             </View>
-            <Text style={styles.live}>{live ? "● Live updates on" : "○ Live updates connecting…"}</Text>
+            <Text style={styles.live}>{live ? tr("● Live updates on") : tr("○ Live updates connecting…")}</Text>
           </ScrollView>
         </View>
       </SafeAreaView>

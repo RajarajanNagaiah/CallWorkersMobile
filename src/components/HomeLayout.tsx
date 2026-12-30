@@ -4,6 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { fonts, makeStyles, useTheme } from "../theme";
 import { Icon, ThemeToggle } from "./brand";
+import { tr } from "../i18n";
 
 /**
  * Home screens of the three apps (customer / worker / admin – "Nearby Pulse" design): no navigation header,
@@ -75,14 +76,14 @@ export function LogoutButton({ onPress, busy }: { onPress: () => void; busy?: bo
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Log out"
+      accessibilityLabel={tr("Log out")}
       accessibilityState={{ busy: !!busy }}
       disabled={busy}
       onPress={onPress}
       style={({ pressed }) => [styles.logout, pressed && styles.logoutPressed]}
     >
       {busy ? <ActivityIndicator color={colors.danger} /> : <Icon name="logout" size={20} color={colors.danger} strokeWidth={2.2} />}
-      <Text style={styles.logoutText}>Log out</Text>
+      <Text style={styles.logoutText}>{tr("Log out")}</Text>
     </Pressable>
   );
 }

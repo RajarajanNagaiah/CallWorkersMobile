@@ -8,6 +8,7 @@ import type { PaymentMethod, PaymentView } from "../../api/types";
 import { money } from "../../components/PriceLock";
 import { Banner, Button, TextField } from "../../components/ui";
 import { fonts, makeStyles, useTheme } from "../../theme";
+import { tr } from "../../i18n";
 
 const methodText = (m: string | null) => (m === "UPI" ? "UPI" : m === "CASH" ? "cash" : "");
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "");
@@ -72,34 +73,34 @@ export function WorkerPaymentCard({ payment: p, compact = false }: { payment: Pa
   const iSaidYes = p.workerAnswer === "RECEIVED";
   return (
     <View style={[styles.card, !iSaidYes && { borderColor: colors.accent, borderWidth: 2 }]}>
-      <Text style={styles.title}>{iSaidYes ? "Waiting for the customer" : "Did you receive the payment?"}</Text>
-      <Text style={styles.small}>{title} · {p.otherName ?? "Customer"}</Text>
-      <Text style={styles.amount}>{known != null ? money(known) : "Amount not fixed"}</Text>
+      <Text style={styles.title}>{iSaidYes ? tr("Waiting for the customer") : tr("Did you receive the payment?")}</Text>
+      <Text style={styles.small}>{title} · {p.otherName ?? tr("Customer")}</Text>
+      <Text style={styles.amount}>{known != null ? money(known) : tr("Amount not fixed")}</Text>
       {p.customerAnswer === "PAID" ? (
         <Banner tone="info" text={`${customer} says ${money(p.customerAmount ?? 0)} was paid by ${methodText(p.customerMethod)}.`} />
       ) : null}
       {p.customerAnswer === "NOT_PAID" ? <Banner tone="warning" text={`${customer} says it is not paid yet.`} /> : null}
       {iSaidYes ? (
         <Text style={styles.small}>
-          You said {money(p.workerAmount ?? 0)} received by {methodText(p.workerMethod)}.
+          {tr("You said")}{" "}{money(p.workerAmount ?? 0)} {tr("received by")}{" "}{methodText(p.workerMethod)}.
           {p.autoConfirmAt ? ` If ${customer} does not answer, it is recorded as paid on ${when(p.autoConfirmAt)}.` : ""}
         </Text>
       ) : (
         <>
           {known == null ? (
-            <TextField label="Amount received (₹)" value={amountText} onChangeText={(t) => setAmountText(t.replace(/[^\d.]/g, ""))}
+            <TextField label={tr("Amount received (₹)")} value={amountText} onChangeText={(t) => setAmountText(t.replace(/[^\d.]/g, ""))}
               keyboardType="decimal-pad" maxLength={9} />
           ) : null}
           <View style={styles.row}>
-            <Button title="Got cash" onPress={() => received("CASH")} style={styles.flex} disabled={!amountOk || answer.isPending}
+            <Button title={tr("Got cash")} onPress={() => received("CASH")} style={styles.flex} disabled={!amountOk || answer.isPending}
               loading={answer.isPending && answer.variables?.method === "CASH"} />
-            <Button title="Got UPI" onPress={() => received("UPI")} style={styles.flex} disabled={!amountOk || answer.isPending}
+            <Button title={tr("Got UPI")} onPress={() => received("UPI")} style={styles.flex} disabled={!amountOk || answer.isPending}
               loading={answer.isPending && answer.variables?.method === "UPI"} />
           </View>
           {p.workerAnswer !== "NOT_RECEIVED" ? (
-            <Button title="Not received" variant="link" onPress={notReceived} disabled={answer.isPending} />
+            <Button title={tr("Not received")} variant="link" onPress={notReceived} disabled={answer.isPending} />
           ) : (
-            <Text style={styles.small}>You said not received. Tap “Got cash” / “Got UPI” when it arrives.</Text>
+            <Text style={styles.small}>{tr("You said not received. Tap “Got cash” / “Got UPI” when it arrives.")}</Text>
           )}
         </>
       )}

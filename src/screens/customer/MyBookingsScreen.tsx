@@ -11,6 +11,7 @@ import { Screen } from "../../components/Screen";
 import { Banner, Button, Loading } from "../../components/ui";
 import type { CustomerStackParamList } from "../../navigation/types";
 import { fonts, makeStyles, useTheme } from "../../theme";
+import { tr } from "../../i18n";
 
 type Props = NativeStackScreenProps<CustomerStackParamList, "MyBookings">;
 
@@ -26,7 +27,7 @@ export function MyBookingsScreen({ navigation }: Props) {
     getNextPageParam: (last) => (last.items.length === PAGE_SIZE ? last.page + 1 : undefined)
   });
 
-  if (list.isPending) return <Loading text="Loading your bookings…" />;
+  if (list.isPending) return <Loading text={tr("Loading your bookings…")} />;
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
 
   return (
@@ -35,8 +36,8 @@ export function MyBookingsScreen({ navigation }: Props) {
       {items.length === 0 && !list.error ? (
         <View style={styles.empty}>
           <IconTile name="clock" size={64} iconSize={30} />
-          <Text style={styles.emptyTitle}>No bookings yet</Text>
-          <Text style={styles.emptyText}>Your bookings will show here after you find a worker.</Text>
+          <Text style={styles.emptyTitle}>{tr("No bookings yet")}</Text>
+          <Text style={styles.emptyText}>{tr("Your bookings will show here after you find a worker.")}</Text>
         </View>
       ) : null}
 
@@ -45,7 +46,7 @@ export function MyBookingsScreen({ navigation }: Props) {
       ))}
 
       {list.hasNextPage ? (
-        <Button title="Show older bookings" variant="secondary" loading={list.isFetchingNextPage} onPress={() => void list.fetchNextPage()} />
+        <Button title={tr("Show older bookings")} variant="secondary" loading={list.isFetchingNextPage} onPress={() => void list.fetchNextPage()} />
       ) : null}
     </Screen>
   );
@@ -75,7 +76,7 @@ function BookingRow({ booking: b, onPress }: { booking: Booking; onPress: () => 
         {b.rating ? (
           <StarRow value={b.rating.stars} size={15} />
         ) : canRate ? (
-          <Text style={styles.rateNow}>★ Rate this job</Text>
+          <Text style={styles.rateNow}>{tr("★ Rate this job")}</Text>
         ) : null}
       </View>
       <Icon name="chevronRight" size={20} color={colors.muted} strokeWidth={2.2} />

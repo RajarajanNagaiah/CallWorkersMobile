@@ -11,6 +11,7 @@ import { Banner, Button, Loading } from "../../components/ui";
 import type { AdminStackParamList } from "../../navigation/types";
 import { fonts, makeStyles } from "../../theme";
 import { bookingChip, FilterTabs, fmtTime, ListBox, ListRow } from "./adminKit";
+import { tr } from "../../i18n";
 
 type Props = NativeStackScreenProps<AdminStackParamList, "AdminBookings">;
 type Filter = "ALL" | "SEARCHING" | "ASSIGNED" | "COMPLETED" | "NO_WORKER_AVAILABLE" | "CANCELLED";
@@ -38,9 +39,9 @@ export function AdminBookingsScreen({ navigation }: Props) {
   return (
     <Screen refreshing={list.isRefetching && !list.isFetchingNextPage} onRefresh={() => void list.refetch()}>
       <FilterTabs items={FILTERS} value={filter} onChange={setFilter} />
-      {list.isPending ? <Loading text="Loading bookings…" /> : null}
+      {list.isPending ? <Loading text={tr("Loading bookings…")} /> : null}
       {list.error ? <Banner tone="error" text={list.error.message} /> : null}
-      {list.data && items.length === 0 ? <Banner tone="info" text="No bookings here." /> : null}
+      {list.data && items.length === 0 ? <Banner tone="info" text={tr("No bookings here.")} /> : null}
       {items.length ? (
         <ListBox>
           {items.map((b, i) => (
@@ -57,8 +58,8 @@ export function AdminBookingsScreen({ navigation }: Props) {
         </ListBox>
       ) : null}
       {list.hasNextPage ? (
-        <Button title="Show older" variant="secondary" loading={list.isFetchingNextPage} onPress={() => void list.fetchNextPage()} />
-      ) : items.length ? <Text style={styles.end}>That’s all.</Text> : null}
+        <Button title={tr("Show older")} variant="secondary" loading={list.isFetchingNextPage} onPress={() => void list.fetchNextPage()} />
+      ) : items.length ? <Text style={styles.end}>{tr("That’s all.")}</Text> : null}
     </Screen>
   );
 }

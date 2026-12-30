@@ -7,6 +7,11 @@ import type {
   ErrorSource,
   ErrorStatus,
   AdminActivityItem,
+  AdminActivityReport,
+  AdminDashboardList,
+  AdminReportInfo,
+  AdminReportQuery,
+  AdminTable,
   AdminBookingLog,
   AdminBookingLogItem,
   AdminCustomerDetail,
@@ -26,7 +31,9 @@ import type {
   FeePolicy,
   Paged,
   RevenueMonth,
-  SubscriptionSummary
+  SubscriptionSummary,
+  AdminChangeLogResponse,
+  AdminOwner
 } from "./types";
 
 /** Newest first. verificationStatus: PENDING / VERIFIED / REJECTED; search: name or mobile (part). */
@@ -92,8 +99,24 @@ export const listExpiring = async (days = 3) =>
   (await api.get<ExpiringWorker[]>("/api/admin/subscriptions/expiring", { params: { days } })).data;
 export const getFeePolicy = async () => (await api.get<FeePolicy>("/api/admin/subscriptions/fee")).data;
 
-export const listActivity = async (page = 1) =>
-  (await api.get<Paged<AdminActivityItem>>("/api/admin/activity-logs", { params: { page, pageSize: 30 } })).data;
+/** Tracking filters (all optional). mobileNumber = the person who did the action. from / to = ISO times. */
+export interface ActivityFilter {
+  bookingId?: number;
+  activityId?: number;
+  workerId?: number;
+  mobileNumber?: string;
+  role?: string;
+  action?: string;
+  onlyFailures?: boolean;
+  from?: string;
+  to?: string;
+}
+
+export const listActivity = async (page = 1, filter: ActivityFilter = {}) =>
+  (await api.get<Paged<AdminActivityItem>>("/api/admin/activity-logs", { params: { page, pageSize: 30, ...filter } })).data;
+
+export const getActivityReport = async (from?: string, to?: string) =>
+  (await api.get<AdminActivityReport>("/api/admin/activity-logs/report", { params: { from, to } })).data;
 
 /** The dispatch log returns UTC times without an offset; ISO strings with an offset are kept as they are. */
 export const parseServerTime = (s: string | null | undefined): Date | null => {
@@ -131,6 +154,15 @@ export const createAdminUser = async (fullName: string, mobileNumber: string) =>
   (await api.post<AdminUser>("/api/admin/admins", { fullName: fullName.trim(), mobileNumber: mobileNumber.trim() })).data;
 export const setAdminActive = async (adminId: number, active: boolean) =>
   (await api.post<AdminUser>(`/api/admin/admins/${adminId}/${active ? "activate" : "deactivate"}`)).data;
+/** The Main admin (null before the Settings Safety SQL script). */
+export const getMainAdmin = async () => {
+  const r = await api.get<AdminOwner | "">("/api/admin/admins/main");
+  return r.status === 204 || !r.data ? null : (r.data as AdminOwner);
+};
+/** Only the current Main admin can hand the role on. */
+export const makeMainAdmin = async (adminId: number) => (await api.post<AdminOwner>(`/api/admin/admins/${adminId}/make-main`)).data;
+export const listChangeLog = async (q: { adminId?: number; screen?: string; from?: string; to?: string; page?: number }) =>
+  (await api.get<AdminChangeLogResponse>("/api/admin/change-log", { params: { pageSize: 30, ...q } })).data;
 
 // ───────────── Error log
 export const getErrorSummary = async () =>
@@ -154,3 +186,19 @@ export const getPerformance = async (sort: "p95" | "count" | "slow" | "errors") 
 export const resetPerformance = async () => {
   await api.post("/api/admin/performance/reset");
 };
+
+// ------------------------------------------------------------------ dashboard popups and reports (2026-12-30)
+
+export type DashListKind = "online" | "onjob" | "searching" | "bookings" | "approvals";
+
+export const getDashboardList = async (kind: DashListKind) =>
+  (await api.get<AdminDashboardList>(`/api/admin/dashboard/lists/${kind}`)).data;
+
+export const listReports = async () => (await api.get<AdminReportInfo[]>("/api/admin/reports")).data;
+
+export const getReport = async (key: string, query: AdminReportQuery) =>
+  (await api.get<AdminTable>(`/api/admin/reports/${encodeURIComponent(key)}`, { params: query })).data;
+
+/** The bytes of an Excel file from the server (same sign-in as every admin call). */
+export const downloadBytes = async (path: string, params?: object) =>
+  (await api.get<ArrayBuffer>(path, { params, responseType: "arraybuffer", timeout: 60_000 })).data;

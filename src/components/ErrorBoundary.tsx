@@ -5,6 +5,7 @@ import { fonts, makeStyles, useTheme } from "../theme";
 import { reportError } from "../utils/errorReporting";
 import { Icon } from "./brand";
 import { Button } from "./ui";
+import { tr } from "../i18n";
 
 /**
  * A screen that throws while drawing shows this instead of a white screen; the error goes to the admin Error log.
@@ -32,9 +33,9 @@ function Fallback({ onRetry }: { onRetry: () => void }) {
   return (
     <View style={styles.wrap}>
       <View style={styles.icon}><Icon name="alert" size={30} color={colors.danger} /></View>
-      <Text style={styles.title} accessibilityRole="header">Something went wrong</Text>
-      <Text style={styles.text}>This screen stopped working. The problem has been reported to MaasilV. Please try again.</Text>
-      <Button title="Try again" onPress={onRetry} />
+      <Text style={styles.title} accessibilityRole="header">{tr("Something went wrong")}</Text>
+      <Text style={styles.text}>{tr("This screen stopped working. The problem has been reported to MaasilV. Please try again.")}</Text>
+      <Button title={tr("Try again")} onPress={onRetry} />
     </View>
   );
 }

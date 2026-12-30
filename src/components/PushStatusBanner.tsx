@@ -2,6 +2,7 @@ import { Linking } from "react-native";
 
 import { registerForPush, usePushStore } from "../notifications/push";
 import { Banner, Button } from "./ui";
+import { tr } from "../i18n";
 
 /** Shown when this phone will not get push notifications (permission off, Firebase missing, registration failed). */
 export function PushStatusBanner() {
@@ -12,9 +13,9 @@ export function PushStatusBanner() {
     <>
       <Banner tone="warning" text={detail} />
       {status === "denied" ? (
-        <Button title="Open notification settings" variant="link" onPress={() => void Linking.openSettings()} />
+        <Button title={tr("Open notification settings")} variant="link" onPress={() => void Linking.openSettings()} />
       ) : status === "error" ? (
-        <Button title="Try again" variant="link" onPress={() => void registerForPush(true)} />
+        <Button title={tr("Try again")} variant="link" onPress={() => void registerForPush(true)} />
       ) : null}
     </>
   );

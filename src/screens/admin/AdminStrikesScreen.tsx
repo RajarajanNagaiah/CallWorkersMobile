@@ -13,6 +13,7 @@ import type { AdminStackParamList } from "../../navigation/types";
 import { fonts, makeStyles } from "../../theme";
 import { FilterTabs, ListBox, ListRow, Sheet } from "./adminKit";
 import { Chip } from "./adminUi";
+import { tr } from "../../i18n";
 
 type Props = NativeStackScreenProps<AdminStackParamList, "AdminStrikes">;
 type Tab = "alerts" | "strikes" | "reports";
@@ -65,22 +66,22 @@ export function AdminStrikesScreen({ navigation }: Props) {
         items={[{ key: "alerts", label: `Warnings${alerts.data?.length ? ` (${alerts.data.length})` : ""}` }, { key: "strikes", label: "All strikes" }, { key: "reports", label: "Job is different" }]}
         value={tab} onChange={(t) => { setNotice(null); setTab(t); }} />
       {active.error ? <Banner tone="error" text={active.error.message} /> : null}
-      {active.isPending ? <Loading text="Loading…" /> : null}
+      {active.isPending ? <Loading text={tr("Loading…")} /> : null}
 
       {tab === "alerts" && alerts.data ? (
         alerts.data.length ? (
           <>
-            <Text style={styles.hint}>Workers with many strikes in the last 30 days. Open the worker to call, warn or suspend.</Text>
+            <Text style={styles.hint}>{tr("Workers with many strikes in the last 30 days. Open the worker to call, warn or suspend.")}</Text>
             <ListBox>
               {alerts.data.map((a, i) => (
                 <ListRow key={a.workerId} first={i === 0} title={a.workerName ?? `Worker #${a.workerId}`}
                   sub={`${a.strikes30Days} strikes · last ${when(a.lastStrikeAt)}${a.workerMobile ? ` · ${a.workerMobile}` : ""}`}
-                  right={a.isSuspended ? <Chip text="Suspended" tone="error" /> : <Chip text={`${a.strikes30Days}`} tone="warning" />}
+                  right={a.isSuspended ? <Chip text={tr("Suspended")} tone="error" /> : <Chip text={`${a.strikes30Days}`} tone="warning" />}
                   onPress={() => navigation.navigate("AdminWorker", { workerId: a.workerId })} />
               ))}
             </ListBox>
           </>
-        ) : <Text style={styles.hint}>No worker has reached the warning count.</Text>
+        ) : <Text style={styles.hint}>{tr("No worker has reached the warning count.")}</Text>
       ) : null}
 
       {tab === "strikes" && strikes.data ? (
@@ -89,52 +90,52 @@ export function AdminStrikesScreen({ navigation }: Props) {
             {strikes.data.map((s, i) => (
               <ListRow key={s.strikeId} first={i === 0} title={`${s.workerName ?? `Worker #${s.workerId}`} · ${REASON_TEXT[s.reason] ?? s.reason}`}
                 sub={`${when(s.createdAt)}${s.bookingId ? ` · booking #${s.bookingId}` : ""}${s.note ? ` · ${s.note}` : ""}${s.voided ? ` · removed: ${s.voidReason ?? ""}` : ""}`}
-                right={s.voided ? <Chip text="Removed" tone="muted" /> : undefined}
+                right={s.voided ? <Chip text={tr("Removed")} tone="muted" /> : undefined}
                 onPress={s.voided ? undefined : () => { setText(""); voidStrike.reset(); setVoiding(s); }} />
             ))}
           </ListBox>
-        ) : <Text style={styles.hint}>No strikes in the last 30 days.</Text>
+        ) : <Text style={styles.hint}>{tr("No strikes in the last 30 days.")}</Text>
       ) : null}
 
       {tab === "reports" && reports.data ? (
         reports.data.length ? (
           <>
-            <Text style={styles.hint}>The price never changes on these. Check that workers do not use “Job is different” to push customers.</Text>
+            <Text style={styles.hint}>{tr("The price never changes on these. Check that workers do not use “Job is different” to push customers.")}</Text>
             {reports.data.map((r) => (
               <View key={r.reportId} style={styles.card}>
                 <View style={styles.cardHead}>
-                  <Text style={styles.title}>{r.categoryName ?? "Job"} · booking #{r.bookingId}</Text>
-                  <Chip text={r.status === "OPEN" ? "Waiting" : r.status === "ENDED" ? "Ended (travel)" : r.status === "DESCRIBED_ONLY" ? "Described work" : r.status} tone={r.status === "ENDED" ? "warning" : "info"} />
+                  <Text style={styles.title}>{r.categoryName ?? tr("Job")} {tr("· booking #")}{r.bookingId}</Text>
+                  <Chip text={r.status === "OPEN" ? tr("Waiting") : r.status === "ENDED" ? tr("Ended (travel)") : r.status === "DESCRIBED_ONLY" ? tr("Described work") : r.status} tone={r.status === "ENDED" ? "warning" : "info"} />
                 </View>
                 <Text style={styles.body}>{r.workerName ?? `Worker #${r.workerId}`}: {SCOPE_REASON_TEXT[r.reason] ?? r.reason}{r.note ? ` – “${r.note}”` : ""}</Text>
-                {r.attachmentId ? <BookingPhoto bookingId={r.bookingId} attachmentId={r.attachmentId} label="Photo of the work" /> : null}
+                {r.attachmentId ? <BookingPhoto bookingId={r.bookingId} attachmentId={r.attachmentId} label={tr("Photo of the work")} /> : null}
                 <Text style={styles.hint}>{when(r.reportedAt)}{r.answeredAt ? ` · answered ${when(r.answeredAt)}` : ""}</Text>
                 <View style={styles.row}>
-                  <Button title="Open booking" variant="secondary" onPress={() => navigation.navigate("AdminDispatch", { bookingId: r.bookingId })} style={styles.flex} />
-                  <Button title="Mark reviewed" onPress={() => { setText(""); review.reset(); setReviewing(r); }} style={styles.flex} />
+                  <Button title={tr("Open booking")} variant="secondary" onPress={() => navigation.navigate("AdminDispatch", { bookingId: r.bookingId })} style={styles.flex} />
+                  <Button title={tr("Mark reviewed")} onPress={() => { setText(""); review.reset(); setReviewing(r); }} style={styles.flex} />
                 </View>
               </View>
             ))}
           </>
-        ) : <Text style={styles.hint}>No reports waiting for review.</Text>
+        ) : <Text style={styles.hint}>{tr("No reports waiting for review.")}</Text>
       ) : null}
 
-      <Sheet visible={!!voiding} onClose={() => setVoiding(null)} title="Remove this strike?"
-        sub={voiding ? `${voiding.workerName ?? "Worker"} · ${REASON_TEXT[voiding.reason] ?? voiding.reason} · ${when(voiding.createdAt)}` : undefined}>
-        <TextField label="Why remove it? (kept in the record)" value={text} onChangeText={setText} maxLength={300} />
+      <Sheet visible={!!voiding} onClose={() => setVoiding(null)} title={tr("Remove this strike?")}
+        sub={voiding ? `${voiding.workerName ?? tr("Worker")} · ${REASON_TEXT[voiding.reason] ?? voiding.reason} · ${when(voiding.createdAt)}` : undefined}>
+        <TextField label={tr("Why remove it? (kept in the record)")} value={text} onChangeText={setText} maxLength={300} />
         {voidStrike.error ? <Banner tone="error" text={voidStrike.error.message} /> : null}
-        <Button title="Remove strike" variant="danger" disabled={text.trim().length < 3} loading={voidStrike.isPending}
+        <Button title={tr("Remove strike")} variant="danger" disabled={text.trim().length < 3} loading={voidStrike.isPending}
           onPress={() => voiding && voidStrike.mutate({ id: voiding.strikeId, reason: text.trim() })} />
-        <Button title="Cancel" variant="link" onPress={() => setVoiding(null)} />
+        <Button title={tr("Cancel")} variant="link" onPress={() => setVoiding(null)} />
       </Sheet>
 
-      <Sheet visible={!!reviewing} onClose={() => setReviewing(null)} title="Mark as reviewed"
-        sub={reviewing ? `Booking #${reviewing.bookingId} · ${reviewing.workerName ?? "Worker"}` : undefined}>
-        <TextField label="Your note" placeholder="e.g. Genuine – bigger leak than described" value={text} onChangeText={setText} maxLength={500} />
+      <Sheet visible={!!reviewing} onClose={() => setReviewing(null)} title={tr("Mark as reviewed")}
+        sub={reviewing ? `Booking #${reviewing.bookingId} · ${reviewing.workerName ?? tr("Worker")}` : undefined}>
+        <TextField label={tr("Your note")} placeholder={tr("e.g. Genuine – bigger leak than described")} value={text} onChangeText={setText} maxLength={500} />
         {review.error ? <Banner tone="error" text={review.error.message} /> : null}
-        <Button title="Save" disabled={text.trim().length < 2} loading={review.isPending}
+        <Button title={tr("Save")} disabled={text.trim().length < 2} loading={review.isPending}
           onPress={() => reviewing && review.mutate({ id: reviewing.reportId, note: text.trim() })} />
-        <Button title="Cancel" variant="link" onPress={() => setReviewing(null)} />
+        <Button title={tr("Cancel")} variant="link" onPress={() => setReviewing(null)} />
       </Sheet>
     </Screen>
   );

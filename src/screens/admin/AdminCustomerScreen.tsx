@@ -13,6 +13,7 @@ import type { AdminStackParamList } from "../../navigation/types";
 import { fonts, makeStyles, useTheme } from "../../theme";
 import { Chip, confirm, fmtDate } from "./adminUi";
 import { bookingChip, fmtTime, ListBox, ListRow, SectionTitle } from "./adminKit";
+import { tr } from "../../i18n";
 
 type Props = NativeStackScreenProps<AdminStackParamList, "AdminCustomer">;
 
@@ -52,8 +53,8 @@ export function AdminCustomerScreen({ route, navigation }: Props) {
     onSettled: () => void queryClient.invalidateQueries({ queryKey: ["admin", "customers"] })
   });
 
-  if (detail.isPending) return <Loading text="Loading customer…" />;
-  if (detail.error || !detail.data) return <Screen><Banner tone="error" text={detail.error?.message ?? "Not found."} /></Screen>;
+  if (detail.isPending) return <Loading text={tr("Loading customer…")} />;
+  if (detail.error || !detail.data) return <Screen><Banner tone="error" text={detail.error?.message ?? tr("Not found.")} /></Screen>;
   const c = detail.data;
 
   return (
@@ -63,20 +64,20 @@ export function AdminCustomerScreen({ route, navigation }: Props) {
       <View style={styles.head}>
         <View style={styles.avatar}><Text style={styles.avatarText}>{(c.fullName || "C").slice(0, 1).toUpperCase()}</Text></View>
         <View style={styles.headText}>
-          <Text style={styles.name} accessibilityRole="header">{c.fullName || "(no name)"}</Text>
-          <Text style={styles.meta}>+91 {c.maskedMobile} · joined {fmtDate(c.joinedAt)}</Text>
-          <View style={styles.chipRow}>{c.isBlocked ? <Chip text="Blocked" tone="error" /> : <Chip text="Active" tone="success" />}</View>
+          <Text style={styles.name} accessibilityRole="header">{c.fullName || tr("(no name)")}</Text>
+          <Text style={styles.meta}>+91 {c.maskedMobile} {tr("· joined")}{" "}{fmtDate(c.joinedAt)}</Text>
+          <View style={styles.chipRow}>{c.isBlocked ? <Chip text={tr("Blocked")} tone="error" /> : <Chip text={tr("Active")} tone="success" />}</View>
         </View>
       </View>
 
       <View style={styles.stats}>
-        <Stat value={c.bookings} label="Bookings" />
-        <Stat value={c.completed} label="Completed" />
-        <Stat value={c.cancelled + c.noWorkerAvailable} label="Not done" />
+        <Stat value={c.bookings} label={tr("Bookings")} />
+        <Stat value={c.completed} label={tr("Completed")} />
+        <Stat value={c.cancelled + c.noWorkerAvailable} label={tr("Not done")} />
       </View>
 
-      <SectionTitle title="Recent bookings" />
-      {c.recentBookings.length === 0 ? <Text style={styles.meta}>No bookings yet.</Text> : (
+      <SectionTitle title={tr("Recent bookings")} />
+      {c.recentBookings.length === 0 ? <Text style={styles.meta}>{tr("No bookings yet.")}</Text> : (
         <ListBox>
           {c.recentBookings.map((b, i) => (
             <ListRow
@@ -92,13 +93,13 @@ export function AdminCustomerScreen({ route, navigation }: Props) {
       )}
 
       {c.isBlocked ? (
-        <Button title="Unblock customer" variant="secondary" loading={change.isPending} onPress={() => change.mutate("unblock")} />
+        <Button title={tr("Unblock customer")} variant="secondary" loading={change.isPending} onPress={() => change.mutate("unblock")} />
       ) : (
         <View style={styles.blockBox}>
           {!c.canBlock ? (
             <View style={styles.lockRow}>
               <Icon name="lock" size={16} color={colors.muted} />
-              <Text style={styles.meta}>Blocking is not allowed while a booking is open (#{c.activeBookingId}).</Text>
+              <Text style={styles.meta}>{tr("Blocking is not allowed while a booking is open (#")}{c.activeBookingId}).</Text>
             </View>
           ) : null}
           <Pressable
@@ -108,7 +109,7 @@ export function AdminCustomerScreen({ route, navigation }: Props) {
             onPress={() => setSheet(true)}
             style={({ pressed }) => [styles.block, !c.canBlock && styles.dim, pressed && styles.pressed]}
           >
-            <Text style={styles.blockText}>Block customer</Text>
+            <Text style={styles.blockText}>{tr("Block customer")}</Text>
           </Pressable>
         </View>
       )}
@@ -116,20 +117,20 @@ export function AdminCustomerScreen({ route, navigation }: Props) {
       <Modal visible={sheet} transparent animationType="slide" onRequestClose={() => setSheet(false)}>
         <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.backdrop}>
           <View style={styles.sheet} accessibilityViewIsModal>
-            <Text style={styles.sheetTitle} accessibilityRole="header">Block {c.fullName || "this customer"}?</Text>
-            <Text style={styles.meta}>They will be logged out of bookings at once and cannot log in. The reason is saved in the activity log.</Text>
+            <Text style={styles.sheetTitle} accessibilityRole="header">{tr("Block")}{" "}{c.fullName || tr("this customer")}?</Text>
+            <Text style={styles.meta}>{tr("They will be logged out of bookings at once and cannot log in. The reason is saved in the activity log.")}</Text>
             <TextInput
-              accessibilityLabel="Reason for blocking"
+              accessibilityLabel={tr("Reason for blocking")}
               style={styles.reason}
-              placeholder="Reason (required)"
+              placeholder={tr("Reason (required)")}
               placeholderTextColor={colors.muted}
               value={reason}
               onChangeText={setReason}
               multiline
               maxLength={500}
             />
-            <Button title="Block customer" loading={change.isPending} disabled={reason.trim().length < 3} onPress={() => change.mutate("block")} />
-            <Button title="Cancel" variant="link" onPress={() => setSheet(false)} />
+            <Button title={tr("Block customer")} loading={change.isPending} disabled={reason.trim().length < 3} onPress={() => change.mutate("block")} />
+            <Button title={tr("Cancel")} variant="link" onPress={() => setSheet(false)} />
           </View>
         </KeyboardAvoidingView>
       </Modal>

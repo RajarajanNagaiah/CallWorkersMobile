@@ -16,6 +16,7 @@ import type { AuthStackParamList } from "../../navigation/types";
 import { useAuthStore } from "../../store/authStore";
 import { makeStyles, spacing } from "../../theme";
 import { workerDetailsSchema, type WorkerDetailsForm } from "../../utils/validation";
+import { tr } from "../../i18n";
 
 type Props = NativeStackScreenProps<AuthStackParamList, "WorkerRegister">;
 
@@ -51,7 +52,7 @@ export function WorkerRegisterScreen({ navigation, route }: Props) {
     onSuccess: (auth) => signIn(auth, "WORKER")
   });
 
-  if (categories.isPending || pricing.isPending) return <Loading text="Loading services…" />;
+  if (categories.isPending || pricing.isPending) return <Loading text={tr("Loading services…")} />;
   const p = pricing.data;
   const max = p?.maxCategories ?? 5;
   const count = selected.size;
@@ -73,14 +74,14 @@ export function WorkerRegisterScreen({ navigation, route }: Props) {
 
   return (
     <Screen>
-      <Title>Complete your registration</Title>
-      <Subtitle>+91 {mobileNumber} is verified. Tell customers about your work and choose the services you offer.</Subtitle>
+      <Title>{tr("Complete your registration")}</Title>
+      <Subtitle>+91 {mobileNumber} {tr("is verified. Tell customers about your work and choose the services you offer.")}</Subtitle>
 
       <Controller
         control={control}
         name="fullName"
         render={({ field }) => (
-          <TextField label="Full name" autoCapitalize="words" autoComplete="name" value={field.value}
+          <TextField label={tr("Full name")} autoCapitalize="words" autoComplete="name" value={field.value}
             onChangeText={field.onChange} onBlur={field.onBlur} error={fieldError("fullName")} />
         )}
       />
@@ -88,7 +89,7 @@ export function WorkerRegisterScreen({ navigation, route }: Props) {
         control={control}
         name="experienceYears"
         render={({ field }) => (
-          <TextField label="Years of experience (optional)" keyboardType="decimal-pad" maxLength={4} value={field.value}
+          <TextField label={tr("Years of experience (optional)")} keyboardType="decimal-pad" maxLength={4} value={field.value}
             onChangeText={field.onChange} onBlur={field.onBlur} error={fieldError("experienceYears")} />
         )}
       />
@@ -96,18 +97,16 @@ export function WorkerRegisterScreen({ navigation, route }: Props) {
         control={control}
         name="about"
         render={({ field }) => (
-          <TextField label="About your work (optional)" multiline numberOfLines={3} maxLength={1000} value={field.value}
+          <TextField label={tr("About your work (optional)")} multiline tamil numberOfLines={3} maxLength={1000} value={field.value}
             onChangeText={field.onChange} onBlur={field.onBlur} error={fieldError("about")}
             style={{ minHeight: 80, textAlignVertical: "top" }} />
         )}
       />
 
-      <Text style={styles.section}>Services you offer (up to {max})</Text>
+      <Text style={styles.section}>{tr("Services you offer (up to")}{" "}{max})</Text>
       {p ? (
         <Text style={styles.small}>
-          ₹{p.baseMonthlyFee}/month includes {p.includedCategories} service{p.includedCategories > 1 ? "s" : ""}; each extra
-          service +₹{p.extraCategoryFee}/month.
-        </Text>
+          ₹{p.baseMonthlyFee}{tr("/month includes")}{" "}{p.includedCategories} {tr("service")}{p.includedCategories > 1 ? "s" : ""}{tr("; each extra service +₹")}{p.extraCategoryFee}{tr("/month.")}</Text>
       ) : null}
       {categories.error ? <Banner tone="error" text={categories.error.message} /> : null}
       {pricing.error ? <Banner tone="warning" text={pricing.error.message} /> : null}
@@ -116,11 +115,11 @@ export function WorkerRegisterScreen({ navigation, route }: Props) {
 
       <Card style={styles.feeCard}>
         <View style={styles.feeRow}>
-          <Text style={styles.feeLabel}>{count} service{count === 1 ? "" : "s"} selected</Text>
+          <Text style={styles.feeLabel}>{count} {tr("service")}{count === 1 ? "" : "s"} {tr("selected")}</Text>
           <Text style={styles.fee}>{p && count > 0 ? `₹${monthlyFeeFor(p, count)}` : "—"}</Text>
         </View>
         <Text style={styles.small}>
-          {count === 0 ? "Choose at least one service." : "Monthly subscription. You pay it on the next screen; you can add or remove services later."}
+          {count === 0 ? tr("Choose at least one service.") : tr("Monthly subscription. You pay it on the next screen; you can add or remove services later.")}
         </Text>
       </Card>
 
@@ -129,10 +128,10 @@ export function WorkerRegisterScreen({ navigation, route }: Props) {
       {taken ? <Banner tone="warning" text={register.error!.message} /> : null}
 
       {expired || taken ? (
-        <Button title="Back to login" onPress={() => navigation.popTo("Mobile", { role: "WORKER" })} />
+        <Button title={tr("Back to login")} onPress={() => navigation.popTo("Mobile", { role: "WORKER" })} />
       ) : (
         <Button
-          title="Register"
+          title={tr("Register")}
           disabled={count === 0}
           loading={register.isPending}
           onPress={handleSubmit((v) => register.mutate(v))}

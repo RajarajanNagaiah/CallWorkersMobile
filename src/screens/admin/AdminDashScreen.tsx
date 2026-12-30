@@ -1,9 +1,9 @@
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 
-import { getDashboard, listDispatchBookings, parseServerTime } from "../../api/admin";
+import { getDashboard, listDispatchBookings, parseServerTime, type DashListKind } from "../../api/admin";
 import type { ApiError } from "../../api/client";
 import type { AdminBookingLogItem, AdminDashboard, Paged } from "../../api/types";
 import { Icon } from "../../components/brand";
@@ -14,6 +14,8 @@ import { useRealtimeConnection, useServerEvent } from "../../realtime/useRealtim
 import { fonts, makeStyles, useTheme } from "../../theme";
 import { Chip } from "./adminUi";
 import { AdminTabBar, LinkText, SectionTitle, StatTile, rupees, useNow } from "./adminKit";
+import { tr } from "../../i18n";
+import { DashListPopup } from "./DashListPopup";
 
 type Props = NativeStackScreenProps<AdminStackParamList, "AdminDash">;
 
@@ -26,6 +28,8 @@ export function AdminDashScreen({ navigation }: Props) {
   const { colors } = useTheme();
   const queryClient = useQueryClient();
   const now = useNow(30_000);
+  // Every tile opens its list in a popup (2026-12-30); Revenue still opens the Money tab.
+  const [list, setList] = useState<DashListKind | null>(null);
 
   const dash = useQuery<AdminDashboard, ApiError>({ queryKey: DASH_KEY, queryFn: getDashboard, refetchInterval: 60_000 });
   const live = useQuery<Paged<AdminBookingLogItem>, ApiError>({
@@ -42,15 +46,15 @@ export function AdminDashScreen({ navigation }: Props) {
   useServerEvent("DispatchMonitor", refresh);
   useServerEvent("SafetyAlert", refresh);
 
-  if (dash.isPending) return <Loading text="Loading dashboard…" />;
+  if (dash.isPending) return <Loading text={tr("Loading dashboard…")} />;
   const d = dash.data;
   const today = d?.bookingsToday;
   const dateText = new Date(now).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
 
   return (
     <HomeLayout
-      title="Dashboard"
-      subtitle={`${dateText} · ${connection === "connected" ? "Live" : "Connecting…"}`}
+      title={tr("Dashboard")}
+      subtitle={`${dateText} · ${connection === "connected" ? tr("Live") : tr("Connecting…")}`}
       avatarIcon={<Icon name="shield" size={22} color={colors.onInverse} />}
       refreshing={dash.isRefetching}
       onRefresh={refresh}
@@ -66,7 +70,7 @@ export function AdminDashScreen({ navigation }: Props) {
           style={({ pressed }) => [styles.sos, pressed && styles.pressed]}
         >
           <Text style={styles.sosBadge}>SOS</Text>
-          <Text style={styles.sosText}>{d.openSafetyIncidents} open SOS alert{d.openSafetyIncidents === 1 ? "" : "s"} – tap to handle</Text>
+          <Text style={styles.sosText}>{d.openSafetyIncidents} {tr("open SOS alert")}{d.openSafetyIncidents === 1 ? "" : "s"} {tr("– tap to handle")}</Text>
           <Icon name="chevronRight" size={20} color="#FFFFFF" />
         </Pressable>
       ) : null}
@@ -74,32 +78,32 @@ export function AdminDashScreen({ navigation }: Props) {
       {d ? (
         <>
           <View style={styles.grid}>
-            <StatTile value={String(d.onlineWorkers)} label="Online" sub="workers" tone="success" />
-            <StatTile value={String(d.busyWorkers)} label="On a job" sub="workers" tone="warning" />
-            <StatTile value={String(d.searchingBookings)} label="Searching" sub="right now" tone="link" />
+            <StatTile value={String(d.onlineWorkers)} label={tr("Online")} sub={tr("workers")} tone="success" onPress={() => setList("online")} />
+            <StatTile value={String(d.busyWorkers)} label={tr("On a job")} sub={tr("workers")} tone="warning" onPress={() => setList("onjob")} />
+            <StatTile value={String(d.searchingBookings)} label={tr("Searching")} sub={tr("right now")} tone="link" onPress={() => setList("searching")} />
           </View>
           <View style={styles.grid}>
-            <StatTile value={String(today?.total ?? 0)} label="Bookings" sub={`${today?.completed ?? 0} done today`} />
-            <StatTile value={String(d.pendingApprovals)} label="Approvals" sub="waiting" onPress={() => navigation.replace("AdminHome")} />
-            <StatTile value={rupees(d.monthRevenue)} label="Revenue" sub="this month" onPress={() => navigation.replace("AdminMoney")} />
+            <StatTile value={String(today?.total ?? 0)} label={tr("Bookings")} sub={`${today?.completed ?? 0} done today`} onPress={() => setList("bookings")} />
+            <StatTile value={String(d.pendingApprovals)} label={tr("Approvals")} sub={tr("waiting")} onPress={() => setList("approvals")} />
+            <StatTile value={rupees(d.monthRevenue)} label={tr("Revenue")} sub={tr("this month")} onPress={() => navigation.replace("AdminMoney")} />
           </View>
         </>
       ) : null}
 
       <SectionTitle
-        title="Live dispatches"
+        title={tr("Live dispatches")}
         right={
           <View style={styles.liveRow}>
             <View style={[styles.liveDot, { backgroundColor: connection === "connected" ? colors.success : colors.muted }]} />
             <Text style={[styles.liveText, { color: connection === "connected" ? colors.success : colors.muted }]}>
-              {connection === "connected" ? "Live" : "Offline"}
+              {connection === "connected" ? tr("Live") : tr("Offline")}
             </Text>
           </View>
         }
       />
       {live.error ? <Banner tone="warning" text={live.error.message} /> : null}
       {live.data && live.data.items.length === 0 ? (
-        <Text style={styles.empty}>No booking is searching for a worker right now.</Text>
+        <Text style={styles.empty}>{tr("No booking is searching for a worker right now.")}</Text>
       ) : null}
       {live.data?.items.map((b) => {
         const started = parseServerTime(b.createdAt);
@@ -114,10 +118,10 @@ export function AdminDashScreen({ navigation }: Props) {
           >
             <View style={styles.cardTop}>
               <Text style={styles.cardTitle} numberOfLines={1}>#{b.bookingId} · {b.categoryName}</Text>
-              <Chip text={b.lastTier > 0 ? `Tier ${b.lastTier} · ${tierRing(b.lastTier)}` : "Starting"} tone="info" />
+              <Chip text={b.lastTier > 0 ? `Tier ${b.lastTier} · ${tierRing(b.lastTier)}` : tr("Starting")} tone="info" />
             </View>
             <Text style={styles.cardText}>
-              {b.invitationsSent} invited · attempt {b.attempts}{mins !== null ? ` · ${mins} min ago` : ""}
+              {b.invitationsSent} {tr("invited · attempt")}{" "}{b.attempts}{mins !== null ? ` · ${mins} min ago` : ""}
             </Text>
             <View style={styles.track}>
               <View style={[styles.fill, { width: `${Math.min(100, Math.max(8, (b.lastTier / 3) * 100))}%` }]} />
@@ -130,9 +134,8 @@ export function AdminDashScreen({ navigation }: Props) {
         <View style={styles.alert}>
           <Icon name="alert" size={20} color={colors.warning} />
           <Text style={styles.alertText}>
-            <Text style={styles.alertBold}>{today.noWorkerAvailable} booking{today.noWorkerAvailable === 1 ? "" : "s"} found no worker today.</Text>
-            {" "}Check where workers are missing in All bookings.
-          </Text>
+            <Text style={styles.alertBold}>{today.noWorkerAvailable} {tr("booking")}{today.noWorkerAvailable === 1 ? "" : "s"} {tr("found no worker today.")}</Text>
+            {" "}{tr("Check where workers are missing in All bookings.")}</Text>
         </View>
       ) : null}
 
@@ -140,12 +143,11 @@ export function AdminDashScreen({ navigation }: Props) {
         <Pressable accessibilityRole="button" onPress={() => navigation.navigate("AdminRatings")} style={styles.alert}>
           <Icon name="star" size={20} color={colors.warning} />
           <Text style={styles.alertText}>
-            <Text style={styles.alertBold}>{d.lowRatingsLast7Days} low rating{d.lowRatingsLast7Days === 1 ? "" : "s"} (1–2 ★)</Text> in the last 7 days.
-          </Text>
+            <Text style={styles.alertBold}>{d.lowRatingsLast7Days} {tr("low rating")}{d.lowRatingsLast7Days === 1 ? "" : "s"} (1–2 ★)</Text> {tr("in the last 7 days.")}</Text>
         </Pressable>
       ) : null}
 
-      <SectionTitle title="Today" right={<LinkText text="All bookings" onPress={() => navigation.navigate("AdminBookings")} />} />
+      <SectionTitle title={tr("Today")} right={<LinkText text={tr("All bookings")} onPress={() => navigation.navigate("AdminBookings")} />} />
       {today ? (
         <View style={styles.chips}>
           <Chip text={`${today.completed} completed`} tone="success" />
@@ -155,8 +157,9 @@ export function AdminDashScreen({ navigation }: Props) {
         </View>
       ) : null}
       {d?.monthAverageRating != null ? (
-        <Text style={styles.empty}>Average rating this month: ★ {d.monthAverageRating.toFixed(1)} ({d.monthRatings})</Text>
+        <Text style={styles.empty}>{tr("Average rating this month: ★")}{" "}{d.monthAverageRating.toFixed(1)} ({d.monthRatings})</Text>
       ) : null}
+      {list ? <DashListPopup kind={list} onClose={() => setList(null)} /> : null}
     </HomeLayout>
   );
 }
