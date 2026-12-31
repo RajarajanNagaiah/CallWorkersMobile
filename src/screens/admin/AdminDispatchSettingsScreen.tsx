@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useState } from "react";
-import { Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 
 import { getDispatchSettingHistory, getDispatchSettings, resetDispatchSetting, updateDispatchSetting } from "../../api/admin";
 import type { ApiError } from "../../api/client";
@@ -12,7 +12,7 @@ import type { DispatchSettingHistoryItem, DispatchSettingItem, DispatchSettingsR
 import { Screen } from "../../components/Screen";
 import type { AdminStackParamList } from "../../navigation/types";
 import { Banner, Button, Loading, TextField } from "../../components/ui";
-import { fonts, makeStyles } from "../../theme";
+import { fonts, makeStyles, useTheme } from "../../theme";
 import { Chip } from "./adminUi";
 import { fmtTime, ListBox, ListRow, SectionTitle, Sheet } from "./adminKit";
 import { tr } from "../../i18n";
@@ -25,7 +25,10 @@ const LABELS: Record<string, { title: string; unit: string; keyboard: "numeric" 
   LocationFreshSeconds: { title: "Location freshness", unit: "s", keyboard: "numeric" },
   MaxInvitationsPerTier: { title: "Invitations per tier", unit: "workers", keyboard: "numeric" },
   MaxConsentShiftKm: { title: "Map-pin limit from booking point", unit: "km", keyboard: "numeric" },
-  MaxLocationUpdates: { title: "Location corrections per job", unit: "", keyboard: "numeric" }
+  MaxLocationUpdates: { title: "Location corrections per job", unit: "", keyboard: "numeric" },
+  AutoOfflineMinutes: { title: "Old GPS → offline by itself", unit: "min", keyboard: "numeric", hint: "0 = off, else 10–240" },
+  DemandAlertEnabled: { title: "“People near you are searching” alert", unit: "", keyboard: "numeric", hint: "1 = on, 0 = off" },
+  DailySummaryHour: { title: "Morning summary to admins", unit: "h IST", keyboard: "numeric", hint: "Hour of the day, e.g. 8. 0 = off" }
 };
 const label = (s: DispatchSettingItem) => LABELS[s.key] ?? { title: s.key, unit: s.unit, keyboard: "default" as const };
 const show = (v: string, unit: string) => (unit === "km" && v.includes(",") ? `${v.split(",").join(" / ")} km` : `${v}${unit ? ` ${unit}` : ""}`);
@@ -68,6 +71,22 @@ const TIPS: Record<string, Omit<TipText, "title" | "facts">> = {
   MaxLocationUpdates: {
     what: "How many times the customer may correct the job place during one job.",
     when: "Keep small to stop misuse."
+  },
+  AutoOfflineMinutes: {
+    what: "A worker who shows Online but sends no GPS for this long goes Offline by itself. At half the time he gets a push: “We can't see your location – open the app”.",
+    when: "Keep it on so the dashboard and the search only count workers who can really get a job. Old test data clears itself too.",
+    effect: "Worker: a push, then Offline. He goes online again with one tap.",
+    example: "30 min → push at 15 min, Offline at 30 min."
+  },
+  DemandAlertEnabled: {
+    what: "Offline workers get “3 people near you need an Electrician – go online now” when customers near them search for their service.",
+    when: "Turn off if workers find it too much. It is sent at most once in 2 hours per worker, never 10 pm – 7 am.",
+    effect: "Worker: a push that opens “Work is waiting near you” with a Go online button."
+  },
+  DailySummaryHour: {
+    what: "Every morning at this hour (IST) admins get a push with yesterday's numbers and where workers were short.",
+    when: "0 turns it off.",
+    effect: "Admin: the push opens “Yesterday” with Excel and PDF downloads."
   }
 };
 const tipFor = (s: DispatchSettingItem): TipText => {
@@ -161,6 +180,29 @@ export function AdminDispatchSettingsScreen() {
         </ListBox>
       ) : null}
 
+      {settings.data && settings.data.settings.some((x) => x.group === "WORKERS") ? (
+        <>
+          <SectionTitle title={tr("Workers")} />
+          <AutoOfflineCard item={settings.data.settings.find((x) => x.key === "AutoOfflineMinutes")}
+            onDone={(text) => { setNotice(text); void queryClient.invalidateQueries({ queryKey: ["admin", "dispatch-settings"] }); }} />
+          <ListBox>
+            {settings.data.settings.filter((x) => x.group === "WORKERS" && x.key !== "AutoOfflineMinutes").map((x, i) => {
+              const l = label(x);
+              const changed = x.overrideValue != null;
+              const text = x.key === "DemandAlertEnabled" ? (x.effectiveValue === "1" ? tr("On") : tr("Off"))
+                : x.effectiveValue === "0" ? tr("Off") : show(x.effectiveValue, l.unit);
+              return (
+                <ListRow key={x.key} first={i === 0} title={tr(l.title)}
+                  titleRight={<InfoTip tip={tipFor(x)} onChange={() => open(x)} />}
+                  sub={l.hint ? tr(l.hint) : undefined}
+                  right={<Text style={[styles.value, changed && styles.valueChanged]}>{text}</Text>}
+                  onPress={() => open(x)} />
+              );
+            })}
+          </ListBox>
+        </>
+      ) : null}
+
       <Button title={tr("Settings change log (all screens)")} variant="secondary" onPress={() => navigation.navigate("AdminChangeLog")} />
       <Button title={showHistory ? tr("Hide change history") : tr("Show change history")} variant="link" onPress={() => setShowHistory((v) => !v)} />
       {showHistory ? (
@@ -212,7 +254,52 @@ export function AdminDispatchSettingsScreen() {
   );
 }
 
+/** Old GPS → offline: 15 min / 30 min / 1 h / Off chips (mockup NxOnline). Each tap asks “Are you sure?” with a reason. */
+function AutoOfflineCard({ item, onDone }: { item?: DispatchSettingItem; onDone: (text: string) => void }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const choices = [{ v: "15", t: "15 min" }, { v: "30", t: "30 min" }, { v: "60", t: "1 h" }, { v: "0", t: tr("Off") }];
+  const word = (v: string) => (v === "0" ? "Off" : `${v} min`);
+  const save = useMutation<unknown, ApiError, string>({
+    mutationFn: (v) => {
+      describeNextChange({
+        setting: "Old GPS → offline by itself", screen: "Dispatch settings", from: word(item?.effectiveValue ?? ""), to: word(v),
+        impact: "Online workers whose GPS stops get a push at half the time, then go Offline."
+      });
+      return updateDispatchSetting("AutoOfflineMinutes", v, "");
+    },
+    onSuccess: (_d, v) => onDone(`${tr("Old GPS → offline by itself")}: ${v === "0" ? tr("Off") : word(v)}.`)
+  });
+  if (!item) return null;
+  const now = item.effectiveValue;
+  return (
+    <View style={styles.card}>
+      <Text style={styles.cardTitle}>{tr("Old GPS → offline by itself")}</Text>
+      <Text style={styles.intro}>{tr("A worker who shows Online but sends no GPS for this long goes Offline by itself. He gets a push first: “We can't see your location – open the app”.")}</Text>
+      {save.error && !isCancelledChange(save.error) ? <Banner tone="error" text={save.error.message} /> : null}
+      <View style={styles.chips} accessibilityRole="radiogroup">
+        {choices.map((c) => {
+          const on = now === c.v;
+          return (
+            <Pressable key={c.v} accessibilityRole="radio" accessibilityState={{ checked: on, disabled: save.isPending }}
+              disabled={save.isPending || on} onPress={() => save.mutate(c.v)}
+              style={[styles.seg, { backgroundColor: on ? colors.inverse : colors.surfaceAlt }]}>
+              <Text style={[styles.segText, { color: on ? colors.onInverse : colors.text }]}>{c.t}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      {!choices.some((c) => c.v === now) ? <Text style={styles.intro}>{tr("Now")}: {word(now)}</Text> : null}
+    </View>
+  );
+}
+
 const useStyles = makeStyles((c) => ({
+  card: { gap: 8, padding: 14, borderRadius: 18, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border },
+  cardTitle: { fontFamily: fonts.extrabold, fontSize: 15, color: c.text },
+  chips: { flexDirection: "row", gap: 6 },
+  seg: { flex: 1, height: 36, borderRadius: 10, alignItems: "center", justifyContent: "center" },
+  segText: { fontFamily: fonts.extrabold, fontSize: 12.5 },
   intro: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: c.muted },
   right: { alignItems: "flex-end", gap: 4 },
   value: { fontFamily: fonts.extrabold, fontSize: 15, color: c.text },

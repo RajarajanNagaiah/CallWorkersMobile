@@ -1,6 +1,8 @@
 import { ApiError, api } from "./client";
 import type {
   AcceptInvitationResponse,
+  DemandNearby,
+  WorkerEarnings,
   QuoteActionResponse,
   SendQuoteRequest,
   WorkerQuote,
@@ -86,3 +88,10 @@ export const requestPriceChange = async (requestId: number, newAmount: number, r
 
 export const cancelPriceChange = async (requestId: number) =>
   (await api.post<WorkerJob>(`/api/workers/jobs/${requestId}/price-change/cancel`)).data;
+
+/** My earnings in a month (yyyy-MM, default this month). */
+export const getMyEarnings = async (month?: string) =>
+  (await api.get<WorkerEarnings>("/api/workers/earnings", { params: month ? { month } : undefined })).data;
+
+/** People near me searching for my services now. */
+export const getDemandNearby = async () => (await api.get<DemandNearby>("/api/workers/demand-nearby")).data;

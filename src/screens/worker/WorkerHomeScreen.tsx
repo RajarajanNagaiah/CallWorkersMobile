@@ -58,6 +58,7 @@ import {
 } from "../../worker/goOnline";
 import { LocationError } from "../../utils/location";
 import { isOnlineTracking, setTrackingMode, stopOnlineTracking, useTrackingStatus } from "../../worker/onlineTracking";
+import { DemandPopup, PhoneSetupPopup, shouldShowPhoneGuide } from "./WorkerToolPopups";
 import { money } from "../../components/PriceLock";
 import { ActionPopup, PendingStrip } from "../../components/ActionPopup";
 import { IncomingJobModal } from "./IncomingJobModal";
@@ -79,7 +80,7 @@ const AVAILABILITY_KEY = ["worker", "availability"] as const;
  * The server decides everything (eligibility, first acceptance wins); the app only shows and asks.
  * Invitations arrive by SignalR (instant) and by polling every 4 s while online (safety net).
  */
-export function WorkerHomeScreen({ navigation }: Props) {
+export function WorkerHomeScreen({ navigation, route }: Props) {
   const styles = useStyles();
   const queryClient = useQueryClient();
   const signOut = useAuthStore((s) => s.signOut);
@@ -98,6 +99,8 @@ export function WorkerHomeScreen({ navigation }: Props) {
   });
   const online = isOnlineStatus(availability.data);
   const busy = isBusyStatus(availability.data);
+  /** Worker tools popup opened from the screen (a push opens one through route params). */
+  const [ownToolPopup, setOwnToolPopup] = useState<"phone" | "demand" | null>(null);
 
   // Payment confirmation: customers pay the worker directly; payments he has not answered are shown on top.
   const payments = useQuery<PaymentView[], ApiError>({ queryKey: ["worker", "payments", "open"], queryFn: () => getWorkerPayments(true), retry: 1 });
@@ -360,7 +363,30 @@ export function WorkerHomeScreen({ navigation }: Props) {
     </ActionPopup>
   ) : null;
 
-  const switchState = (to: "online" | "offline") => toggle.mutate(to);
+  // Worker tools (2026-12-31): phone setup guide before the first "Go online", and the popups pushes open.
+  const toolPopup = ownToolPopup ?? route.params?.show ?? null;
+  const setToolPopup = (v: "phone" | "demand" | null) => {
+    setOwnToolPopup(v);
+    if (route.params?.show) navigation.setParams({ show: undefined });
+  };
+  const switchState = (to: "online" | "offline") => {
+    if (to === "online" && shouldShowPhoneGuide()) setToolPopup("phone");
+    else toggle.mutate(to);
+  };
+  const toolPopups = toolPopup === "phone" ? (
+    <PhoneSetupPopup goLabel={online ? tr("Done") : undefined} onLater={() => setToolPopup(null)}
+      onGoOnline={() => {
+        setToolPopup(null);
+        if (online) void ensureOnlineTracking();
+        else toggle.mutate("online");
+      }} />
+  ) : toolPopup === "demand" && !online ? (
+    <DemandPopup switching={toggle.isPending} onClose={() => setToolPopup(null)}
+      onGoOnline={() => {
+        setToolPopup(null);
+        switchState("online");
+      }} />
+  ) : null;
   const switching = toggle.isPending || availability.isPending;
 
   // Busy but the job is still loading (just accepted): wait for it instead of flashing the old long screen.
@@ -372,6 +398,7 @@ export function WorkerHomeScreen({ navigation }: Props) {
       <>
         {incoming}
         {payPopup}
+        {toolPopups}
         <WorkerJobScreen job={job.data} fetchedAt={job.dataUpdatedAt}
           sos={<SosButton context={{ bookingId: job.data.bookingId, categoryName: job.data.categoryName, otherName: job.data.customerName, role: "WORKER" }} />} />
       </>
@@ -389,6 +416,7 @@ export function WorkerHomeScreen({ navigation }: Props) {
       <>
       {incoming}
       {payPopup}
+      {toolPopups}
       <WorkerMapHome
         name={name ?? ""}
         online={online}
@@ -438,6 +466,7 @@ export function WorkerHomeScreen({ navigation }: Props) {
         onServices={() => navigation.navigate("MyServices")}
         onAlerts={() => navigation.navigate("WorkerAlerts")}
         onPayments={() => navigation.navigate("WorkerPayments")}
+        onEarnings={() => navigation.navigate("WorkerEarnings")}
         onProfile={() => navigation.navigate("WorkerProfile")}
         onLogout={() => void logout()}
       />
@@ -449,6 +478,7 @@ export function WorkerHomeScreen({ navigation }: Props) {
     <>
     {incoming}
     {payPopup}
+    {toolPopups}
     <HomeLayout
       title={name ? `Hello, ${name}` : tr("Hello")}
       subtitle={mobile ? `+91 ${mobile}` : null}
@@ -563,6 +593,7 @@ export function WorkerHomeScreen({ navigation }: Props) {
         <Button title={tr("Job history & ratings")} variant="secondary" onPress={() => navigation.navigate("JobHistory")} />
       ) : null}
       {ready ? <Button title={tr("Payments & UPI id")} variant="secondary" onPress={() => navigation.navigate("WorkerPayments")} /> : null}
+      {ready ? <Button title={tr("My earnings")} variant="secondary" onPress={() => navigation.navigate("WorkerEarnings")} /> : null}
       {a ? (
         <Button title={tr("My profile")} variant="secondary" onPress={() => navigation.navigate("WorkerProfile")} />
       ) : null}

@@ -78,11 +78,13 @@ export function useNow(ms = 1000) {
 }
 
 /** Number tile (dashboard / money). */
-export function StatTile({ value, label, sub, tone = "text", onPress }: {
+export function StatTile({ value, label, sub, tone = "text", subTone, onPress }: {
   value: string;
   label: string;
   sub?: string;
   tone?: "text" | "success" | "warning" | "link" | "danger";
+  /** Colour of the small line (default muted). */
+  subTone?: "danger" | "warning";
   onPress?: () => void;
 }) {
   const styles = useStyles();
@@ -91,7 +93,7 @@ export function StatTile({ value, label, sub, tone = "text", onPress }: {
     <>
       <Text style={[styles.statValue, { color: colors[tone] }]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
       <Text style={styles.statLabel} numberOfLines={1}>{label}</Text>
-      {sub ? <Text style={styles.statSub} numberOfLines={1}>{sub}</Text> : null}
+      {sub ? <Text style={[styles.statSub, subTone ? { color: colors[subTone], fontFamily: fonts.bold } : null]} numberOfLines={1}>{sub}</Text> : null}
     </>
   );
   return onPress ? (

@@ -95,6 +95,8 @@ export interface CreateBookingRequest {
   attachmentIds?: number[];
   /** One GUID per "Find Worker" tap; the same value when that tap is retried. */
   idempotencyKey: string;
+  /** "Same worker again": this worker alone gets the job for the first 30 s, then the normal search runs. */
+  preferredWorkerId?: number;
 }
 
 /** SEARCHING · ASSIGNED · NO_WORKER_AVAILABLE · CANCELLED · COMPLETED */
@@ -675,6 +677,10 @@ export interface AdminDashboard {
   generatedAt: string;
   today: string;
   onlineWorkers: number;
+  /** Online with fresh GPS and a paid subscription – can really get a job now. (Older servers: missing.) */
+  readyWorkers?: number;
+  /** Admin setting: old GPS → offline after this many minutes (0 = off). */
+  autoOfflineMinutes?: number;
   busyWorkers: number;
   searchingBookings: number;
   pendingApprovals: number;
@@ -942,7 +948,7 @@ export interface AdminSafetyDetail extends AdminSafetyItem {
 export interface DispatchSettingItem {
   key: string;
   /** DISPATCH or PRICING (the Job details & pricing screen). Older APIs send nothing = DISPATCH. */
-  group?: "DISPATCH" | "PRICING" | "PRICE_LOCK" | "AREAS" | "PAYMENTS";
+  group?: "DISPATCH" | "PRICING" | "PRICE_LOCK" | "AREAS" | "PAYMENTS" | "WORKERS";
   description: string;
   unit: string;
   min: number;
@@ -1644,4 +1650,65 @@ export interface AdminReportQuery {
   status?: string;
   workerId?: number;
   mobile?: string;
+}
+
+// ───────────── Worker tools (2026-12-31)
+
+/** GET /api/workers/earnings – as the worker recorded it (MaasilV never holds job money). */
+export interface WorkerEarnings {
+  month: string;
+  total: number;
+  jobs: number;
+  rating: number | null;
+  /** null until the online history exists on the server. */
+  hoursOnline: number | null;
+  subscriptionFee: number;
+  timesFee: number;
+  days: { date: string; amount: number }[];
+  services: { name: string; jobs: number; amount: number; average: number }[];
+  travelAmount: number;
+  travelJobs: number;
+  cancelCharges: number;
+  waitingAmount: number;
+  waitingJobs: number;
+}
+
+/** GET /api/workers/demand-nearby */
+export interface DemandNearby {
+  area: string | null;
+  service: string | null;
+  searchingNow: number;
+  noWorkerToday: number;
+  onlineNearby: number;
+  windowMinutes: number;
+}
+
+/** GET /api/customers/bookings/{id}/same-worker */
+export interface SameWorkerOffer {
+  available: boolean;
+  reason: string | null;
+  workerId: number;
+  name: string;
+  categoryId: number;
+  category: string;
+  stars: number;
+  averageRating: number | null;
+  lastJobAt: string | null;
+  firstSeconds: number;
+}
+
+/** GET /api/admin/daily-summary */
+export interface DailySummary {
+  date: string;
+  bookings: number;
+  completed: number;
+  noWorker: number;
+  cancelled: number;
+  revenue: number;
+  short: { area: string; service: string; count: number; why: string }[];
+  waitingApproval: number;
+  waitingOver2Days: number;
+  errors: number;
+  sos: number;
+  table: AdminTable;
 }

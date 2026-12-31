@@ -16,7 +16,7 @@ import { AdminTabBar } from "./adminKit";
 type Props = NativeStackScreenProps<AdminStackParamList, "AdminReports">;
 
 const EMOJI: Record<string, string> = {
-  bookings: "📋", noworker: "😔", workers: "🧰", customers: "👥", subscriptions: "₹", jobpayments: "🤝", ratings: "★", tracking: "🛰", strikes: "⚠"
+  bookings: "📋", noworker: "😔", workers: "🧰", customers: "👥", subscriptions: "₹", jobpayments: "🤝", ratings: "★", tracking: "🛰", strikes: "⚠", onlinetime: "⏱"
 };
 
 /** Reports tab: pick a report, set the criteria on the next screen, download Excel or PDF. */

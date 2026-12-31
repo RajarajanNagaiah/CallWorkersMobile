@@ -9,7 +9,8 @@ import type { AdminCategory, CategoryInput } from "../../api/types";
 import { Screen } from "../../components/Screen";
 import { Banner, Button, Loading, TextField } from "../../components/ui";
 import { fonts, makeStyles, useTheme } from "../../theme";
-import { Chip, confirm } from "./adminUi";
+import { describeNextChange, isCancelledChange } from "../../admin/changeGuard";
+import { Chip } from "./adminUi";
 import { FilterTabs, ListBox, ListRow, Sheet } from "./adminKit";
 import { tr } from "../../i18n";
 
@@ -54,15 +55,21 @@ export function AdminCategoriesScreen() {
   });
 
   const save = useMutation<unknown, ApiError, Draft>({
-    mutationFn: (d) => (d.id ? updateCategory(d.id, toInput(d)) : createCategory(toInput(d))),
+    mutationFn: (d) => {
+      // The "Are you sure?" box (with a reason) comes from the change guard and goes into the Settings change log.
+      describeNextChange({ setting: d.id ? `${tr("Category")} ${d.name.trim()}` : `${tr("New category")} ${d.name.trim()}`, screen: tr("Categories") });
+      return d.id ? updateCategory(d.id, toInput(d)) : createCategory(toInput(d));
+    },
     onSuccess: (_r, d) => done(d.id ? `“${d.name.trim()}” saved.` : `“${d.name.trim()}” added.`)
   });
   const toggle = useMutation<unknown, ApiError, Draft>({
     mutationFn: async (d) => {
       if (d.isActive) {
-        if (!(await confirm(`Turn off “${d.name}”?`, "Customers will not see it. Workers keep it on their profile.", "Turn off"))) throw new Error("cancelled");
+        describeNextChange({ setting: `${tr("Turn off")} “${d.name}”`, screen: tr("Categories"), from: tr("On"), to: tr("Off"),
+          impact: tr("Customers will not see it. Workers keep it on their profile."), destructive: true });
         return deactivateCategory(d.id!);
       }
+      describeNextChange({ setting: `${tr("Turn on")} “${d.name}”`, screen: tr("Categories"), from: tr("Off"), to: tr("On") });
       return updateCategory(d.id!, toInput(d, true));
     },
     onSuccess: (_r, d) => done(d.isActive ? `“${d.name}” turned off.` : `“${d.name}” turned on.`)
@@ -97,7 +104,8 @@ export function AdminCategoriesScreen() {
       fixedPrice: c.fixedPrice != null ? String(c.fixedPrice) : "", savedFixed: c.fixedPrice ?? null });
     fixed.reset();
   };
-  const err = save.error?.message ?? fixed.error?.message ?? (toggle.error?.message !== "cancelled" ? toggle.error?.message : undefined);
+  const shown = (e: ApiError | null) => (e && !isCancelledChange(e) ? e.message : undefined);
+  const err = shown(save.error) ?? shown(fixed.error) ?? shown(toggle.error);
   const fixedValue = draft && draft.fixedPrice.trim() ? Number(draft.fixedPrice) : null;
   const fixedChanged = !!draft?.id && fixedValue !== draft.savedFixed;
 

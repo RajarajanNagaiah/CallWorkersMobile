@@ -16,11 +16,15 @@ export type CustomerStackParamList = {
   MapPicker: undefined;
   BookingProgress: { bookingId: number };
   MyBookings: undefined;
+  /** "Same worker again" from a finished booking. */
+  SameWorker: { bookingId: number };
   ServerSettings: undefined;
 };
 
 export type WorkerStackParamList = {
-  WorkerHome: undefined;
+  /** show: a popup to open (from a push): "demand" = work is waiting near you, "phone" = phone setup guide. */
+  WorkerHome: { show?: "demand" | "phone" } | undefined;
+  WorkerEarnings: undefined;
   WorkerAlerts: undefined;
   MyServices: undefined;
   MyPrices: undefined;
@@ -67,6 +71,8 @@ export type AdminStackParamList = {
   AdminAreas: undefined;
   AdminLiveMap: undefined;
   AdminChangeLog: undefined;
+  /** Morning summary of one day (default yesterday). */
+  AdminDaily: { date?: string } | undefined;
   AdminPayments: undefined;
   AdminStrikes: undefined;
   ServerSettings: undefined;

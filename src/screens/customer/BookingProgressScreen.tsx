@@ -1,4 +1,5 @@
-import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+import type { NativeStackNavigationProp, NativeStackScreenProps } from "@react-navigation/native-stack";
+import { useNavigation } from "@react-navigation/native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { AccessibilityInfo, Alert, Animated, Easing, Pressable, Text, View } from "react-native";
@@ -24,6 +25,7 @@ import { money, PriceBreakdown } from "../../components/PriceLock";
 import { RetryCard } from "./RetryCard";
 import { SOS_AFTER_CLOSE_MS, SosButton } from "../../components/Sos";
 import { TripView } from "./TripView";
+import { useBookingDraft } from "../../store/bookingDraftStore";
 import { tr } from "../../i18n";
 
 type Props = NativeStackScreenProps<CustomerStackParamList, "BookingProgress">;
@@ -273,6 +275,9 @@ function Searching({ booking, updatedAt }: { booking: Booking; updatedAt: number
   const waiting = starting && searched !== null && searched >= 3 ? waitingText(d?.supply, service) : null;
   // How much longer the search waits for someone to come online (server time, counted down here).
   const waitLeft = useSecondsLeft(starting && d?.waitSecondsLeft != null ? updatedAt + d.waitSecondsLeft * 1000 : null);
+  // Same worker again: tier 1 is the chosen worker's own time.
+  const askedFirst = useBookingDraft((st) => st.askedFirst);
+  const askingHim = askedFirst?.bookingId === booking.bookingId && d?.currentTier === 1 ? askedFirst.name : null;
 
   return (
     <View style={styles.searching}>
@@ -282,7 +287,7 @@ function Searching({ booking, updatedAt }: { booking: Booking; updatedAt: number
           {waiting ? waiting.title : `${tr("Finding")} ${service} ${tr("near you")}`}
         </Text>
         <Text style={styles.searchSub}>
-          {waiting ? waiting.sub : starting ? tr("Looking near your location.")
+          {askingHim ? `🔁 ${tr("Asking {name} first", { name: askingHim })}` : waiting ? waiting.sub : starting ? tr("Looking near your location.")
             : `${fmtKm(d.searchFromKm)}–${fmtKm(d.searchToKm)} km · ${(() => { const t = d.tiers.find((x) => x.tier === d.currentTier); return t && t.workersInvited > 0 ? `${t.workersInvited} ${tr("asked")}` : tr("searching"); })()}`}
         </Text>
       </View>
@@ -364,6 +369,7 @@ function DoneSteps({ step }: { step: 1 | 2 }) {
 /** After the job: one clean screen – tick, worker and stars, bill, payment. */
 function DoneSummary({ booking: b }: { booking: Booking }) {
   const styles = useStyles();
+  const navigation = useNavigation<NativeStackNavigationProp<CustomerStackParamList>>();
   const paid = (b.payments ?? []).find((p) => p.status === "PAID");
   const total = b.price?.totalToPay ?? b.price?.finalAmount ?? null;
   return (
@@ -389,6 +395,10 @@ function DoneSummary({ booking: b }: { booking: Booking }) {
       ) : null}
       {paid ? (
         <Text style={styles.donePaid}>✓ {money(paid.paidAmount ?? 0)} {paid.paidMethod === "UPI" ? tr("paid by UPI") : tr("paid in cash")}</Text>
+      ) : null}
+      {b.worker && b.rating && b.rating.stars >= 4 && !b.price?.visitOnly ? (
+        <Button title={`🔁 ${tr("Same worker again")}`} variant="secondary"
+          onPress={() => navigation.navigate("SameWorker", { bookingId: b.bookingId })} />
       ) : null}
     </View>
   );

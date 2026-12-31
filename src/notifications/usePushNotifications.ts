@@ -30,9 +30,13 @@ export function usePushNotifications(role: Role | null, userId: number | null) {
       navigationRef.navigate("BookingProgress", { bookingId: Number(data.bookingId) });
     } else if (role === "ADMIN" && data.type === "SOS_RAISED" && Number(data.incidentId) > 0) {
       navigationRef.navigate("AdminSos", { incidentId: Number(data.incidentId) });
+    } else if (role === "ADMIN" && data.type === "DAILY_SUMMARY") {
+      navigationRef.navigate("AdminDaily", data.date ? { date: data.date } : undefined);
     } else if (role === "WORKER") {
-      // Invitations, the current job and payments are all on the worker home.
-      navigationRef.navigate("WorkerHome");
+      // Invitations, the current job and payments are all on the worker home. Worker tools (2026-12-31):
+      // "people near you are searching" opens its popup; "we can't see your location" opens the phone setup guide.
+      const show = data.type === "DEMAND_NEARBY" ? "demand" : data.type === "GPS_LOST" ? "phone" : undefined;
+      navigationRef.navigate("WorkerHome", show ? { show } : undefined);
     }
   });
 

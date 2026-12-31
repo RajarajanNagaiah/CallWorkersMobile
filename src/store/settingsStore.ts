@@ -23,6 +23,12 @@ interface SettingsState {
   setFontStyle: (f: FontStyleName) => void;
   /** Worker ticked "battery saver is off" on the job-alert check screen. */
   alertBatteryChecked: boolean;
+  /** Worker opened / confirmed the phone maker's Autostart setting (phone setup guide, 2026-12-31). */
+  autostartChecked: boolean;
+  /** Worker finished the "So you never miss a job" guide once (shown before going online until then). */
+  phoneGuideDone: boolean;
+  setAutostartChecked: (v: boolean) => void;
+  setPhoneGuideDone: (v: boolean) => void;
   /** true once the stored settings were read (screens wait for it). */
   hydrated: boolean;
   setApiBaseUrlOverride: (url: string | null) => void;
@@ -36,6 +42,8 @@ export const useSettingsStore = create<SettingsState>()(
       apiBaseUrlOverride: null,
       themeName: "light",
       alertBatteryChecked: false,
+      autostartChecked: false,
+      phoneGuideDone: false,
       language: "en",
       languageChosen: false,
       accent: "orange",
@@ -48,13 +56,16 @@ export const useSettingsStore = create<SettingsState>()(
       hydrated: false,
       setApiBaseUrlOverride: (url) => set({ apiBaseUrlOverride: url }),
       setThemeName: (name) => set({ themeName: name }),
-      setAlertBatteryChecked: (v) => set({ alertBatteryChecked: v })
+      setAlertBatteryChecked: (v) => set({ alertBatteryChecked: v }),
+      setAutostartChecked: (v) => set({ autostartChecked: v }),
+      setPhoneGuideDone: (v) => set({ phoneGuideDone: v })
     }),
     {
       name: "cw.settings",
       storage: createJSONStorage(() => secureStorage),
       partialize: (s) => ({
         apiBaseUrlOverride: s.apiBaseUrlOverride, themeName: s.themeName, alertBatteryChecked: s.alertBatteryChecked,
+        autostartChecked: s.autostartChecked, phoneGuideDone: s.phoneGuideDone,
         language: s.language, languageChosen: s.languageChosen, accent: s.accent, textSize: s.textSize, fontStyle: s.fontStyle
       }),
       // Reactive flag (persist.hasHydrated() alone does not re-render the navigator). Also set on read errors.

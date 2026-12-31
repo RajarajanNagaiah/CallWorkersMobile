@@ -78,7 +78,11 @@ const RULES: Rule[] = [
   { method: "post", pattern: /^\/api\/admin\/areas\/(\d+)\/status$/, screen: "Launch areas", setting: () => "Area status" },
   { method: "post", pattern: /^\/api\/admin\/admins$/, screen: "Admins", setting: (_m, b) => `Add admin ${String(b.fullName ?? "")}`.trim() },
   { method: "post", pattern: /^\/api\/admin\/admins\/(\d+)\/(activate|deactivate)$/, screen: "Admins", setting: (m) => (m[2] === "activate" ? "Turn admin on" : "Turn admin off") },
-  { method: "post", pattern: /^\/api\/admin\/admins\/(\d+)\/make-main$/, screen: "Admins", setting: () => "Main admin" }
+  { method: "post", pattern: /^\/api\/admin\/admins\/(\d+)\/make-main$/, screen: "Admins", setting: () => "Main admin" },
+  // Service categories themselves (2026-12-31): add, edit, turn off.
+  { method: "post", pattern: /^\/api\/categories$/, screen: "Categories", setting: (_m, b) => `New category ${String(b.categoryName ?? "")}`.trim() },
+  { method: "put", pattern: /^\/api\/categories\/(\d+)$/, screen: "Categories", setting: (_m, b) => `Category ${String(b.categoryName ?? "")}`.trim() },
+  { method: "delete", pattern: /^\/api\/categories\/(\d+)$/, screen: "Categories", setting: () => "Turn category off" }
 ];
 
 const pathOf = (url: string | undefined) => (url ?? "").replace(/^https?:\/\/[^/]+/i, "").split("?")[0];

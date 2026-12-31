@@ -37,6 +37,7 @@ export function ConfirmLocationScreen({ navigation }: Props) {
   const category = useBookingDraft((s) => s.category);
   const location = useBookingDraft((s) => s.location);
   const setLocation = useBookingDraft((s) => s.setLocation);
+  const preferred = useBookingDraft((s) => s.preferredWorker);
   const queryClient = useQueryClient();
 
   const [notes, setNotes] = useState("");
@@ -58,7 +59,7 @@ export function ConfirmLocationScreen({ navigation }: Props) {
   const attachmentKey = draftAttachmentIds(draft).join(",");
   useEffect(() => {
     idempotencyKey.current = null;
-  }, [category?.categoryId, location, notes, attachmentKey]);
+  }, [category?.categoryId, location, notes, attachmentKey, preferred?.workerId]);
 
   // Re-evaluate the GPS age every 30 s (the API refuses fixes older than 10 minutes).
   useEffect(() => {
@@ -72,6 +73,8 @@ export function ConfirmLocationScreen({ navigation }: Props) {
       idempotencyKey.current = null;
       queryClient.setQueryData(["booking", booking.bookingId], booking);
       void queryClient.invalidateQueries({ queryKey: ["booking", "active"] });
+      const asked = useBookingDraft.getState().preferredWorker;
+      useBookingDraft.getState().setAskedFirst(asked ? { bookingId: booking.bookingId, name: asked.name } : null);
       useBookingDraft.getState().reset();
       navigation.reset({
         index: 1,
@@ -119,7 +122,10 @@ export function ConfirmLocationScreen({ navigation }: Props) {
   const submit = () => {
     if (!location || !canFind) return;
     idempotencyKey.current ??= Crypto.randomUUID();
-    find.mutate(toRequest(category.categoryId, location, notes, idempotencyKey.current, jobDetailsOn ? draftAttachmentIds(draft) : []));
+    find.mutate({
+      ...toRequest(category.categoryId, location, notes, idempotencyKey.current, jobDetailsOn ? draftAttachmentIds(draft) : []),
+      ...(preferred ? { preferredWorkerId: preferred.workerId } : {})
+    });
   };
 
   const runningId = runningBookingId(find.error);
@@ -157,6 +163,14 @@ export function ConfirmLocationScreen({ navigation }: Props) {
         <ServiceChip name={category.categoryName} />
         <Button title={tr("Change service")} variant="link" onPress={() => navigation.navigate("SelectCategory")} style={styles.linkBtn} />
       </View>
+
+      {preferred ? (
+        // Same worker again (2026-12-31): he alone gets the job first, then anyone nearby.
+        <View style={styles.sameRow} accessible accessibilityLabel={tr("{name} gets the job first", { name: preferred.name })}>
+          <Text style={styles.sameText}>🔁 {tr("{name} gets the job first", { name: preferred.name })} ({preferred.seconds} s)</Text>
+          <Button title={tr("Anyone nearby")} variant="link" onPress={() => useBookingDraft.getState().clearPreferredWorker()} style={styles.linkBtn} />
+        </View>
+      ) : null}
 
       {/* The place in one row; "Change" opens a small popup (GPS / map). */}
       <Pressable accessibilityRole="button" onPress={() => setPlaceOpen(true)} style={({ pressed }) => [styles.placeRow, pressed && styles.pressed]}>
@@ -265,6 +279,8 @@ function errorText(error: ApiError) {
 
 const useStyles = makeStyles((c) => ({
   flex: { flex: 1, minWidth: 0 },
+  sameRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 14, backgroundColor: c.chipBg },
+  sameText: { flex: 1, fontFamily: fonts.bold, fontSize: 13, color: c.chipInk },
   serviceRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 8 },
   linkBtn: { minHeight: 44, paddingHorizontal: 0 },
   h1: { fontFamily: fonts.extrabold, fontSize: 25, lineHeight: 29, letterSpacing: -0.6, color: c.text, marginBottom: 16 },

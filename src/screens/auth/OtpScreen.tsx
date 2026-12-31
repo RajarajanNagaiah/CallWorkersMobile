@@ -139,7 +139,12 @@ export function OtpScreen({ navigation, route }: Props) {
                 autoComplete="sms-otp"
                 caretHidden
                 value={field.value}
-                onChangeText={(t) => field.onChange(t.replace(/\D/g, ""))}
+                onChangeText={(t) => {
+                  const code = t.replace(/\D/g, "");
+                  field.onChange(code);
+                  // All six digits (typed, pasted or filled from the SMS): check at once, no extra tap.
+                  if (code.length === OTP_LENGTH && code !== field.value && !verify.isPending) setTimeout(() => void submit(), 0);
+                }}
                 onFocus={() => setFocused(true)}
                 onBlur={() => { setFocused(false); field.onBlur(); }}
                 onSubmitEditing={() => void submit()}

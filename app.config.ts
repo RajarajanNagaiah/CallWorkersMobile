@@ -69,6 +69,8 @@ const config: ExpoConfig = {
     "expo-secure-store",
     "expo-font",
     "expo-system-ui",
+    // Excel / PDF downloads in admin reports (2026-12-31)
+    "expo-sharing",
     [
       // Native splash = first frame of the animated MaasilV intro (src/components/AnimatedSplash.tsx).
       "expo-splash-screen",
