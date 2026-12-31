@@ -33,6 +33,7 @@ export function WorkerMapHome({
   onServices,
   onAlerts,
   onPayments,
+  onEarnings,
   onProfile,
   onLogout
 }: {
@@ -55,6 +56,7 @@ export function WorkerMapHome({
   /** "Job alert check": make alerts reach a locked phone. */
   onAlerts: () => void;
   onPayments: () => void;
+  onEarnings: () => void;
   onProfile: () => void;
   onLogout: () => void;
 }) {
@@ -168,6 +170,7 @@ export function WorkerMapHome({
               <LinkButton icon="wrench" label={tr("My services")} onPress={onServices} />
               <LinkButton icon="bell" label={tr("Job alert check")} onPress={onAlerts} />
               <LinkButton icon="rupee" label={tr("Payments")} onPress={onPayments} />
+              <LinkButton icon="chart" label={tr("My earnings")} onPress={onEarnings} />
               <LinkButton icon="user" label={tr("Profile")} onPress={onProfile} />
               <LinkButton icon="logout" label={tr("Log out")} onPress={onLogout} danger />
             </View>

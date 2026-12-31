@@ -78,17 +78,26 @@ export function AdminDashScreen({ navigation }: Props) {
       {d ? (
         <>
           <View style={styles.grid}>
-            <StatTile value={String(d.onlineWorkers)} label={tr("Online")} sub={tr("workers")} tone="success" onPress={() => setList("online")} />
+            {d.readyWorkers !== undefined ? (
+              // 2026-12-31: online is not enough – only fresh GPS + paid can get a job.
+              <StatTile value={`${d.readyWorkers}/${d.onlineWorkers}`} label={tr("Can get jobs")}
+                sub={d.onlineWorkers > d.readyWorkers ? `${d.onlineWorkers - d.readyWorkers} ${tr("old GPS or unpaid")}` : tr("all ready")}
+                subTone={d.onlineWorkers > d.readyWorkers ? "danger" : undefined} tone="success" onPress={() => setList("online")} />
+            ) : (
+              <StatTile value={String(d.onlineWorkers)} label={tr("Online")} sub={tr("workers")} tone="success" onPress={() => setList("online")} />
+            )}
             <StatTile value={String(d.busyWorkers)} label={tr("On a job")} sub={tr("workers")} tone="warning" onPress={() => setList("onjob")} />
             <StatTile value={String(d.searchingBookings)} label={tr("Searching")} sub={tr("right now")} tone="link" onPress={() => setList("searching")} />
           </View>
           <View style={styles.grid}>
-            <StatTile value={String(today?.total ?? 0)} label={tr("Bookings")} sub={`${today?.completed ?? 0} done today`} onPress={() => setList("bookings")} />
+            <StatTile value={String(today?.total ?? 0)} label={tr("Bookings")} sub={`${today?.completed ?? 0} ${tr("done today")}`} onPress={() => setList("bookings")} />
             <StatTile value={String(d.pendingApprovals)} label={tr("Approvals")} sub={tr("waiting")} onPress={() => setList("approvals")} />
             <StatTile value={rupees(d.monthRevenue)} label={tr("Revenue")} sub={tr("this month")} onPress={() => navigation.replace("AdminMoney")} />
           </View>
         </>
       ) : null}
+
+      <LinkText text={`📅 ${tr("Yesterday's summary")} ›`} onPress={() => navigation.navigate("AdminDaily")} />
 
       <SectionTitle
         title={tr("Live dispatches")}

@@ -56,7 +56,8 @@ export function AdminMoreScreen({ navigation }: Props) {
       }
     >
       <View style={styles.box}>
-        <Text style={styles.group}>RECORDS</Text>
+        <Text style={styles.group}>{tr("RECORDS")}</Text>
+        <MenuRow icon="chart" title={tr("Day summary")} sub={tr("Yesterday's numbers and where workers were short")} onPress={() => navigation.navigate("AdminDaily")} />
         <MenuRow icon="alert" title={tr("SOS alerts")} sub={tr("Customer and worker emergencies")} onPress={() => navigation.navigate("AdminSafety")} />
         <MenuRow icon="list" title={tr("All bookings")} sub={tr("Status, dispatch rings, who was invited")} onPress={() => navigation.navigate("AdminBookings")} />
         <MenuRow icon="rupee" title={tr("Job payments")} sub={tr("Paid directly to workers – both answers, disputes")}
@@ -75,7 +76,7 @@ export function AdminMoreScreen({ navigation }: Props) {
       </View>
 
       <View style={styles.box}>
-        <Text style={styles.group}>SETTINGS</Text>
+        <Text style={styles.group}>{tr("SETTINGS")}</Text>
         <MenuRow icon="pin" title={tr("Live map")} sub={tr("Workers online, live bookings, searches and “No worker” by area")} onPress={() => navigation.navigate("AdminLiveMap")} />
         <MenuRow icon="pin" title={tr("Launch areas")} sub={tr("Poonamallee areas – Live / Recruiting / Paused, map")} onPress={() => navigation.navigate("AdminAreas")} />
         <MenuRow icon="clock" title={tr("Dispatch settings")} sub={tr("Tier time, rings, location rules")} onPress={() => navigation.navigate("AdminDispatchSettings")} />

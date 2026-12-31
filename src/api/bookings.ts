@@ -7,7 +7,7 @@ import type {
   CreateBookingRequest,
   CustomerQuotes,
   LocationConsentRequest,
-  QuoteActionResponse, CustomerWorkerProfile } from "./types";
+  QuoteActionResponse, CustomerWorkerProfile, SameWorkerOffer } from "./types";
 
 /** Active service categories (anonymous API). */
 export const getCategories = async () => (await api.get<Category[]>("/api/categories")).data;
@@ -112,3 +112,7 @@ export const answerPriceChange = async (bookingId: number, changeId: number, app
 /** The assigned worker's profile (experience, jobs done, reviews). 404 when the booking has no worker. */
 export const getBookingWorker = async (bookingId: number) =>
   (await api.get<CustomerWorkerProfile>(`/api/customers/bookings/${bookingId}/worker`)).data;
+
+/** "Same worker again": the worker of my finished booking, and whether I can ask him first. */
+export const getSameWorker = async (bookingId: number) =>
+  (await api.get<SameWorkerOffer>(`/api/customers/bookings/${bookingId}/same-worker`)).data;

@@ -42,7 +42,8 @@ export function MyBookingsScreen({ navigation }: Props) {
       ) : null}
 
       {items.map((b) => (
-        <BookingRow key={b.bookingId} booking={b} onPress={() => navigation.navigate("BookingProgress", { bookingId: b.bookingId })} />
+        <BookingRow key={b.bookingId} booking={b} onPress={() => navigation.navigate("BookingProgress", { bookingId: b.bookingId })}
+          onAgain={() => navigation.navigate("SameWorker", { bookingId: b.bookingId })} />
       ))}
 
       {list.hasNextPage ? (
@@ -52,7 +53,7 @@ export function MyBookingsScreen({ navigation }: Props) {
   );
 }
 
-function BookingRow({ booking: b, onPress }: { booking: Booking; onPress: () => void }) {
+function BookingRow({ booking: b, onPress, onAgain }: { booking: Booking; onPress: () => void; onAgain?: () => void }) {
   const styles = useStyles();
   const { colors } = useTheme();
   const status = statusChip(b.status);
@@ -74,7 +75,14 @@ function BookingRow({ booking: b, onPress }: { booking: Booking; onPress: () => 
           {fmtDateTime(b.createdAt)}{b.worker ? ` · ${b.worker.fullName}` : ""}
         </Text>
         {b.rating ? (
-          <StarRow value={b.rating.stars} size={15} />
+          <View style={styles.starLine}>
+            <StarRow value={b.rating.stars} size={15} />
+            {b.status === "COMPLETED" && b.worker && b.rating.stars >= 4 && onAgain ? (
+              <Pressable accessibilityRole="button" accessibilityLabel={tr("Same worker again")} onPress={onAgain} hitSlop={8}>
+                <Text style={styles.again}>🔁 {tr("Same worker again")}</Text>
+              </Pressable>
+            ) : null}
+          </View>
         ) : canRate ? (
           <Text style={styles.rateNow}>{tr("★ Rate this job")}</Text>
         ) : null}
@@ -104,6 +112,8 @@ export const fmtDateTime = (iso: string) => {
 };
 
 const useStyles = makeStyles((c) => ({
+  starLine: { flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap" },
+  again: { fontFamily: fonts.extrabold, fontSize: 12, color: c.link },
   row: {
     flexDirection: "row",
     alignItems: "center",

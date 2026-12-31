@@ -34,6 +34,10 @@ export interface PushData {
   invitationId?: string;
   /** SOS_RAISED (admins). */
   incidentId?: string;
+  /** DAILY_SUMMARY (admins): the day, yyyy-MM-dd. */
+  date?: string;
+  /** Worker tools: which popup to open ("demand"). */
+  screen?: string;
   notificationId?: string;
   expiresAt?: string;
 }
@@ -133,6 +137,13 @@ const appVersion = () => Constants.expoConfig?.version ?? null;
  */
 let inFlight: Promise<PushStatus> | null = null;
 
+/**
+ * The last registration this app run sent. The app asks again on every "became active" (after the camera, the share
+ * sheet, the lock screen…); the server needs to hear only when something changed, or once in a while (2026-12-31).
+ */
+const REGISTER_AGAIN_MS = 12 * 60 * 60 * 1000;
+let lastSent: { key: string; at: number } | null = null;
+
 export function registerForPush(askPermission = true): Promise<PushStatus> {
   // Login and "app became active" can ask at the same moment: share one call instead of two parallel ones.
   if (inFlight) return inFlight;
@@ -165,7 +176,11 @@ async function doRegisterForPush(askPermission: boolean): Promise<PushStatus> {
     }
 
     // Register even when disabled: the server then knows not to send to this phone.
-    await registerDevice({ token, platform: platform(), appVersion: appVersion(), notificationsEnabled: enabled });
+    const key = `${useAuthStore.getState().session?.token ?? ""}|${token}|${enabled}|${appVersion() ?? ""}`;
+    if (!lastSent || lastSent.key !== key || Date.now() - lastSent.at > REGISTER_AGAIN_MS) {
+      await registerDevice({ token, platform: platform(), appVersion: appVersion(), notificationsEnabled: enabled });
+      lastSent = { key, at: Date.now() };
+    }
     store.set({
       token,
       status: enabled ? "registered" : "denied",
@@ -186,6 +201,7 @@ async function doRegisterForPush(askPermission: boolean): Promise<PushStatus> {
 export async function unregisterForPush() {
   const token = usePushStore.getState().token;
   const sessionToken = useAuthStore.getState().session?.token;
+  lastSent = null;
   usePushStore.getState().set({ status: "unknown", detail: null, token: null });
   if (!token || !sessionToken) return;
   await unregisterDevice(token, sessionToken).catch(() => undefined);

@@ -20,15 +20,28 @@ export interface DraftLocation {
 interface BookingDraftState {
   category: Pick<Category, "categoryId" | "categoryName"> | null;
   location: DraftLocation | null;
+  /** "Same worker again" (2026-12-31): this worker gets the job alone first. Cleared by choosing a service normally. */
+  preferredWorker: { workerId: number; name: string; seconds: number } | null;
   setCategory: (category: Pick<Category, "categoryId" | "categoryName">) => void;
   setLocation: (location: DraftLocation | null) => void;
+  /** Same worker again: the service of the old job plus the worker to ask first. */
+  setSameWorker: (category: Pick<Category, "categoryId" | "categoryName">, worker: { workerId: number; name: string; seconds: number }) => void;
+  clearPreferredWorker: () => void;
+  /** The last booking made with a chosen worker – kept after reset so the search screen can say "Asking … first". */
+  askedFirst: { bookingId: number; name: string } | null;
+  setAskedFirst: (v: { bookingId: number; name: string } | null) => void;
   reset: () => void;
 }
 
 export const useBookingDraft = create<BookingDraftState>()((set) => ({
   category: null,
   location: null,
-  setCategory: (category) => set({ category }),
+  preferredWorker: null,
+  setCategory: (category) => set({ category, preferredWorker: null }),
   setLocation: (location) => set({ location }),
-  reset: () => set({ category: null, location: null })
+  setSameWorker: (category, worker) => set({ category, preferredWorker: worker }),
+  clearPreferredWorker: () => set({ preferredWorker: null }),
+  askedFirst: null,
+  setAskedFirst: (askedFirst) => set({ askedFirst }),
+  reset: () => set({ category: null, location: null, preferredWorker: null })
 }));

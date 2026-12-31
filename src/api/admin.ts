@@ -12,6 +12,7 @@ import type {
   AdminReportInfo,
   AdminReportQuery,
   AdminTable,
+  DailySummary,
   AdminBookingLog,
   AdminBookingLogItem,
   AdminCustomerDetail,
@@ -202,3 +203,9 @@ export const getReport = async (key: string, query: AdminReportQuery) =>
 /** The bytes of an Excel file from the server (same sign-in as every admin call). */
 export const downloadBytes = async (path: string, params?: object) =>
   (await api.get<ArrayBuffer>(path, { params, responseType: "arraybuffer", timeout: 60_000 })).data;
+
+// ------------------------------------------------------------------ morning summary (2026-12-31)
+
+/** One IST day (yyyy-MM-dd, default yesterday). */
+export const getDailySummary = async (date?: string) =>
+  (await api.get<DailySummary>("/api/admin/daily-summary", { params: date ? { date } : undefined })).data;

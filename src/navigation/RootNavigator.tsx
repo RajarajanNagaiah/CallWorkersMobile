@@ -41,6 +41,8 @@ import { AdminUsersScreen } from "../screens/admin/AdminUsersScreen";
 import { AdminAreasScreen } from "../screens/admin/AdminAreasScreen";
 import { AdminLiveMapScreen } from "../screens/admin/AdminLiveMapScreen";
 import { AdminChangeLogScreen } from "../screens/admin/AdminChangeLogScreen";
+import { AdminDailyScreen } from "../screens/admin/AdminDailyScreen";
+import { WorkerEarningsScreen } from "../screens/worker/WorkerEarningsScreen";
 import { WorkerAlertsScreen } from "../screens/worker/WorkerAlertsScreen";
 import { AdminPaymentsScreen } from "../screens/admin/AdminPaymentsScreen";
 import { WorkerPaymentsScreen } from "../screens/worker/WorkerPaymentsScreen";
@@ -50,6 +52,7 @@ import { MyPricesScreen } from "../screens/worker/MyPricesScreen";
 import { MyServicesScreen } from "../screens/worker/MyServicesScreen";
 import { JobHistoryScreen } from "../screens/worker/JobHistoryScreen";
 import { MyBookingsScreen } from "../screens/customer/MyBookingsScreen";
+import { SameWorkerScreen } from "../screens/customer/SameWorkerScreen";
 import { WorkerHomeScreen } from "../screens/worker/WorkerHomeScreen";
 import { useAuthStore } from "../store/authStore";
 import { useSettingsStore } from "../store/settingsStore";
@@ -121,6 +124,7 @@ export function RootNavigator() {
         <CustomerStack.Navigator screenOptions={headerOptions}>
           <CustomerStack.Screen name="CustomerHome" component={CustomerHomeScreen} options={{ title: "MaasilV", ...noHeader }} />
           <CustomerStack.Screen name="MyBookings" component={MyBookingsScreen} options={{ title: tr("My bookings") }} />
+          <CustomerStack.Screen name="SameWorker" component={SameWorkerScreen} options={{ title: tr("Same worker again") }} />
           <CustomerStack.Screen name="SelectCategory" component={SelectCategoryScreen} options={{ title: tr("Choose a service") }} />
           <CustomerStack.Screen name="ConfirmLocation" component={ConfirmLocationScreen} options={{ title: tr("Service location") }} />
           {mapsEnabled ? (
@@ -166,6 +170,7 @@ export function RootNavigator() {
           <AdminStack.Screen name="AdminAreas" component={AdminAreasScreen} options={{ title: tr("Launch areas") }} />
           <AdminStack.Screen name="AdminLiveMap" component={AdminLiveMapScreen} options={{ title: tr("Live map") }} />
           <AdminStack.Screen name="AdminChangeLog" component={AdminChangeLogScreen} options={{ title: tr("Settings change log") }} />
+          <AdminStack.Screen name="AdminDaily" component={AdminDailyScreen} options={{ title: tr("Day summary") }} />
           <AdminStack.Screen name="AdminStrikes" component={AdminStrikesScreen} options={{ title: tr("Strikes & reports") }} />
           <AdminStack.Screen name="ServerSettings" component={ServerSettingsScreen} options={{ title: tr("Server settings") }} />
         </AdminStack.Navigator>
@@ -178,6 +183,7 @@ export function RootNavigator() {
           <WorkerStack.Screen name="JobHistory" component={JobHistoryScreen} options={{ title: tr("Job history") }} />
           <WorkerStack.Screen name="WorkerProfile" component={WorkerProfileScreen} options={{ title: tr("My profile") }} />
           <WorkerStack.Screen name="WorkerPayments" component={WorkerPaymentsScreen} options={{ title: tr("Payments & UPI") }} />
+          <WorkerStack.Screen name="WorkerEarnings" component={WorkerEarningsScreen} options={{ title: tr("My earnings") }} />
           <WorkerStack.Screen name="ServerSettings" component={ServerSettingsScreen} options={{ title: tr("Server settings") }} />
         </WorkerStack.Navigator>
       )}
