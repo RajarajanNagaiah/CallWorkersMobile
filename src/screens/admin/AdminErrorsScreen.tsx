@@ -67,7 +67,7 @@ export function AdminErrorsScreen({ navigation }: Props) {
             <StatTile value={String(s.occurrencesLast24h)} label={tr("Last 24 hours")} sub={tr("times it happened")} />
           </View>
           <View style={styles.tiles}>
-            <StatTile value={String(s.newApi)} label="API" tone={s.newApi ? "warning" : "text"} onPress={() => pick("API")} />
+            <StatTile value={String(s.newApi)} label={tr("API")} tone={s.newApi ? "warning" : "text"} onPress={() => pick("API")} />
             <StatTile value={String(s.newBackground)} label={tr("Background")} tone={s.newBackground ? "warning" : "text"} onPress={() => pick("BACKGROUND")} />
             <StatTile value={String(s.newMobile)} label={tr("Mobile app")} tone={s.newMobile ? "warning" : "text"} onPress={() => pick("MOBILE")} />
           </View>

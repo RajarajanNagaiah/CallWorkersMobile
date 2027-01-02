@@ -23,21 +23,21 @@ export function InfoTip({ tip, onChange }: { tip: TipText; onChange?: () => void
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Pressable accessibilityRole="button" accessibilityLabel={`What is ${tip.title}?`} hitSlop={8} onPress={() => setOpen(true)}
+      <Pressable accessibilityRole="button" accessibilityLabel={tr("What is {name}?", { name: tr(tip.title) })} hitSlop={8} onPress={() => setOpen(true)}
         style={({ pressed }) => [styles.btn, pressed && styles.pressed]}>
         <Icon name="info" size={16} color={colors.link} />
       </Pressable>
-      <Sheet visible={open} title={tip.title} onClose={() => setOpen(false)}>
-        <Part head="WHAT IT DOES" text={tip.what} />
-        {tip.when ? <Part head="WHEN TO CHANGE" text={tip.when} /> : null}
-        {tip.effect ? <Part head="WHAT PEOPLE SEE" text={tip.effect} /> : null}
-        {tip.example ? <Part head="EXAMPLE" text={tip.example} /> : null}
+      <Sheet visible={open} title={tr(tip.title)} onClose={() => setOpen(false)}>
+        <Part head={tr("WHAT IT DOES")} text={tr(tip.what)} />
+        {tip.when ? <Part head={tr("WHEN TO CHANGE")} text={tr(tip.when)} /> : null}
+        {tip.effect ? <Part head={tr("WHAT PEOPLE SEE")} text={tr(tip.effect)} /> : null}
+        {tip.example ? <Part head={tr("EXAMPLE")} text={tr(tip.example)} /> : null}
         {tip.facts?.length ? (
           <View style={styles.facts}>
             {tip.facts.map((f) => (
               <View key={f.k} style={styles.fact}>
-                <Text style={styles.factValue} numberOfLines={2}>{f.v}</Text>
-                <Text style={styles.factKey}>{f.k}</Text>
+                <Text style={styles.factValue} numberOfLines={2}>{tr(f.v)}</Text>
+                <Text style={styles.factKey}>{tr(f.k)}</Text>
               </View>
             ))}
           </View>

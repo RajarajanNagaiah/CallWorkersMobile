@@ -312,9 +312,9 @@ function FilterPopup({ filters, range, dates, onClose, onApply }: {
       <Text style={styles.popTitle}>{tr("Filter")}</Text>
       {error ? <Banner tone="error" text={error} /> : null}
       <View style={styles.grid}>
-        <View style={styles.cell}><TextField label="Booking ID" value={booking} onChangeText={setBooking} keyboardType="number-pad" placeholder="314" /></View>
-        <View style={styles.cell}><TextField label="Activity ID" value={activity} onChangeText={setActivity} keyboardType="number-pad" placeholder="15023" /></View>
-        <View style={styles.cell}><TextField label="Worker ID" value={worker} onChangeText={setWorker} keyboardType="number-pad" placeholder="603" /></View>
+        <View style={styles.cell}><TextField label={tr("Booking ID")} value={booking} onChangeText={setBooking} keyboardType="number-pad" placeholder="314" /></View>
+        <View style={styles.cell}><TextField label={tr("Activity ID")} value={activity} onChangeText={setActivity} keyboardType="number-pad" placeholder="15023" /></View>
+        <View style={styles.cell}><TextField label={tr("Worker ID")} value={worker} onChangeText={setWorker} keyboardType="number-pad" placeholder="603" /></View>
         <View style={styles.cell}><TextField label={tr("Actor mobile")} value={mobile} onChangeText={setMobile} keyboardType="phone-pad" maxLength={10} placeholder="6000000001" /></View>
       </View>
       <Text style={styles.label}>{tr("Who did it (actor role)")}</Text>

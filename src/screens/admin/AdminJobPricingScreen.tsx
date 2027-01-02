@@ -129,7 +129,7 @@ export function AdminJobPricingScreen() {
           <View key={row.key} style={[styles.row, i > 0 && styles.rowLine, !enabled && styles.dim]}>
             <View style={styles.rowMain}>
               <View style={styles.titleLine}>
-                <Text style={styles.rowTitle}>{row.title}</Text>
+                <Text style={styles.rowTitle}>{tr(row.title)}</Text>
                 <InfoTip tip={{
                   title: row.title,
                   what: item.description || row.sub || row.title,
@@ -141,12 +141,12 @@ export function AdminJobPricingScreen() {
                   ]
                 }} onChange={row.kind === "toggle" ? () => flip(row) : () => openNumber(row)} />
               </View>
-              {row.sub ? <Text style={styles.rowSub}>{row.sub}</Text> : null}
+              {row.sub ? <Text style={styles.rowSub}>{tr(row.sub)}</Text> : null}
             </View>
             {row.kind === "toggle" ? (
-              <Toggle on={on(row.key)} busy={busyKey === row.key} label={row.title} onPress={() => flip(row)} />
+              <Toggle on={on(row.key)} busy={busyKey === row.key} label={tr(row.title)} onPress={() => flip(row)} />
             ) : (
-              <Pressable accessibilityRole="button" accessibilityLabel={`${row.title}: ${item.effectiveValue}. Change`}
+              <Pressable accessibilityRole="button" accessibilityLabel={`${tr(row.title)}: ${item.effectiveValue}. ${tr("Change")}`}
                 onPress={() => openNumber(row)} style={styles.number}>
                 <Text style={styles.numberText}>{item.effectiveValue}{row.unit ? ` ${row.unit}` : ""}</Text>
               </Pressable>
@@ -198,10 +198,10 @@ export function AdminJobPricingScreen() {
       <Text style={styles.hint}>{tr("Turn each area on or off in More → Launch areas.")}</Text>
       <Text style={styles.hint}>{tr("Every change is kept in the dispatch settings history with your name.")}</Text>
 
-      <Sheet visible={!!editing} onClose={() => setEditing(null)} title={editing?.row.title ?? ""}
+      <Sheet visible={!!editing} onClose={() => setEditing(null)} title={editing ? tr(editing.row.title) : ""}
         sub={editing ? `Allowed ${editing.item.min}–${editing.item.max}. Default ${editing.item.defaultValue}.` : undefined}>
         {save.error && editing ? <Banner tone="error" text={save.error.message} /> : null}
-        <TextField label={`New value${editing?.row.unit ? ` (${editing.row.unit})` : ""}`} value={value}
+        <TextField label={`${tr("New value")}${editing?.row.unit ? ` (${editing.row.unit})` : ""}`} value={value}
           onChangeText={(t) => setValue(t.replace(/\D/g, ""))} keyboardType="number-pad" maxLength={4} />
         <Button title={tr("Save")} loading={save.isPending} disabled={!value || save.isPending}
           onPress={() => editing && save.mutate({ key: editing.row.key, value, label: editing.row.title, reason: `${editing.row.title} set to ${value} in Job details & pricing` })} />

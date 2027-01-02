@@ -133,7 +133,7 @@ export function AdminReportScreen({ route, navigation }: Props) {
       ) : null}
       {uses("worker") || uses("mobile") ? (
         <View style={styles.grid}>
-          {uses("worker") ? <View style={styles.cell}><TextField label="Worker ID" value={worker} onChangeText={setWorker} keyboardType="number-pad" placeholder="603" /></View> : null}
+          {uses("worker") ? <View style={styles.cell}><TextField label={tr("Worker ID")} value={worker} onChangeText={setWorker} keyboardType="number-pad" placeholder="603" /></View> : null}
           {uses("mobile") ? <View style={styles.cell}><TextField label={report === "tracking" ? tr("Actor mobile") : tr("Customer mobile")} value={mobile} onChangeText={setMobile} keyboardType="phone-pad" maxLength={10} placeholder="6000000001" /></View> : null}
         </View>
       ) : null}
@@ -148,7 +148,7 @@ export function AdminReportScreen({ route, navigation }: Props) {
             <Text style={styles.previewCount}>{t.total.toLocaleString("en-IN")} {tr("rows")}{t.subtitle ? ` · ${t.subtitle}` : ""}</Text>
           </View>
           {t.truncated ? <Text style={styles.warn}>{tr("The file has the first")} {t.rows.length.toLocaleString("en-IN")}. {tr("Narrow the dates for the rest.")}</Text> : null}
-          <Text style={styles.cols} numberOfLines={2}>{t.columns.join(" · ")}</Text>
+          <Text style={styles.cols} numberOfLines={2}>{t.columns.map((c) => tr(c)).join(" · ")}</Text>
           {t.rows.slice(0, 5).map((r, i) => (
             <Text key={i} style={styles.mono} numberOfLines={1}>{r.filter((x) => x !== null && x !== "").join(" · ")}</Text>
           ))}

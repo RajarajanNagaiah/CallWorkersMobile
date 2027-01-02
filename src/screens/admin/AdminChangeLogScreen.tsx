@@ -19,7 +19,8 @@ const SCREENS: { key: string; label: string }[] = [
   { key: "FEE", label: "Fee" },
   { key: "CATEGORIES", label: "Categories" },
   { key: "AREAS", label: "Areas" },
-  { key: "ADMINS", label: "Admins" }
+  { key: "ADMINS", label: "Admins" },
+  { key: "SCHEDULE", label: "Scheduled jobs" }
 ];
 const SCREEN_LABEL = Object.fromEntries(SCREENS.map((s) => [s.key, s.label]));
 

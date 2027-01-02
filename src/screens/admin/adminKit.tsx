@@ -1,7 +1,7 @@
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useEffect, useState, type ReactNode } from "react";
-import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, Vibration, View } from "react-native";
+import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, ToastAndroid, Vibration, View } from "react-native";
 
 import { Icon, type IconName } from "../../components/brand";
 import type { AdminStackParamList } from "../../navigation/types";
@@ -34,10 +34,10 @@ export function AdminTabBar({ active }: { active: TabKey }) {
     Vibration.vibrate([0, 600, 250, 600]);
     Alert.alert(
       `SOS – booking #${e.bookingId}`,
-      `${e.raisedByRole === "WORKER" ? "The worker" : "The customer"} pressed SOS${e.pressCount > 1 ? ` (${e.pressCount} times)` : ""}.`,
+      `${e.raisedByRole === "WORKER" ? tr("The worker pressed SOS") : tr("The customer pressed SOS")}${e.pressCount > 1 ? ` (${e.pressCount} ${tr("times")})` : ""}.`,
       [
-        { text: "Later", style: "cancel" },
-        { text: "Open", onPress: () => navigation.navigate("AdminSos", { incidentId: e.incidentId }) }
+        { text: tr("Later"), style: "cancel" },
+        { text: tr("Open"), onPress: () => navigation.navigate("AdminSos", { incidentId: e.incidentId }) }
       ]
     );
   });
@@ -50,16 +50,19 @@ export function AdminTabBar({ active }: { active: TabKey }) {
           <Pressable
             key={t.key}
             accessibilityRole="tab"
-            accessibilityLabel={t.label}
+            accessibilityLabel={tr(t.label)}
+            accessibilityHint={tr("Long press shows the name")}
             accessibilityState={{ selected: on }}
             // Tabs replace each other, so Back from a tab leaves the admin app instead of walking through every tab.
             onPress={() => !on && navigation.replace(t.key)}
+            // Icons only (2027-01-01): names did not line up, worse in Tamil. A long press shows the name.
+            onLongPress={() => (Platform.OS === "android" ? ToastAndroid.show(tr(t.label), ToastAndroid.SHORT) : undefined)}
             style={styles.tab}
           >
             <View style={[styles.pill, on && styles.pillOn]}>
-              <Icon name={t.icon} size={21} color={on ? colors.link : colors.muted} strokeWidth={t.icon === "more" ? 3 : 2} />
+              <Icon name={t.icon} size={23} color={on ? colors.link : colors.muted} strokeWidth={t.icon === "more" ? 3 : 2} />
             </View>
-            <Text style={[styles.label, on && styles.labelOn]} numberOfLines={1}>{t.label}</Text>
+            <View style={[styles.dot, on && styles.dotOn]} />
           </Pressable>
         );
       })}
@@ -200,7 +203,7 @@ export function FilterTabs<K extends string>({ items, value, onChange }: { items
             onPress={() => onChange(x.key)}
             style={[styles.ftab, value === x.key && styles.ftabOn]}
           >
-            <Text style={[styles.ftabText, value === x.key && styles.ftabTextOn]}>{x.label}</Text>
+            <Text style={[styles.ftabText, value === x.key && styles.ftabTextOn]}>{tr(x.label)}</Text>
           </Pressable>
         ))}
       </ScrollView>
@@ -262,11 +265,11 @@ const useStyles = makeStyles((c) => ({
     borderTopWidth: 1,
     borderTopColor: c.border
   },
-  tab: { flex: 1, minWidth: 0, minHeight: 56, alignItems: "center", gap: 3 },
-  pill: { width: 52, height: 30, borderRadius: 999, alignItems: "center", justifyContent: "center" },
+  tab: { flex: 1, minWidth: 0, minHeight: 52, alignItems: "center", justifyContent: "center", gap: 4 },
+  pill: { width: 56, height: 36, borderRadius: 999, alignItems: "center", justifyContent: "center" },
   pillOn: { backgroundColor: c.chipBg },
-  label: { fontFamily: fonts.semibold, fontSize: 11, color: c.muted },
-  labelOn: { fontFamily: fonts.extrabold, color: c.link },
+  dot: { width: 5, height: 5, borderRadius: 999, backgroundColor: "transparent" },
+  dotOn: { backgroundColor: c.link },
   stat: {
     flex: 1,
     minWidth: 0,

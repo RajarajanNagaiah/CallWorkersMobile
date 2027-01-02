@@ -5,6 +5,7 @@ import { Pressable, Text, View } from "react-native";
 import { getErrorSummary } from "../../api/admin";
 import { adminStrikeAlerts } from "../../api/priceLock";
 import { adminPaymentCounts } from "../../api/jobPayments";
+import { adminScheduleCounts } from "../../api/adminSchedules";
 import { Icon, type IconName } from "../../components/brand";
 import { HomeLayout, LogoutButton } from "../../components/HomeLayout";
 import { PushStatusBanner } from "../../components/PushStatusBanner";
@@ -33,6 +34,8 @@ export function AdminMoreScreen({ navigation }: Props) {
   const warned = strikeAlerts.data?.length ?? 0;
   const payCounts = useQuery({ queryKey: ["admin", "job-payments", "counts"], queryFn: adminPaymentCounts, staleTime: 60_000 });
   const disputed = payCounts.data?.disputed ?? 0;
+  const scheduleCounts = useQuery({ queryKey: ["admin", "schedules", "counts"], queryFn: adminScheduleCounts, staleTime: 60_000 });
+  const scheduleIssues = scheduleCounts.data?.openIssues ?? 0;
 
   const logout = () => {
     void unregisterForPush();
@@ -58,6 +61,9 @@ export function AdminMoreScreen({ navigation }: Props) {
       <View style={styles.box}>
         <Text style={styles.group}>{tr("RECORDS")}</Text>
         <MenuRow icon="chart" title={tr("Day summary")} sub={tr("Yesterday's numbers and where workers were short")} onPress={() => navigation.navigate("AdminDaily")} />
+        <MenuRow icon="calendar" title={tr("Scheduled jobs")} sub={tr("Booked for later: prices, visits, late / missed, worker cancels")}
+          badge={scheduleIssues > 0 ? tr("{n} to handle", { n: scheduleIssues }) : undefined}
+          onPress={() => navigation.navigate("AdminSchedules")} />
         <MenuRow icon="alert" title={tr("SOS alerts")} sub={tr("Customer and worker emergencies")} onPress={() => navigation.navigate("AdminSafety")} />
         <MenuRow icon="list" title={tr("All bookings")} sub={tr("Status, dispatch rings, who was invited")} onPress={() => navigation.navigate("AdminBookings")} />
         <MenuRow icon="rupee" title={tr("Job payments")} sub={tr("Paid directly to workers – both answers, disputes")}
@@ -77,6 +83,7 @@ export function AdminMoreScreen({ navigation }: Props) {
 
       <View style={styles.box}>
         <Text style={styles.group}>{tr("SETTINGS")}</Text>
+        <MenuRow icon="calendar" title={tr("Scheduled jobs – settings")} sub={tr("Master switch, quote times, repeat types, late and cancel rules")} onPress={() => navigation.navigate("AdminScheduleSettings")} />
         <MenuRow icon="pin" title={tr("Live map")} sub={tr("Workers online, live bookings, searches and “No worker” by area")} onPress={() => navigation.navigate("AdminLiveMap")} />
         <MenuRow icon="pin" title={tr("Launch areas")} sub={tr("Poonamallee areas – Live / Recruiting / Paused, map")} onPress={() => navigation.navigate("AdminAreas")} />
         <MenuRow icon="clock" title={tr("Dispatch settings")} sub={tr("Tier time, rings, location rules")} onPress={() => navigation.navigate("AdminDispatchSettings")} />

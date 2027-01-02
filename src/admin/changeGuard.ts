@@ -76,6 +76,7 @@ const RULES: Rule[] = [
   { method: "post", pattern: /^\/api\/admin\/areas$/, screen: "Launch areas", setting: (_m, b) => `New area ${String(b.name ?? "")}`.trim() },
   { method: "put", pattern: /^\/api\/admin\/areas\/(\d+)$/, screen: "Launch areas", setting: (_m, b) => `Area ${String(b.name ?? "")}`.trim() },
   { method: "post", pattern: /^\/api\/admin\/areas\/(\d+)\/status$/, screen: "Launch areas", setting: () => "Area status" },
+  { method: "put", pattern: /^\/api\/admin\/schedules\/areas\/(\d+)$/, screen: "Scheduled jobs", setting: () => "📅 area" },
   { method: "post", pattern: /^\/api\/admin\/admins$/, screen: "Admins", setting: (_m, b) => `Add admin ${String(b.fullName ?? "")}`.trim() },
   { method: "post", pattern: /^\/api\/admin\/admins\/(\d+)\/(activate|deactivate)$/, screen: "Admins", setting: (m) => (m[2] === "activate" ? "Turn admin on" : "Turn admin off") },
   { method: "post", pattern: /^\/api\/admin\/admins\/(\d+)\/make-main$/, screen: "Admins", setting: () => "Main admin" },

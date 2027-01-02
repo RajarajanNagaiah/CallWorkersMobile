@@ -948,7 +948,7 @@ export interface AdminSafetyDetail extends AdminSafetyItem {
 export interface DispatchSettingItem {
   key: string;
   /** DISPATCH or PRICING (the Job details & pricing screen). Older APIs send nothing = DISPATCH. */
-  group?: "DISPATCH" | "PRICING" | "PRICE_LOCK" | "AREAS" | "PAYMENTS" | "WORKERS";
+  group?: "DISPATCH" | "PRICING" | "PRICE_LOCK" | "AREAS" | "PAYMENTS" | "WORKERS" | "SCHEDULE";
   description: string;
   unit: string;
   min: number;
@@ -1034,6 +1034,14 @@ export interface JobSettings {
   bargainMaxPercent: number;
   visitChargeEnabled: boolean;
   priceChangeEnabled: boolean;
+  /** Scheduled jobs (older servers: missing = off). */
+  scheduleEnabled?: boolean;
+  scheduleMinLeadHours?: number;
+  scheduleMaxDaysAhead?: number;
+  scheduleRepeats?: RepeatKind[];
+  scheduleMaxVisits?: number;
+  scheduleDetailsRequired?: boolean;
+  scheduleFreeCancelHours?: number;
 }
 
 export interface AttachmentInfo {
@@ -1711,4 +1719,233 @@ export interface DailySummary {
   errors: number;
   sos: number;
   table: AdminTable;
+}
+
+// ---------------------------------------------------------------- scheduled jobs (2027-01-01)
+export type RepeatKind = "ONCE" | "DAILY" | "WEEKLY" | "MONTHLY" | "QUARTERLY" | "HALF_YEARLY" | "YEARLY";
+export type ScheduleStatus = "QUOTING" | "NO_QUOTES" | "CONFIRMED" | "PAUSED" | "COMPLETED" | "CANCELLED" | "EXPIRED";
+
+export interface CreateScheduleRequest {
+  categoryId: number;
+  latitude: number;
+  longitude: number;
+  placeLabel?: string;
+  description: string;
+  budgetAmount?: number;
+  repeatKind: RepeatKind;
+  /** WEEKLY: Sunday = 1 … Saturday = 64. */
+  repeatDays?: number;
+  /** yyyy-MM-dd (IST). */
+  startDate: string;
+  /** HH:mm (IST). */
+  slotStart: string;
+  slotEnd: string;
+  visitCount?: number;
+  endDate?: string;
+  idempotencyKey: string;
+}
+
+export interface ScheduleSummary {
+  seriesId: number;
+  categoryId: number;
+  category: string;
+  area: string | null;
+  placeLabel: string | null;
+  description: string;
+  budgetAmount: number | null;
+  repeatKind: RepeatKind;
+  repeatDays: number | null;
+  startDate: string;
+  slotStart: string;
+  slotEnd: string;
+  totalVisits: number;
+  doneVisits: number;
+  nextVisitDate: string | null;
+  status: ScheduleStatus | string;
+  quotesCloseAt: string;
+  invitedWorkers: number;
+  quotes: number;
+  chosenWorkerId: number | null;
+  chosenWorkerName: string | null;
+  pricePerVisit: number | null;
+  createdAt: string;
+}
+
+export interface ScheduleVisit {
+  visitId: number;
+  visitNo: number;
+  date: string;
+  slotStart: string;
+  slotEnd: string;
+  status: string;
+  bookingId: number | null;
+}
+
+export interface ScheduleChange {
+  changeId: number;
+  visitId: number;
+  visitNo: number;
+  oldDate: string;
+  oldSlotStart: string;
+  oldSlotEnd: string;
+  newDate: string;
+  newSlotStart: string;
+  newSlotEnd: string;
+  askedBy: "CUSTOMER" | "WORKER";
+  message: string | null;
+  answerBy: string;
+  /** I am the one who must answer. */
+  mineToAnswer: boolean;
+}
+
+export interface ScheduleDetail extends ScheduleSummary {
+  visits: ScheduleVisit[];
+  canCancel: boolean;
+  /** Open "move this visit" asks (step 6). */
+  changes?: ScheduleChange[];
+  /** A confirmed job: visits can be skipped / moved. */
+  canManage?: boolean;
+  freeCancelHours?: number;
+}
+
+export interface WorkerScheduleItem {
+  seriesId: number;
+  category: string;
+  area: string | null;
+  distanceKm: number;
+  description: string;
+  budgetAmount: number | null;
+  repeatKind: RepeatKind;
+  repeatDays: number | null;
+  startDate: string;
+  slotStart: string;
+  slotEnd: string;
+  totalVisits: number;
+  status: ScheduleStatus | string;
+  quotesCloseAt: string;
+  /** Prices can still be sent or changed. */
+  open: boolean;
+  /** How many workers sent a price (not their prices). */
+  quotes: number;
+  seen: boolean;
+  declined: boolean;
+  myPrice: number | null;
+  myMessage: string | null;
+  myQuoteStatus: "SENT" | "CHOSEN" | "NOT_CHOSEN" | "WITHDRAWN" | "EXPIRED" | null;
+  invitedAt: string;
+  /** Read-only: another worker was chosen, or the request closed. Details are not sent then. */
+  locked?: "ALREADY_BOOKED" | "CLOSED" | null;
+}
+
+export interface WorkerScheduleDetail extends WorkerScheduleItem {
+  visits: ScheduleVisit[];
+  changes?: ScheduleChange[];
+  /** I am the chosen worker of a confirmed job. */
+  canManage?: boolean;
+  /** Dropping a visit this close to it gives a strike (0 = never). */
+  strikeHours?: number;
+}
+
+export interface ScheduleQuote {
+  quoteId: number;
+  workerId: number;
+  name: string;
+  averageRating: number | null;
+  ratings: number;
+  jobsDone: number;
+  experienceYears: number | null;
+  distanceKm: number;
+  pricePerVisit: number;
+  total: number;
+  message: string | null;
+  status: "SENT" | "CHOSEN";
+  /** "Lowest price", "Top rated", "Nearest". */
+  tags: string[];
+  sentAt: string;
+}
+
+export interface ScheduleQuotes {
+  seriesId: number;
+  status: string;
+  totalVisits: number;
+  canChoose: boolean;
+  received: number;
+  shown: number;
+  quotes: ScheduleQuote[];
+}
+
+// ---------------------------------------------------------------- admin: scheduled jobs (step 7)
+export interface AdminScheduleRow {
+  seriesId: number;
+  customer: string;
+  customerMobile: string;
+  category: string;
+  area: string | null;
+  repeatKind: string;
+  totalVisits: number;
+  doneVisits: number;
+  nextVisitDate: string | null;
+  slotStart: string;
+  slotEnd: string;
+  status: string;
+  workerId: number | null;
+  worker: string | null;
+  pricePerVisit: number | null;
+  invited: number;
+  quotes: number;
+  openIssues: number;
+  createdAt: string;
+}
+
+export interface AdminScheduleEvent {
+  eventId: number;
+  seriesId: number;
+  visitId: number | null;
+  visitNo: number | null;
+  kind: string;
+  actorRole: string;
+  actor: string | null;
+  detail: string | null;
+  needsAction: boolean;
+  resolvedAt: string | null;
+  resolvedBy: string | null;
+  createdAt: string;
+  category: string | null;
+}
+
+export interface AdminScheduleDetail {
+  summary: AdminScheduleRow;
+  description: string;
+  budgetAmount: number | null;
+  cancelledBy: string | null;
+  cancelReason: string | null;
+  visits: ScheduleVisit[];
+  quotes: { workerId: number; worker: string; pricePerVisit: number; status: string; distanceKm: number; message: string | null }[];
+  events: AdminScheduleEvent[];
+  canCancel: boolean;
+}
+
+export interface AdminScheduleCounts {
+  ready: boolean;
+  enabled: boolean;
+  quoting: number;
+  confirmed: number;
+  visitsToday: number;
+  openIssues: number;
+}
+
+// ---------------------------------------------------------------- 🔔 inbox (2027-01-01)
+export type InboxLane = "NOW" | "PLAN";
+export interface InboxItem {
+  notificationId: number;
+  lane: InboxLane;
+  eventType: string;
+  title: string;
+  body: string;
+  bookingId: number | null;
+  seriesId: number | null;
+  /** OPEN, or for a worker's plan-ahead request ALREADY_BOOKED / CLOSED (read-only). */
+  state: "OPEN" | "ALREADY_BOOKED" | "CLOSED";
+  canOpen: boolean;
+  createdAt: string;
 }

@@ -8,9 +8,9 @@ import { tr } from "../../i18n";
 /** Promise wrapper around a two-button Alert. */
 export const confirm = (title: string, message: string, ok: string, destructive = false) =>
   new Promise<boolean>((resolve) =>
-    Alert.alert(title, message, [
-      { text: "Cancel", style: "cancel", onPress: () => resolve(false) },
-      { text: ok, style: destructive ? "destructive" : "default", onPress: () => resolve(true) }
+    Alert.alert(tr(title), tr(message), [
+      { text: tr("Cancel"), style: "cancel", onPress: () => resolve(false) },
+      { text: tr(ok), style: destructive ? "destructive" : "default", onPress: () => resolve(true) }
     ], { cancelable: true, onDismiss: () => resolve(false) })
   );
 
@@ -27,7 +27,7 @@ export function Chip({ text, tone }: { text: string; tone: Tone }) {
   const styles = useStyles();
   const { colors } = useTheme();
   const t = tones(colors)[tone];
-  return <Text style={[styles.chip, { backgroundColor: t.bg, color: t.fg }]}>{text}</Text>;
+  return <Text style={[styles.chip, { backgroundColor: t.bg, color: t.fg }]}>{tr(text)}</Text>;
 }
 
 /** The one label an admin needs first: approval state (suspension wins). */

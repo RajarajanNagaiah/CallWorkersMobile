@@ -105,7 +105,7 @@ export function AdminUsersScreen() {
       </ListBox>
       <View style={styles.noteRow}>
         <Text style={[styles.note, styles.flex]}>
-          {main.data ? `Main admin: ${main.data.fullName ?? main.data.mobileNumber}. ` : ""}{tr("A new admin logs in with an OTP to their own mobile. You cannot deactivate yourself or the last active admin.")}</Text>
+          {main.data ? `${tr("Main admin")}: ${main.data.fullName ?? main.data.mobileNumber}. ` : ""}{tr("A new admin logs in with an OTP to their own mobile. You cannot deactivate yourself or the last active admin.")}</Text>
         <InfoTip tip={{
           title: "Main admin",
           what: "One admin is the Main admin. They get a notification when another admin changes a setting.",

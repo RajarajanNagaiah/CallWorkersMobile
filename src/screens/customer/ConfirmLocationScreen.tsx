@@ -45,6 +45,10 @@ export function ConfirmLocationScreen({ navigation }: Props) {
   const jobSettings = useJobSettings();
   const js = jobSettings.data;
   const jobDetailsOn = js?.jobDetailsEnabled ?? false;
+  // Scheduled jobs (2027-01-01): "Now" searches at once; "Later" books a day and time and asks workers for prices.
+  const scheduleOn = !!js?.scheduleEnabled;
+  const [later, setLater] = useState(false);
+  const isLater = scheduleOn && later;
   const [gpsBusy, setGpsBusy] = useState(false);
   const [placeOpen, setPlaceOpen] = useState(false);
   const [gpsError, setGpsError] = useState<LocationError | null>(null);
@@ -118,6 +122,7 @@ export function ConfirmLocationScreen({ navigation }: Props) {
   const needDescription = jobDetailsOn && !!js?.descriptionRequired && !notes.trim() && !voiceDone;
   const uploading = draftBusy(draft);
   const canFind = !!location && !areaClosed && !gpsTooInaccurate && !gpsTooOld && !notesTooLong && !needPhotos && !needDescription && !uploading;
+  const canSchedule = !!location && !areaClosed && !gpsTooInaccurate;
 
   const submit = () => {
     if (!location || !canFind) return;
@@ -133,7 +138,18 @@ export function ConfirmLocationScreen({ navigation }: Props) {
   const unpaidId = find.error?.code === "PAYMENT_PENDING" && typeof (find.error.data as { bookingId?: unknown } | null)?.bookingId === "number"
     ? (find.error.data as { bookingId: number }).bookingId : null;
 
-  const findButton = (
+  const findButton = isLater ? (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !canSchedule }}
+      disabled={!canSchedule}
+      onPress={() => navigation.navigate("ScheduleRequest", notes.trim() ? { notes: notes.trim() } : undefined)}
+      style={({ pressed }) => [styles.findBtn, !canSchedule && styles.dim, pressed && styles.pressed]}
+    >
+      <Text style={styles.findText}>{tr("Choose day & time")}</Text>
+      <Icon name="arrowRight" size={20} color={colors.onAccent} strokeWidth={2.4} />
+    </Pressable>
+  ) : (
     <>
       {location && (needPhotos || needDescription || uploading) ? (
         <Text style={styles.footHint} accessibilityLiveRegion="polite">
@@ -163,6 +179,17 @@ export function ConfirmLocationScreen({ navigation }: Props) {
         <ServiceChip name={category.categoryName} />
         <Button title={tr("Change service")} variant="link" onPress={() => navigation.navigate("SelectCategory")} style={styles.linkBtn} />
       </View>
+
+      {scheduleOn && !preferred ? (
+        <View style={styles.whenRow} accessibilityRole="tablist">
+          {[false, true].map((v) => (
+            <Pressable key={String(v)} accessibilityRole="tab" accessibilityState={{ selected: later === v }} onPress={() => setLater(v)}
+              style={({ pressed }) => [styles.whenBtn, later === v && styles.whenOn, pressed && styles.pressed]}>
+              <Text style={[styles.whenText, later === v && styles.whenTextOn]}>{v ? `📅 ${tr("Later")}` : `⚡ ${tr("Now")}`}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
 
       {preferred ? (
         // Same worker again (2026-12-31): he alone gets the job first, then anyone nearby.
@@ -214,7 +241,7 @@ export function ConfirmLocationScreen({ navigation }: Props) {
       {jobDetailsOn && js?.voiceToTextEnabled ? (
         <SpeakToText compact onText={(t) => setNotes((n) => (n.trim() ? `${n.trim()} ${t}` : t))} />
       ) : null}
-      {jobDetailsOn && js ? <JobDetailsEditor compact settings={js} draft={draft} setDraft={setDraft} /> : null}
+      {jobDetailsOn && js && !isLater ? <JobDetailsEditor compact settings={js} draft={draft} setDraft={setDraft} /> : null}
 
       {!areaClosed ? <PriceGuideLine categoryId={category.categoryId} latitude={location?.latitude} longitude={location?.longitude} /> : null}
 
@@ -279,6 +306,11 @@ function errorText(error: ApiError) {
 
 const useStyles = makeStyles((c) => ({
   flex: { flex: 1, minWidth: 0 },
+  whenRow: { flexDirection: "row", gap: 6, padding: 4, borderRadius: 16, backgroundColor: c.surfaceAlt, marginBottom: 12 },
+  whenBtn: { flex: 1, minHeight: 44, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  whenOn: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.border },
+  whenText: { fontFamily: fonts.bold, fontSize: 15, color: c.muted },
+  whenTextOn: { color: c.text },
   sameRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 14, backgroundColor: c.chipBg },
   sameText: { flex: 1, fontFamily: fonts.bold, fontSize: 13, color: c.chipInk },
   serviceRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 8 },
