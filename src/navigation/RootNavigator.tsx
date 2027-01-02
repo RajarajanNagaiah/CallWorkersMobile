@@ -42,6 +42,9 @@ import { AdminAreasScreen } from "../screens/admin/AdminAreasScreen";
 import { AdminLiveMapScreen } from "../screens/admin/AdminLiveMapScreen";
 import { AdminChangeLogScreen } from "../screens/admin/AdminChangeLogScreen";
 import { AdminDailyScreen } from "../screens/admin/AdminDailyScreen";
+import { AdminScheduleSettingsScreen } from "../screens/admin/AdminScheduleSettingsScreen";
+import { AdminIncomeScreen, AdminPlanFunnelScreen, AdminPlanUpcomingScreen } from "../screens/admin/AdminPlanScreens";
+import { AdminScheduleDetailScreen, AdminSchedulesScreen } from "../screens/admin/AdminSchedulesScreen";
 import { WorkerEarningsScreen } from "../screens/worker/WorkerEarningsScreen";
 import { WorkerAlertsScreen } from "../screens/worker/WorkerAlertsScreen";
 import { AdminPaymentsScreen } from "../screens/admin/AdminPaymentsScreen";
@@ -53,6 +56,11 @@ import { MyServicesScreen } from "../screens/worker/MyServicesScreen";
 import { JobHistoryScreen } from "../screens/worker/JobHistoryScreen";
 import { MyBookingsScreen } from "../screens/customer/MyBookingsScreen";
 import { SameWorkerScreen } from "../screens/customer/SameWorkerScreen";
+import { MySchedulesScreen, ScheduleDetailScreen, ScheduleRequestScreen } from "../screens/customer/ScheduleScreens";
+import { WorkerScheduleDetailScreen, WorkerSchedulesScreen } from "../screens/worker/WorkerScheduleScreens";
+import { InboxScreen } from "../screens/InboxScreen";
+import { ScheduleChatScreen } from "../screens/ScheduleChatScreen";
+import { WorkerPlansScreen } from "../screens/worker/WorkerPlansScreen";
 import { WorkerHomeScreen } from "../screens/worker/WorkerHomeScreen";
 import { useAuthStore } from "../store/authStore";
 import { useSettingsStore } from "../store/settingsStore";
@@ -125,6 +133,11 @@ export function RootNavigator() {
           <CustomerStack.Screen name="CustomerHome" component={CustomerHomeScreen} options={{ title: "MaasilV", ...noHeader }} />
           <CustomerStack.Screen name="MyBookings" component={MyBookingsScreen} options={{ title: tr("My bookings") }} />
           <CustomerStack.Screen name="SameWorker" component={SameWorkerScreen} options={{ title: tr("Same worker again") }} />
+          <CustomerStack.Screen name="ScheduleRequest" component={ScheduleRequestScreen} options={{ title: tr("Book for later") }} />
+          <CustomerStack.Screen name="MySchedules" component={MySchedulesScreen} options={{ title: tr("Scheduled jobs") }} />
+          <CustomerStack.Screen name="ScheduleDetail" component={ScheduleDetailScreen} options={{ title: tr("Scheduled job") }} />
+          <CustomerStack.Screen name="Inbox" component={InboxScreen} options={{ title: tr("Inbox") }} />
+          <CustomerStack.Screen name="ScheduleChat" component={ScheduleChatScreen} options={{ title: `💬 ${tr("Messages")}` }} />
           <CustomerStack.Screen name="SelectCategory" component={SelectCategoryScreen} options={{ title: tr("Choose a service") }} />
           <CustomerStack.Screen name="ConfirmLocation" component={ConfirmLocationScreen} options={{ title: tr("Service location") }} />
           {mapsEnabled ? (
@@ -171,6 +184,12 @@ export function RootNavigator() {
           <AdminStack.Screen name="AdminLiveMap" component={AdminLiveMapScreen} options={{ title: tr("Live map") }} />
           <AdminStack.Screen name="AdminChangeLog" component={AdminChangeLogScreen} options={{ title: tr("Settings change log") }} />
           <AdminStack.Screen name="AdminDaily" component={AdminDailyScreen} options={{ title: tr("Day summary") }} />
+          <AdminStack.Screen name="AdminScheduleSettings" component={AdminScheduleSettingsScreen} options={{ title: tr("Scheduled jobs – settings") }} />
+          <AdminStack.Screen name="AdminSchedules" component={AdminSchedulesScreen} options={{ title: tr("Scheduled jobs") }} />
+          <AdminStack.Screen name="AdminPlanFunnel" component={AdminPlanFunnelScreen} options={{ title: `📉 ${tr("Where do we lose them?")}` }} />
+          <AdminStack.Screen name="AdminPlanUpcoming" component={AdminPlanUpcomingScreen} options={{ title: `🔭 ${tr("Coming up")}` }} />
+          <AdminStack.Screen name="AdminIncome" component={AdminIncomeScreen} options={{ title: `💰 ${tr("Income ⚡ / 📅")}` }} />
+          <AdminStack.Screen name="AdminScheduleDetail" component={AdminScheduleDetailScreen} options={{ title: tr("Scheduled job") }} />
           <AdminStack.Screen name="AdminStrikes" component={AdminStrikesScreen} options={{ title: tr("Strikes & reports") }} />
           <AdminStack.Screen name="ServerSettings" component={ServerSettingsScreen} options={{ title: tr("Server settings") }} />
         </AdminStack.Navigator>
@@ -184,6 +203,11 @@ export function RootNavigator() {
           <WorkerStack.Screen name="WorkerProfile" component={WorkerProfileScreen} options={{ title: tr("My profile") }} />
           <WorkerStack.Screen name="WorkerPayments" component={WorkerPaymentsScreen} options={{ title: tr("Payments & UPI") }} />
           <WorkerStack.Screen name="WorkerEarnings" component={WorkerEarningsScreen} options={{ title: tr("My earnings") }} />
+          <WorkerStack.Screen name="WorkerSchedules" component={WorkerSchedulesScreen} options={{ title: tr("Scheduled jobs") }} />
+          <WorkerStack.Screen name="WorkerScheduleDetail" component={WorkerScheduleDetailScreen} options={{ title: tr("Scheduled job") }} />
+          <WorkerStack.Screen name="Inbox" component={InboxScreen} options={{ title: tr("Inbox") }} />
+          <WorkerStack.Screen name="ScheduleChat" component={ScheduleChatScreen} options={{ title: `💬 ${tr("Messages")}` }} />
+          <WorkerStack.Screen name="WorkerPlans" component={WorkerPlansScreen} options={{ title: tr("My plans") }} />
           <WorkerStack.Screen name="ServerSettings" component={ServerSettingsScreen} options={{ title: tr("Server settings") }} />
         </WorkerStack.Navigator>
       )}

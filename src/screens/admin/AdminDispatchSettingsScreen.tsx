@@ -164,9 +164,9 @@ export function AdminDispatchSettingsScreen() {
               <ListRow
                 key={s.key}
                 first={i === 0}
-                title={l.title}
+                title={tr(l.title)}
                 titleRight={<InfoTip tip={tipFor(s)} onChange={() => open(s)} />}
-                sub={`${s.min}–${s.max}${l.unit && l.unit !== "workers" ? ` ${l.unit}` : ""} · default ${show(s.defaultValue, l.unit)}${changed && s.updatedByName ? ` · by ${s.updatedByName}` : ""}`}
+                sub={`${s.min}–${s.max}${l.unit && l.unit !== "workers" ? ` ${l.unit}` : ""} · ${tr("default")} ${show(s.defaultValue, l.unit)}${changed && s.updatedByName ? ` · ${tr("by")} ${s.updatedByName}` : ""}`}
                 right={
                   <View style={styles.right}>
                     <Text style={[styles.value, changed && styles.valueChanged]}>{show(s.effectiveValue, l.unit)}</Text>
@@ -214,7 +214,7 @@ export function AdminDispatchSettingsScreen() {
                 <ListRow
                   key={h.historyId}
                   first={i === 0}
-                  title={`${LABELS[h.key]?.title ?? h.key}: ${h.oldValue ?? tr("default")} → ${h.newValue ?? tr("default")}`}
+                  title={`${tr(LABELS[h.key]?.title ?? h.key)}: ${h.oldValue ?? tr("default")} → ${h.newValue ?? tr("default")}`}
                   sub={`${fmtTime(new Date(h.changedAt))} · ${h.changedByName ?? tr("admin")} · ${h.reason}`}
                 />
               ))}

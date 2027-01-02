@@ -1,6 +1,6 @@
 import * as Location from "expo-location";
 import { useEffect, useState, type ReactNode } from "react";
-import { AccessibilityInfo, Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { AccessibilityInfo, Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, Text, ToastAndroid, useWindowDimensions, View } from "react-native";
 import MapView, { Marker, PROVIDER_GOOGLE } from "react-native-maps";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -34,6 +34,11 @@ export function WorkerMapHome({
   onAlerts,
   onPayments,
   onEarnings,
+  onSchedules,
+  onPlans,
+  schedulesNew = 0,
+  onInbox,
+  inboxNew = 0,
   onProfile,
   onLogout
 }: {
@@ -57,6 +62,14 @@ export function WorkerMapHome({
   onAlerts: () => void;
   onPayments: () => void;
   onEarnings: () => void;
+  /** Scheduled jobs (2027-01-01): shown only while the admin switch is on. */
+  onSchedules?: () => void;
+  onPlans?: () => void;
+  /** 🔔 inbox and its unread count. */
+  onInbox?: () => void;
+  inboxNew?: number;
+  /** Open requests not opened yet (dot on the icon). */
+  schedulesNew?: number;
   onProfile: () => void;
   onLogout: () => void;
 }) {
@@ -170,7 +183,16 @@ export function WorkerMapHome({
               <LinkButton icon="wrench" label={tr("My services")} onPress={onServices} />
               <LinkButton icon="bell" label={tr("Job alert check")} onPress={onAlerts} />
               <LinkButton icon="rupee" label={tr("Payments")} onPress={onPayments} />
+              {onInbox ? (
+                <LinkButton icon="bell" onPress={onInbox} dot={inboxNew > 0}
+                  label={inboxNew > 0 ? tr("Inbox, {n} new", { n: inboxNew }) : tr("Inbox")} />
+              ) : null}
               <LinkButton icon="chart" label={tr("My earnings")} onPress={onEarnings} />
+              {onSchedules ? (
+                <LinkButton icon="calendar" onPress={onSchedules} dot={schedulesNew > 0}
+                  label={schedulesNew > 0 ? tr("Scheduled jobs ({n} new)", { n: schedulesNew }) : tr("Scheduled jobs")} />
+              ) : null}
+              {onPlans ? <LinkButton icon="calendar" label={tr("My plans")} onPress={onPlans} /> : null}
               <LinkButton icon="user" label={tr("Profile")} onPress={onProfile} />
               <LinkButton icon="logout" label={tr("Log out")} onPress={onLogout} danger />
             </View>
@@ -245,13 +267,23 @@ function Stat({ value, label }: { value: string; label: string }) {
   );
 }
 
-function LinkButton({ icon, label, onPress, danger }: { icon: IconName; label: string; onPress: () => void; danger?: boolean }) {
+/**
+ * Icon-only menu button (2027-01-01): seven labels in one row did not line up (worse in Tamil), so the row shows icons
+ * of the same size only. The name is still read out by TalkBack, and a long press shows it.
+ */
+function LinkButton({ icon, label, onPress, danger, dot }: { icon: IconName; label: string; onPress: () => void; danger?: boolean; dot?: boolean }) {
   const styles = useStyles();
   const { colors } = useTheme();
+  const showName = () => {
+    if (Platform.OS === "android") ToastAndroid.show(label, ToastAndroid.SHORT);
+    else void AccessibilityInfo.announceForAccessibility(label);
+  };
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.link, pressed && styles.linkPressed]}>
-      <Icon name={icon} size={20} color={danger ? colors.danger : colors.text} />
-      <Text style={[styles.linkText, danger && { color: colors.danger }]}>{label}</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={tr("Long press shows the name")}
+      onPress={onPress} onLongPress={showName} hitSlop={4}
+      style={({ pressed }) => [styles.link, danger && styles.linkDanger, pressed && styles.linkPressed]}>
+      <Icon name={icon} size={22} color={danger ? colors.danger : colors.text} />
+      {dot ? <View style={styles.linkDot} /> : null}
     </Pressable>
   );
 }
@@ -370,19 +402,20 @@ const useStyles = makeStyles((c) => ({
   },
   offlinePressed: { backgroundColor: c.errorBg },
   offlineText: { fontFamily: fonts.extrabold, fontSize: 16, color: c.danger },
-  links: { flexDirection: "row", gap: 8 },
+  links: { flexDirection: "row", justifyContent: "space-between", gap: 6 },
+  linkDot: { position: "absolute", top: 6, right: 6, width: 9, height: 9, borderRadius: 5, backgroundColor: c.danger },
   link: {
     flex: 1,
-    minHeight: 64,
+    maxWidth: 52,
+    aspectRatio: 1,
     alignItems: "center",
     justifyContent: "center",
-    gap: 4,
     borderRadius: 16,
     backgroundColor: c.surfaceAlt,
     borderWidth: 1,
     borderColor: c.border
   },
+  linkDanger: { backgroundColor: c.errorBg, borderColor: c.errorBg },
   linkPressed: { backgroundColor: c.chipBg },
-  linkText: { fontFamily: fonts.bold, fontSize: 12, color: c.text },
   live: { fontFamily: fonts.regular, fontSize: 11, color: c.muted, textAlign: "center" }
 }));

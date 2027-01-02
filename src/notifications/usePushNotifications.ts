@@ -20,18 +20,30 @@ export function usePushNotifications(role: Role | null, userId: number | null) {
   const refetchFor = useEffectEvent((data: PushData) => {
     if (role === "WORKER") void queryClient.invalidateQueries({ queryKey: ["worker"] });
     if (role === "CUSTOMER" || data.bookingId) void queryClient.invalidateQueries({ queryKey: ["booking"] });
+    if (data.seriesId) { void queryClient.invalidateQueries({ queryKey: ["schedules"] }); void queryClient.invalidateQueries({ queryKey: ["chat"] }); }
+    void queryClient.invalidateQueries({ queryKey: ["inbox"] });
     if (role === "ADMIN") void queryClient.invalidateQueries({ queryKey: ["admin"] });
   });
 
   const open = useEffectEvent((data: PushData) => {
     refetchFor(data);
     if (!navigationRef.isReady()) return;
-    if (role === "CUSTOMER" && data.bookingId && Number(data.bookingId) > 0) {
+    if ((role === "CUSTOMER" || role === "WORKER") && data.screen === "chat" && Number(data.seriesId) > 0) {
+      navigationRef.navigate("ScheduleChat", { seriesId: Number(data.seriesId), role: role === "CUSTOMER" ? "customer" : "worker" });
+    } else if (role === "WORKER" && data.screen === "schedules") {
+      navigationRef.navigate("WorkerSchedules");
+    } else if (role === "CUSTOMER" && data.screen === "schedule" && Number(data.seriesId) > 0) {
+      navigationRef.navigate("ScheduleDetail", { seriesId: Number(data.seriesId) });
+    } else if (role === "CUSTOMER" && data.bookingId && Number(data.bookingId) > 0) {
       navigationRef.navigate("BookingProgress", { bookingId: Number(data.bookingId) });
     } else if (role === "ADMIN" && data.type === "SOS_RAISED" && Number(data.incidentId) > 0) {
       navigationRef.navigate("AdminSos", { incidentId: Number(data.incidentId) });
     } else if (role === "ADMIN" && data.type === "DAILY_SUMMARY") {
       navigationRef.navigate("AdminDaily", data.date ? { date: data.date } : undefined);
+    } else if (role === "WORKER" && data.screen === "plans") {
+      navigationRef.navigate("WorkerPlans");
+    } else if (role === "WORKER" && data.screen === "schedule" && Number(data.seriesId) > 0) {
+      navigationRef.navigate("WorkerScheduleDetail", { seriesId: Number(data.seriesId) });
     } else if (role === "WORKER") {
       // Invitations, the current job and payments are all on the worker home. Worker tools (2026-12-31):
       // "people near you are searching" opens its popup; "we can't see your location" opens the phone setup guide.

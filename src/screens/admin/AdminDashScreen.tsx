@@ -14,6 +14,8 @@ import { useRealtimeConnection, useServerEvent } from "../../realtime/useRealtim
 import { fonts, makeStyles, useTheme } from "../../theme";
 import { Chip } from "./adminUi";
 import { AdminTabBar, LinkText, SectionTitle, StatTile, rupees, useNow } from "./adminKit";
+import { AdminViewSwitch, MoneyBar, PlanDashBlock } from "./AdminPlanScreens";
+import { useSettingsStore } from "../../store/settingsStore";
 import { tr } from "../../i18n";
 import { DashListPopup } from "./DashListPopup";
 
@@ -46,6 +48,9 @@ export function AdminDashScreen({ navigation }: Props) {
   useServerEvent("DispatchMonitor", refresh);
   useServerEvent("SafetyAlert", refresh);
 
+  // Step 5: ⚡ now / 📅 plan ahead / both (default), remembered on this phone.
+  const view = useSettingsStore((st) => st.adminView);
+  const showNow = view !== "plan";
   if (dash.isPending) return <Loading text={tr("Loading dashboard…")} />;
   const d = dash.data;
   const today = d?.bookingsToday;
@@ -75,7 +80,10 @@ export function AdminDashScreen({ navigation }: Props) {
         </Pressable>
       ) : null}
 
-      {d ? (
+      <AdminViewSwitch />
+      {view === "plan" ? <PlanDashBlock /> : null}
+
+      {d && showNow ? (
         <>
           <View style={styles.grid}>
             {d.readyWorkers !== undefined ? (
@@ -97,6 +105,15 @@ export function AdminDashScreen({ navigation }: Props) {
         </>
       ) : null}
 
+      {view === "both" ? (
+        <>
+          <PlanDashBlock compact />
+          <MoneyBar />
+        </>
+      ) : null}
+
+      {showNow ? (
+      <>
       <LinkText text={`📅 ${tr("Yesterday's summary")} ›`} onPress={() => navigation.navigate("AdminDaily")} />
 
       <SectionTitle
@@ -167,6 +184,8 @@ export function AdminDashScreen({ navigation }: Props) {
       ) : null}
       {d?.monthAverageRating != null ? (
         <Text style={styles.empty}>{tr("Average rating this month: ★")}{" "}{d.monthAverageRating.toFixed(1)} ({d.monthRatings})</Text>
+      ) : null}
+      </>
       ) : null}
       {list ? <DashListPopup kind={list} onClose={() => setList(null)} /> : null}
     </HomeLayout>

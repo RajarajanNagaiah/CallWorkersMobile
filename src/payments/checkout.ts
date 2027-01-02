@@ -2,6 +2,7 @@ import RazorpayCheckout, { type PaymentErrorData } from "react-native-razorpay";
 
 import { ApiError } from "../api/client";
 import { createCategoryOrder, createSubscriptionOrder, simulateCheckout, verifyPayment } from "../api/payments";
+import { createPlanAheadOrder } from "../api/plans";
 import type { PaymentOrder } from "../api/types";
 import { isProductionBuild } from "../config/env";
 
@@ -83,3 +84,4 @@ export async function payOrder(order: PaymentOrder): Promise<PayOutcome> {
 
 export const paySubscription = async () => payOrder(await createSubscriptionOrder());
 export const payForCategory = async (categoryId: number) => payOrder(await createCategoryOrder(categoryId));
+export const payPlanAhead = async () => payOrder(await createPlanAheadOrder());

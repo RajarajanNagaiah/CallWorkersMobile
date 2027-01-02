@@ -34,6 +34,15 @@ interface SettingsState {
   setApiBaseUrlOverride: (url: string | null) => void;
   setThemeName: (name: "light" | "dark") => void;
   setAlertBatteryChecked: (v: boolean) => void;
+  /** 🔔 inbox: the newest notification id seen, per "userId:lane" (read / unread is kept on the phone). */
+  inboxSeen: Record<string, number>;
+  /** The "what the colours mean" card was shown once. */
+  colorLegendSeen: boolean;
+  /** Admin dashboard view: ⚡ now, 📅 plan ahead or both (default). */
+  adminView: "now" | "plan" | "both";
+  setAdminView: (v: "now" | "plan" | "both") => void;
+  setColorLegendSeen: (v: boolean) => void;
+  setInboxSeen: (key: string, id: number) => void;
 }
 
 export const useSettingsStore = create<SettingsState>()(
@@ -58,6 +67,12 @@ export const useSettingsStore = create<SettingsState>()(
       setThemeName: (name) => set({ themeName: name }),
       setAlertBatteryChecked: (v) => set({ alertBatteryChecked: v }),
       setAutostartChecked: (v) => set({ autostartChecked: v }),
+      inboxSeen: {},
+      colorLegendSeen: false,
+      adminView: "both",
+      setAdminView: (v) => set({ adminView: v }),
+      setColorLegendSeen: (v) => set({ colorLegendSeen: v }),
+      setInboxSeen: (key, id) => set((st) => (st.inboxSeen[key] === id ? st : { inboxSeen: { ...st.inboxSeen, [key]: id } })),
       setPhoneGuideDone: (v) => set({ phoneGuideDone: v })
     }),
     {
@@ -65,7 +80,7 @@ export const useSettingsStore = create<SettingsState>()(
       storage: createJSONStorage(() => secureStorage),
       partialize: (s) => ({
         apiBaseUrlOverride: s.apiBaseUrlOverride, themeName: s.themeName, alertBatteryChecked: s.alertBatteryChecked,
-        autostartChecked: s.autostartChecked, phoneGuideDone: s.phoneGuideDone,
+        autostartChecked: s.autostartChecked, phoneGuideDone: s.phoneGuideDone, inboxSeen: s.inboxSeen, colorLegendSeen: s.colorLegendSeen, adminView: s.adminView,
         language: s.language, languageChosen: s.languageChosen, accent: s.accent, textSize: s.textSize, fontStyle: s.fontStyle
       }),
       // Reactive flag (persist.hasHydrated() alone does not re-render the navigator). Also set on read errors.

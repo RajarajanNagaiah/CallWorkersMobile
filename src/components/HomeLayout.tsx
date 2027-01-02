@@ -19,7 +19,8 @@ export function HomeLayout({
   footer,
   refreshing,
   onRefresh,
-  tabs
+  tabs,
+  headerRight
 }: {
   title: string;
   subtitle?: string | null;
@@ -34,6 +35,8 @@ export function HomeLayout({
   onRefresh?: () => void;
   /** Bottom tab bar (admin), pinned under the scrolling content. */
   tabs?: ReactNode;
+  /** Small button(s) next to the day / night toggle (🔔 inbox, 2027-01-01). */
+  headerRight?: ReactNode;
 }) {
   const styles = useStyles();
   const { colors } = useTheme();
@@ -59,6 +62,7 @@ export function HomeLayout({
               {subtitle ? <Text style={styles.subtitle} numberOfLines={1}>{subtitle}</Text> : null}
             </View>
           </View>
+          {headerRight}
           <ThemeToggle />
         </View>
         <View style={styles.body}>{children}</View>

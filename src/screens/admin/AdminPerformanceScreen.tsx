@@ -65,9 +65,9 @@ export function AdminPerformanceScreen() {
             title={tr("Reset (measure again from now)")}
             variant="secondary"
             loading={reset.isPending}
-            onPress={() => Alert.alert("Reset API speed?", "Counts start again from now. Use it after a fix goes live.", [
-              { text: "Cancel", style: "cancel" },
-              { text: "Reset", style: "destructive", onPress: () => reset.mutate() }
+            onPress={() => Alert.alert(tr("Reset API speed?"), tr("Counts start again from now. Use it after a fix goes live."), [
+              { text: tr("Cancel"), style: "cancel" },
+              { text: tr("Reset"), style: "destructive", onPress: () => reset.mutate() }
             ])}
           />
         </>

@@ -109,7 +109,7 @@ function AreaCard({ area: a, busy, onStatus, onEdit }: { area: AdminArea; busy: 
           <Text style={styles.name}>{a.name}{a.nameTamil ? ` · ${a.nameTamil}` : ""}</Text>
           <Text style={styles.sub}>{a.pincode ? `${a.pincode} · ` : ""}{tr("radius")}{" "}{a.radiusKm} {tr("km")}{a.launchedAt ? ` · live since ${new Date(a.launchedAt).toLocaleDateString("en-IN")}` : ""}</Text>
         </View>
-        <Chip text={st.label} tone={st.tone} />
+        <Chip text={tr(st.label)} tone={st.tone} />
       </View>
       <View style={styles.stats}>
         <Stat value={a.onlineNow} label={tr("Online now")} strong />
@@ -125,7 +125,7 @@ function AreaCard({ area: a, busy, onStatus, onEdit }: { area: AdminArea; busy: 
           return (
             <Pressable key={s} accessibilityRole="radio" accessibilityState={{ checked: on, disabled: busy }} disabled={busy || on}
               onPress={() => onStatus(s)} style={[styles.segItem, on && { backgroundColor: colors.inverse }]}>
-              <Text style={[styles.segText, { color: on ? colors.onInverse : colors.muted }]}>{STATUS[s].label}</Text>
+              <Text style={[styles.segText, { color: on ? colors.onInverse : colors.muted }]}>{tr(STATUS[s].label)}</Text>
             </Pressable>
           );
         })}

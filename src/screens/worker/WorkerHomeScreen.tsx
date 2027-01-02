@@ -67,6 +67,9 @@ import { WorkerJobCard, WorkerJobScreen } from "./WorkerJobCard";
 import { WorkerPaymentCard } from "./WorkerPaymentCard";
 import { getWorkerPayments } from "../../api/jobPayments";
 import { tr } from "../../i18n";
+import { useJobSettings } from "../../components/JobDetails";
+import { getWorkerScheduleNewCount } from "../../api/schedules";
+import { useInboxUnread } from "../InboxScreen";
 
 type Props = NativeStackScreenProps<WorkerStackParamList, "WorkerHome">;
 
@@ -83,6 +86,15 @@ const AVAILABILITY_KEY = ["worker", "availability"] as const;
 export function WorkerHomeScreen({ navigation, route }: Props) {
   const styles = useStyles();
   const queryClient = useQueryClient();
+  // Scheduled jobs (2027-01-01): the menu icon shows only while the admin switch is on; a dot for unopened requests.
+  const scheduleOn = !!useJobSettings().data?.scheduleEnabled;
+  const inbox = useInboxUnread();
+  const scheduleNew = useQuery<number, ApiError>({
+    queryKey: ["worker", "schedules", "new-count"],
+    queryFn: getWorkerScheduleNewCount,
+    enabled: scheduleOn,
+    refetchInterval: 120_000
+  });
   const signOut = useAuthStore((s) => s.signOut);
   const setWorkerAccess = useAuthStore((s) => s.setWorkerAccess);
   const tracking = useTrackingStatus();
@@ -467,6 +479,11 @@ export function WorkerHomeScreen({ navigation, route }: Props) {
         onAlerts={() => navigation.navigate("WorkerAlerts")}
         onPayments={() => navigation.navigate("WorkerPayments")}
         onEarnings={() => navigation.navigate("WorkerEarnings")}
+        onSchedules={scheduleOn ? () => navigation.navigate("WorkerSchedules") : undefined}
+        onPlans={scheduleOn ? () => navigation.navigate("WorkerPlans") : undefined}
+        schedulesNew={scheduleNew.data ?? 0}
+        onInbox={() => navigation.navigate("Inbox")}
+        inboxNew={inbox.total}
         onProfile={() => navigation.navigate("WorkerProfile")}
         onLogout={() => void logout()}
       />
@@ -594,6 +611,7 @@ export function WorkerHomeScreen({ navigation, route }: Props) {
       ) : null}
       {ready ? <Button title={tr("Payments & UPI id")} variant="secondary" onPress={() => navigation.navigate("WorkerPayments")} /> : null}
       {ready ? <Button title={tr("My earnings")} variant="secondary" onPress={() => navigation.navigate("WorkerEarnings")} /> : null}
+      {a && scheduleOn ? <Button title={`📅 ${tr("My plans")}`} variant="secondary" onPress={() => navigation.navigate("WorkerPlans")} /> : null}
       {a ? (
         <Button title={tr("My profile")} variant="secondary" onPress={() => navigation.navigate("WorkerProfile")} />
       ) : null}

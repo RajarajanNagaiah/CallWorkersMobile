@@ -16,6 +16,8 @@ import type { Booking, Category, CustomerOpenPayments, CustomerProfile } from ".
 import { money } from "../../components/PriceLock";
 import { Icon, IconTile, serviceIcon } from "../../components/brand";
 import { HomeLayout, LogoutButton } from "../../components/HomeLayout";
+import { useJobSettings } from "../../components/JobDetails";
+import { InboxBell } from "../InboxScreen";
 import { PushStatusBanner } from "../../components/PushStatusBanner";
 import { Banner, Button, Loading, TextField } from "../../components/ui";
 import type { CustomerStackParamList } from "../../navigation/types";
@@ -39,6 +41,7 @@ const HOW_IT_WORKS = [
 export function CustomerHomeScreen({ navigation }: Props) {
   const styles = useStyles();
   const signOut = useAuthStore((s) => s.signOut);
+  const jobSettings = useJobSettings();
   const profile = useQuery<CustomerProfile, ApiError>({ queryKey: ["customer", "profile"], queryFn: getCustomerProfile });
   // A search or job that is still running (app restart, came back from another screen).
   const active = useQuery<Booking | null, ApiError>({ queryKey: ["booking", "active"], queryFn: getActiveBooking });
@@ -86,6 +89,7 @@ export function CustomerHomeScreen({ navigation }: Props) {
       title={name ? `Hello, ${name}` : tr("Hello")}
       subtitle={profile.data?.mobileNumber ? `+91 ${profile.data.mobileNumber}` : null}
       initial={name ?? "M"}
+      headerRight={<InboxBell onPress={() => navigation.navigate("Inbox")} />}
       refreshing={profile.isRefetching}
       onRefresh={() => {
         void profile.refetch();
@@ -138,6 +142,9 @@ export function CustomerHomeScreen({ navigation }: Props) {
         </Panel>
       ) : null}
       <Button title={tr("My bookings & ratings")} variant="secondary" onPress={() => navigation.navigate("MyBookings")} />
+      {jobSettings.data?.scheduleEnabled ? (
+        <Button title={`📅 ${tr("Scheduled jobs")}`} variant="secondary" onPress={() => navigation.navigate("MySchedules")} style={styles.scheduleBtn} />
+      ) : null}
 
       {!active.data && popular.length > 0 ? (
         <View style={styles.section}>
@@ -238,6 +245,7 @@ function NameCard() {
 }
 
 const useStyles = makeStyles((c, dark) => ({
+  scheduleBtn: { marginTop: 10 },
   hero: {
     overflow: "hidden",
     borderRadius: 28,

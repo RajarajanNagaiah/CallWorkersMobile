@@ -18,6 +18,14 @@ export type CustomerStackParamList = {
   MyBookings: undefined;
   /** "Same worker again" from a finished booking. */
   SameWorker: { bookingId: number };
+  /** Scheduled jobs (2027-01-01): day, time, repeat and details for the service/place in the booking draft. */
+  ScheduleRequest: { notes?: string } | undefined;
+  MySchedules: undefined;
+  ScheduleDetail: { seriesId: number };
+  /** 📅 Private messages with the chosen worker. */
+  ScheduleChat: { seriesId: number; role: "customer" | "worker" };
+  /** 🔔 inbox, ⚡ Now / 📅 Plan ahead (2027-01-01). */
+  Inbox: undefined;
   ServerSettings: undefined;
 };
 
@@ -25,6 +33,13 @@ export type WorkerStackParamList = {
   /** show: a popup to open (from a push): "demand" = work is waiting near you, "phone" = phone setup guide. */
   WorkerHome: { show?: "demand" | "phone" } | undefined;
   WorkerEarnings: undefined;
+  /** Scheduled jobs (2027-01-01): requests asking for my price. */
+  WorkerSchedules: undefined;
+  /** My plans: ⚡ Now (₹500) and 📅 Plan ahead (2027-01-01). */
+  WorkerPlans: undefined;
+  WorkerScheduleDetail: { seriesId: number };
+  ScheduleChat: { seriesId: number; role: "customer" | "worker" };
+  Inbox: undefined;
   WorkerAlerts: undefined;
   MyServices: undefined;
   MyPrices: undefined;
@@ -71,6 +86,15 @@ export type AdminStackParamList = {
   AdminAreas: undefined;
   AdminLiveMap: undefined;
   AdminChangeLog: undefined;
+  /** Scheduled jobs settings and master switch. */
+  AdminScheduleSettings: undefined;
+  /** Scheduled jobs monitor (2027-01-01). */
+  AdminSchedules: { tab?: "ISSUES" | "OPEN" | "ALL" } | undefined;
+  /** Step 5 (2027-01-02): 📅 funnel, coming up, ⚡/📅 income (Main admin). */
+  AdminPlanFunnel: undefined;
+  AdminPlanUpcoming: undefined;
+  AdminIncome: undefined;
+  AdminScheduleDetail: { seriesId: number };
   /** Morning summary of one day (default yesterday). */
   AdminDaily: { date?: string } | undefined;
   AdminPayments: undefined;

@@ -36,8 +36,10 @@ export interface PushData {
   incidentId?: string;
   /** DAILY_SUMMARY (admins): the day, yyyy-MM-dd. */
   date?: string;
-  /** Worker tools: which popup to open ("demand"). */
+  /** Worker tools: which popup to open ("demand"); "schedule" = a scheduled job. */
   screen?: string;
+  /** Scheduled jobs: the request. */
+  seriesId?: string;
   notificationId?: string;
   expiresAt?: string;
 }

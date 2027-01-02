@@ -6,7 +6,10 @@ import { fonts, makeStyles, useTheme } from "../theme";
 import { MIN_REASON, useChangeConfirm } from "./changeGuard";
 import { tr } from "../i18n";
 
-const SAMPLES = ["Many “No worker” searches in this area", "Few workers online at night", "Asked by the team after review"];
+const SAMPLES = [
+  "Launch offer for new users", "Testing a new setting", "Customer feedback asked for it", "Worker feedback asked for it",
+  "Many “No worker” searches in this area", "Asked by the team after review"
+];
 
 const mask = (m: string | undefined) => (!m ? "" : m.length >= 10 ? `+91 ${m.slice(0, 2)}••• ••${m.slice(-3)}` : m);
 
@@ -60,12 +63,24 @@ export function ChangeConfirmHost() {
             {info.impact ? <Text style={[styles.impact, info.destructive && styles.impactBad]}>{info.impact}</Text> : null}
 
             <Text style={styles.label}>{tr("Why are you changing it?")}{" "}<Text style={{ color: colors.danger }}>*</Text></Text>
+            {/* Tap a reason (no typing needed); write your own only if none fits. */}
+            <View style={styles.samples}>
+              {SAMPLES.map((x) => {
+                const sel = reason === tr(x);
+                return (
+                  <Pressable key={x} accessibilityRole="radio" accessibilityState={{ selected: sel }} onPress={() => setReason(tr(x))}
+                    style={({ pressed }) => [styles.sample, sel && styles.sampleOn, pressed && styles.pressed]}>
+                    <Text style={[styles.sampleText, sel && styles.sampleTextOn]}>{sel ? "✓ " : ""}{tr(x)}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
             <TextInput
               value={reason}
               onChangeText={setReason}
               multiline
               maxLength={300}
-              placeholder={`Type the reason (at least ${MIN_REASON} letters)…`}
+              placeholder={tr("Or write your own reason…")}
               placeholderTextColor={colors.muted}
               accessibilityLabel={tr("Reason for the change")}
               style={[styles.input, reason ? (okReason ? styles.inputOk : styles.inputBad) : null]}
@@ -74,14 +89,6 @@ export function ChangeConfirmHost() {
               <Text style={styles.hint}>{okReason ? "OK" : `Needed – at least ${MIN_REASON} letters`}</Text>
               <Text style={styles.hint}>{reason.length} / 300</Text>
             </View>
-            <View style={styles.samples}>
-              {SAMPLES.map((s) => (
-                <Pressable key={s} accessibilityRole="button" onPress={() => setReason(s)} style={({ pressed }) => [styles.sample, pressed && styles.pressed]}>
-                  <Text style={styles.sampleText}>{s}</Text>
-                </Pressable>
-              ))}
-            </View>
-
             <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: sure }} onPress={() => setSure((v) => !v)} style={styles.check}>
               <View style={[styles.tick, sure && styles.tickOn]}><Text style={styles.tickMark}>{sure ? "✓" : ""}</Text></View>
               <Text style={styles.checkText}>{tr("I am sure. This changes the app for everyone.")}</Text>
@@ -128,6 +135,8 @@ const useStyles = makeStyles((c) => ({
   samples: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   sample: { minHeight: 36, paddingHorizontal: 10, justifyContent: "center", borderRadius: 10, backgroundColor: c.surfaceAlt, borderWidth: 1, borderColor: c.border },
   sampleText: { fontFamily: fonts.bold, fontSize: 12.5, color: c.text },
+  sampleOn: { backgroundColor: c.inverse, borderColor: c.inverse },
+  sampleTextOn: { color: c.onInverse },
   check: { flexDirection: "row", alignItems: "flex-start", gap: 10, minHeight: 44, paddingTop: 4 },
   tick: { width: 26, height: 26, borderRadius: 8, borderWidth: 2, borderColor: c.muted, alignItems: "center", justifyContent: "center" },
   tickOn: { backgroundColor: c.success, borderColor: c.success },

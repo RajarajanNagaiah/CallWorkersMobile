@@ -21,7 +21,9 @@ type Tab = "alerts" | "strikes" | "reports";
 const REASON_TEXT: Record<string, string> = {
   LATE_START: "Did not tap “On the way” in time",
   ABANDONED: "Left the job",
-  ADMIN: "Added by admin"
+  ADMIN: "Added by admin",
+  SCHEDULE_CANCEL: "Dropped a scheduled visit late",
+  SCHEDULE_NO_SHOW: "Did not come to a scheduled visit"
 };
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
